@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.profile/
+data/
+jurnal.txt
+stare_instalare.json

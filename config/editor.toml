@@ -1,0 +1,34 @@
+# Setarile Editorului. Modifica doar valorile.
+
+[transcriere]
+model = "large-v3-turbo"     # tiny / base / small / medium / large-v3-turbo / large-v3
+dispozitiv = "cpu"           # "cuda" daca ai placa video compatibila configurata
+tip = "int8"
+limba = "ro"
+beam = 5
+fire = 0                     # 0 = toate nucleele
+prompt = "Podcast în limba română despre imobiliare, antreprenoriat și bani."
+
+[selectie]
+clipuri = 3                  # cate clipuri face o rulare
+durata_min = 20              # secunde, dupa taierea pauzelor (regula campaniei)
+durata_max = 60
+durata_tinta = 40
+pauza_max = 0.45             # pauzele mai lungi se taie
+pastreaza_pauza = 0.12
+
+[video]
+latime = 1080
+inaltime = 1920
+crf = 20
+preset = "medium"
+lufs = -14
+
+[subtitrari]
+font = "Montserrat Black"
+marime = 82
+y = 1380                     # pozitia pe verticala (din 1920)
+cuvinte_max = 3
+caractere_max = 18
+majuscule = true
+culoare_activa = "FFD700"    # galben (RRGGBB)

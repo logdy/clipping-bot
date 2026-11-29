@@ -1,0 +1,10 @@
+# Navigare automata: pune permisiune = true DOAR daca termenii platformei o permit
+# sau ai acordul scris al platformei. Scout-ul respecta si robots.txt.
+# Pentru import din pagina salvata nu ai nevoie de nimic de aici.
+
+[exemplu]
+permisiune = false
+login_url = "https://platforma.example/login"
+lista_url = "https://platforma.example/campanii"
+selector_gata = "main"                  # vizibil dupa incarcarea listei
+selector_link_misiune = "a[href*='/campanii/']"
