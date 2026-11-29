@@ -1,61 +1,74 @@
-# Clipping bot
+# Clipping Bot
 
-Face clipuri verticale (9:16) din materialele unei misiuni de clipping, cu subtitrări în
-română, plus descrierea și hashtagurile. Postarea pe TikTok o faci tu.
+Turn a long YouTube podcast into ready-to-post vertical clips (9:16) with burned-in
+subtitles, a description and hashtags, without downloading the whole video.
 
-## Folosire zilnică
-1. Deschide misiunea pe platformă și salvează pagina (Ctrl+S) în `data\inbox`.
-2. Dublu-clic pe **2_FA_CLIPURI.bat**: alegi misiunea, lipești linkul unui material din
-   lista campaniei (sau Enter pentru cel deja descărcat) și câte clipuri vrei.
-3. Se deschide folderul `output` al misiunii:
-   - `clip_01.mp4` clipul
-   - `clip_01.txt` descrierea cu hashtaguri, gata de copiat
-   - `DE_POSTAT.txt` lista clipurilor și ce trebuie verificat
-4. Uită-te la clip și citește subtitrarea. Dacă un cuvânt e greșit, corectează-l în
-   `clip_01.words.json` (doar textul dintre ghilimele după "t") și rulează:
-   `.venv\Scripts\python -m clipbot refa farmos-iuliandemeter 1`
+> Built for paid "clipping" campaigns (e.g. Farmos.ro), where creators are paid per view
+> for short clips cut from a source video. The bot does the editing; a human reviews and
+> posts. Romanian-language subtitles by default. Romanian docs: [README.ro.md](README.ro.md).
 
-Botul nu descarcă podcastul întreg: citește în câteva secunde subtitrările automate YouTube
-și graficul „Most replayed” (ce reiau oamenii cel mai des), alege zonele cu potențial și
-descarcă doar ~80 de secunde din fiecare. Un clip durează ~1-2 minute. Rulările următoare
-pe același material aleg alte momente. Prima rulare descarcă modelul Whisper (~1,6 GB).
+## The problem
 
-## Instalare (o singură dată)
-Dublu-clic pe **1_INSTALEAZA.bat** (Python 3.10, pachete, FFmpeg, Node.js, teste).
-Rezultatul e în `jurnal.txt`.
+Making one good clip from a 1-hour podcast means scrubbing through the video, finding a
+strong moment, cropping it to vertical, adding subtitles, and writing a caption that follows
+the campaign rules (required hashtag, duration, forbidden topics). That takes an hour per
+clip. This bot does it in 1-2 minutes.
 
-## Cum lucrează
-    clipbot\scout       citește misiunea: tarif, buget, durată, reguli, hashtaguri, materiale
-    clipbot\fetcher     scanare rapidă (subtitrări YouTube + Most replayed) și descărcarea doar
-                        a secțiunilor alese (yt-dlp) în data\missions\<id>\raw
-    clipbot\editor      transcriere fină (faster-whisper) corectată cu subtitrarea YouTube,
-                        alegerea frazelor, tăierea pauzelor, decupaj pe față (YuNet),
-                        subtitrări, randare (FFmpeg)
-    clipbot\copywriter  descrierea din prima frază reală a clipului + hashtaguri pe temă
+## How it works
 
-Alegerea momentelor: zonele pe care publicul le reia cel mai des, apoi fraze întregi în
-durata din regulile misiunii (cu marjă). O întrebare a gazdei la început e folosită drept
-cârlig; clipul nu se termină cu o întrebare și evită intervențiile repetate ale gazdei
-(YouTube marchează schimbarea vorbitorului). Pune accent pe temele campaniei, evită
-umplutura și exclude politica, religia, jocurile de noroc, reclamele și limbajul vulgar.
-Cadrele cu două persoane departate sau fără față apar întregi, pe fundal blurat.
+```
+Scout  ->  Fetcher  ->  Editor  ->  Copywriter
+```
 
-Setările sunt în `config\editor.toml` (model Whisper, număr de clipuri, durată, font,
-mărimea și poziția subtitrării).
+| Module | What it does |
+|---|---|
+| `clipbot/scout` | Parses a saved campaign page: pay rate, budget, duration limits, required hashtags, rules, source materials. |
+| `clipbot/fetcher` | **Fast scan**: reads YouTube auto-captions and the "Most replayed" heatmap in seconds, then downloads only ~80 s around each chosen moment (yt-dlp), not the full video. |
+| `clipbot/editor` | Local transcription (faster-whisper) aligned to YouTube captions, sentence-level moment selection, pause trimming, face-tracking 9:16 crop (OpenCV YuNet), word-highlight subtitles, FFmpeg render with loudness normalisation. |
+| `clipbot/copywriter` | Description from the clip's first real sentence + campaign hashtag + topic hashtags; checks links, missing required hashtag and sensitive words. |
 
-## Comenzi
-    .venv\Scripts\python -m clipbot import                  misiunile din data\inbox
-    .venv\Scripts\python -m clipbot lista
-    .venv\Scripts\python -m clipbot fetch MISIUNE LINK      sau cale către un fișier video
-    .venv\Scripts\python -m clipbot make MISIUNE --clipuri 3
-    .venv\Scripts\python -m clipbot refa MISIUNE NUMAR
-    .venv\Scripts\python -m unittest discover -s tests -t .
+### Moment selection
+- Weights the zones viewers replay most (YouTube heatmap), then picks whole sentences that
+  fit the campaign's duration limits.
+- Uses a host's opening question as a hook, avoids ending on a question, avoids repeated host
+  interjections (speaker changes detected from captions).
+- Favors campaign topics, skips filler, and excludes politics, religion, gambling, ads and
+  vulgar language.
+- Wide shots or scenes without a face are shown whole over a blurred background instead of a
+  bad crop.
 
-## Limite
-- Nu ocolește protecțiile site-urilor; misiunile se importă din pagina salvată.
-- Descarcă doar ce îi dai; folosește numai materiale permise de campanie.
-- Transcrierea are greșeli ocazionale: citește subtitrarea înainte de postare.
-- Nu identifică cine vorbește; verifică să nu postezi doar întrebarea gazdei.
+## Quick start (Windows, Python 3.10)
 
-Fontul Montserrat: licența din `assets\fonts\OFL.txt`. Detectorul YuNet: licența MIT din
-`assets\models\LICENSE_yunet.txt`.
+```
+1_INSTALEAZA.bat      # one-time: venv, packages, FFmpeg, Node.js, tests
+2_FA_CLIPURI.bat      # daily: choose mission, paste a video link, get clips
+```
+
+Or from the command line:
+
+```
+.venv\Scripts\python -m clipbot import                  # missions from data\inbox
+.venv\Scripts\python -m clipbot lista
+.venv\Scripts\python -m clipbot fetch MISSION LINK
+.venv\Scripts\python -m clipbot make MISSION --clipuri 3
+.venv\Scripts\python -m clipbot refa MISSION N          # re-render clip N after fixing subtitles
+.venv\Scripts\python -m unittest discover -s tests -t .
+```
+
+Output per mission (`data/missions/<id>/output/`):
+`clip_01.mp4`, `clip_01.txt` (description + hashtags), `clip_01.srt`, `DE_POSTAT.txt` (checklist).
+
+## Tech stack
+Python 3.10, yt-dlp, faster-whisper (large-v3-turbo, int8, CPU), OpenCV (YuNet face
+detection), FFmpeg (ASS subtitles, libx264, loudnorm -14 LUFS), difflib alignment.
+Settings live in `config/editor.toml`.
+
+## Limits (by design)
+- Does not bypass site protections; campaigns are imported from a page you save yourself.
+- Downloads only what you give it. Use only material the campaign allows.
+- Transcription can make occasional mistakes: review subtitles before posting.
+- Posting is manual; the bot does not upload to TikTok/Instagram.
+
+## Licenses
+Montserrat font: SIL OFL (`assets/fonts/OFL.txt`). YuNet face detector: MIT
+(`assets/models/LICENSE_yunet.txt`).
