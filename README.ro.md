@@ -1,11 +1,27 @@
 # Clipping bot
 
-Face clipuri verticale (9:16) din materialele unei misiuni de clipping, cu subtitrări în
-română, plus descrierea și hashtagurile. Postarea pe TikTok o faci tu.
+Face clipuri verticale (9:16) cu subtitrări, descriere și hashtaguri din orice video:
+un link (YouTube, TikTok, Instagram, Twitch, Kick, X, Facebook și orice alt site suportat
+de yt-dlp), un fișier de pe calculator (mp4, mkv, mov, avi, webm...) sau o căutare pe
+YouTube. Limba se detectează singură. Postarea o faci tu.
 
-## Folosire zilnică
+## Orice link sau fișier
+Dublu-clic pe **2_FA_CLIPURI.bat**, alege 1 și lipește linkul, trage fișierul în fereastră
+sau scrie ce să caute (de ex. `ishowspeed gta 6`). Poți trage un video direct peste
+2_FA_CLIPURI.bat. Din linia de comandă:
+
+    .venv\Scripts\python -m clipbot clip LINK_SAU_FISIER --clipuri 3 --durata 20-45
+    .venv\Scripts\python -m clipbot clip "ishowspeed gta 6" --tema gaming
+    .venv\Scripts\python -m clipbot cauta "ishowspeed gta 6"
+
+Opțiuni: `--limba auto|ro|en|...`, `--tema auto|general|business|gaming|sport`,
+`--incadrare auto|fata|stream|intreg`, `--hashtag "#ceva"`, `--fara-filtre`.
+La gaming, o față mică și fixă într-un colț e recunoscută ca facecam: clipul are
+facecam-ul sus și jocul jos. Înjurăturile se cenzurează în subtitrare și descriere.
+
+## Misiuni Farmos
 1. Deschide misiunea pe platformă și salvează pagina (Ctrl+S) în `data\inbox`.
-2. Dublu-clic pe **2_FA_CLIPURI.bat**: alegi misiunea, lipești linkul unui material din
+2. Dublu-clic pe **2_FA_CLIPURI.bat**, alege 2, apoi misiunea; lipești linkul unui material din
    lista campaniei (sau Enter pentru cel deja descărcat) și câte clipuri vrei.
 3. Se deschide folderul `output` al misiunii:
    - `clip_01.mp4` clipul
@@ -56,6 +72,8 @@ mărimea și poziția subtitrării).
 - Descarcă doar ce îi dai; folosește numai materiale permise de campanie.
 - Transcrierea are greșeli ocazionale: citește subtitrarea înainte de postare.
 - Nu identifică cine vorbește; verifică să nu postezi doar întrebarea gazdei.
+- La streamurile cu invitați, facecam-ul fix din colț poate fi al invitatului; folosește
+  `--incadrare fata` sau `--incadrare intreg` dacă vrei altă încadrare.
 
 Fontul Montserrat: licența din `assets\fonts\OFL.txt`. Detectorul YuNet: licența MIT din
 `assets\models\LICENSE_yunet.txt`.

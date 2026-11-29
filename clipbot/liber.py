@@ -1,0 +1,67 @@
+"""Clipuri din orice sursa, fara pagina de misiune: un link (YouTube, TikTok, Instagram,
+Twitch, Kick, X, Facebook si orice alt site suportat de yt-dlp), un fisier video de pe
+calculator sau un text de cautat pe YouTube."""
+import re
+import unicodedata
+from pathlib import Path
+
+from . import store
+from .editor.lexicon import FILTRE_LIBER, detecteaza_tema
+from .fetcher import download, scan
+from .models import Material, Misiune
+
+
+def _slug(text: str, n: int = 40) -> str:
+    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:n].strip("-") or "video"
+
+
+def e_link(text: str) -> bool:
+    return bool(re.match(r"https?://", text.strip(), re.I))
+
+
+def interval(text: str):
+    """"15-45" -> (15, 45)"""
+    if not text:
+        return None, None
+    m = re.fullmatch(r"\s*(\d+)\s*[-–]\s*(\d+)\s*", text)
+    if not m or int(m.group(1)) >= int(m.group(2)):
+        raise ValueError(f"Durată invalidă: {text} (exemplu: 20-45)")
+    return int(m.group(1)), int(m.group(2))
+
+
+def pregateste(sursa: str, limba: str = "auto", tema: str = "auto", durata: str = None,
+               hashtaguri=(), incadrare: str = "auto", fara_filtre: bool = False):
+    """Creeaza (sau actualizeaza) misiunea pentru sursa. Intoarce (id, link sau None)."""
+    sursa = sursa.strip().strip('"').strip()
+    dmin, dmax = interval(durata)
+    tags = [t if t.startswith("#") else f"#{t}" for t in hashtaguri if t.strip("#")]
+    comun = dict(platforma="liber", durata_min=dmin, durata_max=dmax, hashtaguri=tags,
+                 limba=limba or "auto", incadrare=incadrare or "auto", cenzura=True,
+                 exclude=[] if fara_filtre else list(FILTRE_LIBER))
+    cale = Path(sursa).expanduser()
+    if cale.is_file():
+        if cale.suffix.lower() not in download.EXT_VIDEO:
+            raise download.EroareFetch(f"Nu recunosc formatul video: {cale.name}")
+        mid = "fisier-" + _slug(cale.stem)
+        m = Misiune(id=mid, titlu=cale.stem, sursa=str(cale), **comun,
+                    tema=tema if tema != "auto" else detecteaza_tema(cale.stem))
+        store.salveaza(m)
+        download.copiaza(mid, cale)
+        return mid, None
+    if not e_link(sursa):
+        print(f"Caut pe YouTube: «{sursa}»...", flush=True)
+        sursa = "ytsearch1:" + sursa
+    info = scan.informatii(sursa)
+    url = info.get("webpage_url") or sursa
+    titlu = info.get("title") or url
+    m = Misiune(id=f"link-{_slug(info.get('extractor_key') or '', 12)}-{_slug(info['id'], 30)}",
+                titlu=titlu, sursa=url, materiale=[Material(titlu, url)],
+                canal=info.get("channel") or info.get("uploader") or "",
+                taguri=(info.get("tags") or [])[:20],
+                tema=tema if tema != "auto" else detecteaza_tema(
+                    titlu, info.get("categories") or [], info.get("tags") or []),
+                **comun)
+    store.salveaza(m)
+    print(f"Video: {titlu}" + (f" ({m.canal})" if m.canal else ""), flush=True)
+    return m.id, url

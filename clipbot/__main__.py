@@ -1,4 +1,4 @@
-"""Comenzi: import | lista | fetch | make | refa | login | scan"""
+"""Comenzi: clip | cauta | import | lista | fetch | make | refa | login | scan"""
 import argparse
 import sys
 from pathlib import Path
@@ -24,6 +24,21 @@ def main() -> None:
             flux.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(prog="clipbot")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("clip", help="clipuri din orice link, fișier video sau căutare")
+    c.add_argument("sursa", help="link (YouTube, TikTok, Instagram, Twitch, Kick, X...), "
+                                 "cale către un fișier video sau text de căutat pe YouTube")
+    c.add_argument("--clipuri", type=int, help="câte clipuri (implicit din config/editor.toml)")
+    c.add_argument("--limba", default="auto", help="auto (implicit), ro, en, es, ...")
+    c.add_argument("--tema", default="auto",
+                   choices=["auto", "general", "business", "gaming", "sport"])
+    c.add_argument("--durata", help="durata clipurilor în secunde, de ex. 20-45")
+    c.add_argument("--hashtag", action="append", default=[], help="hashtag obligatoriu")
+    c.add_argument("--incadrare", default="auto", choices=["auto", "fata", "stream", "intreg"])
+    c.add_argument("--fara-filtre", action="store_true",
+                   help="nu exclude politica, religia, jocurile de noroc și reclamele")
+    ca = sub.add_parser("cauta", help="caută pe YouTube și arată linkurile")
+    ca.add_argument("text")
+    ca.add_argument("-n", type=int, default=8)
     i = sub.add_parser("import", help="importă pagini salvate (.html sau .txt)")
     i.add_argument("fisiere", nargs="*", type=Path)
     i.add_argument("--platforma", default="farmos")
@@ -43,6 +58,28 @@ def main() -> None:
         sub.add_parser(nume).add_argument("platforma")
     args = ap.parse_args()
 
+    if args.cmd == "cauta":
+        from .fetcher import scan
+        for k, r in enumerate(scan.cauta(args.text, args.n), 1):
+            d = int(r["durata"] or 0)
+            durata = f"{d // 3600}:{d // 60 % 60:02}:{d % 60:02}" if r["durata"] else "?"
+            print(f"{k}. {r['titlu']}\n   {r['canal']} | {durata} | "
+                  f"{r['vizualizari'] or '?'} vizualizări\n   {r['url']}")
+        return
+    if args.cmd == "clip":
+        from . import liber
+        from .comun import EroareClip
+        from .editor import proces
+        from .fetcher import download
+        try:
+            mid, link = liber.pregateste(args.sursa, args.limba, args.tema, args.durata,
+                                         args.hashtag, args.incadrare, args.fara_filtre)
+            raport = proces.fa_clipuri(mid, args.clipuri, link)
+        except (EroareClip, download.EroareFetch, ValueError) as e:
+            sys.exit(f"Eroare: {e}")
+        print("\n" + raport.read_text(encoding="utf-8"))
+        print(f"Clipurile sunt în: {raport.parent}")
+        return
     if args.cmd == "lista":
         for d in store.toate():
             afiseaza(d)

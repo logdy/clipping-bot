@@ -1,6 +1,8 @@
-"""Descarca un material al misiunii (yt-dlp) sau copiaza un fisier local."""
+"""Descarca un material al misiunii (yt-dlp: YouTube, TikTok, Instagram, Twitch, Kick, X,
+Facebook si sute de alte site-uri) sau aduce un fisier video local."""
 import difflib
 import json
+import os
 import re
 import shutil
 import unicodedata
@@ -9,7 +11,12 @@ from urllib.parse import urlparse
 
 from .. import store
 
-EXT_VIDEO = {".mp4", ".mkv", ".webm", ".mov", ".m4v"}
+EXT_VIDEO = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".flv", ".wmv", ".ts", ".mts",
+             ".m2ts", ".mpg", ".mpeg", ".3gp", ".ogv", ".vob", ".mxf", ".gif"}
+
+
+FORMAT = ("bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={h}][ext=mp4]+ba[ext=m4a]/"
+          "bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b")
 
 
 class EroareFetch(Exception):
@@ -23,13 +30,36 @@ def _misiune(mid: str) -> Path:
     return cale
 
 
-def _js_runtimes() -> dict:
+def e_youtube(url: str) -> bool:
+    gazda = (urlparse(url).hostname or "").lower()
+    return url.startswith("ytsearch") or gazda.endswith(("youtube.com", "youtu.be"))
+
+
+def _js_runtimes(obligatoriu: bool = True) -> dict:
     """yt-dlp are nevoie de un runtime JavaScript pentru YouTube."""
     gasite = {n: {} for n in ("deno", "node", "bun") if shutil.which(n)}
-    if not gasite:
+    if not gasite and obligatoriu:
         raise EroareFetch("Lipsește Node.js sau Deno (necesar pentru YouTube). "
                           "Instalează Node.js LTS: winget install OpenJS.NodeJS.LTS")
     return gasite
+
+
+class _Liniste:
+    """Jurnal pentru yt-dlp: erorile ajung la noi ca exceptii, restul e zgomot
+    (inclusiv avertismentul repetat despre Python 3.10)."""
+    def debug(self, msg):
+        pass
+
+    info = warning = error = debug
+
+
+def optiuni_baza(url: str) -> dict:
+    optiuni = {"quiet": True, "no_warnings": True, "noplaylist": True, "retries": 5,
+               "logger": _Liniste()}
+    js = _js_runtimes(obligatoriu=e_youtube(url))
+    if js:
+        optiuni["js_runtimes"] = js
+    return optiuni
 
 
 def _progres():
@@ -83,34 +113,36 @@ def _inregistreaza(cale_json: Path, url: str, titlu: str, fisier: Path) -> None:
 def descarca(mid: str, url: str, inaltime_max: int = 1080) -> Path:
     import yt_dlp
     cale_json = _misiune(mid)
-    if urlparse(url).scheme not in ("http", "https"):
+    if urlparse(url).scheme not in ("http", "https") and not url.startswith("ytsearch"):
         raise EroareFetch(f"Link invalid: {url}")
     raw = cale_json.parent / "raw"
     raw.mkdir(exist_ok=True)
     optiuni = {
-        "format": (f"bv*[height<={inaltime_max}][vcodec^=avc1]+ba[ext=m4a]/"
-                   f"bv*[height<={inaltime_max}][ext=mp4]+ba[ext=m4a]/"
-                   f"bv*[height<={inaltime_max}]+ba/b[height<={inaltime_max}]/b"),
+        **optiuni_baza(url),
+        "format": FORMAT.format(h=inaltime_max),
         "merge_output_format": "mp4",
         "outtmpl": str(raw / "%(id)s.%(ext)s"),
-        "noplaylist": True,
         "restrictfilenames": True,
-        "js_runtimes": _js_runtimes(),
-        "retries": 5,
         "concurrent_fragment_downloads": 4,
-        "quiet": True,
         "noprogress": True,
         "progress_hooks": [_progres()],
     }
     try:
         with yt_dlp.YoutubeDL(optiuni) as ydl:
             info = ydl.extract_info(url, download=True)
+            if info.get("entries"):                       # cautare: primul rezultat
+                info = next(e for e in info["entries"] if e)
             fisier = Path(ydl.prepare_filename(info)).with_suffix(".mp4")
     except yt_dlp.utils.DownloadError as e:
         raise EroareFetch(f"Descărcarea a eșuat: {e}") from e
     if not fisier.exists():
+        gasite = sorted(raw.glob(f"{info.get('id')}.*"), key=lambda f: -f.stat().st_size)
+        gasite = [f for f in gasite if f.suffix.lower() in EXT_VIDEO]
+        fisier = gasite[0] if gasite else fisier
+    if not fisier.exists():
         raise EroareFetch(f"Nu găsesc fișierul descărcat: {fisier}")
-    _inregistreaza(cale_json, url, info.get("title") or fisier.stem, fisier)
+    _inregistreaza(cale_json, info.get("webpage_url") or url, info.get("title") or fisier.stem,
+                   fisier)
     return fisier
 
 
@@ -120,7 +152,11 @@ def copiaza(mid: str, sursa: Path) -> Path:
         raise EroareFetch(f"Nu e un fișier video: {sursa}")
     tinta = cale_json.parent / "raw" / sursa.name
     tinta.parent.mkdir(exist_ok=True)
-    if sursa.resolve() != tinta.resolve():
-        shutil.copy2(sursa, tinta)
+    if not tinta.exists():
+        try:
+            os.link(sursa, tinta)          # acelasi disc: fara copie, fara spatiu in plus
+        except OSError:
+            print(f"  copiez {sursa.name} în proiect...", flush=True)
+            shutil.copy2(sursa, tinta)
     _inregistreaza(cale_json, "", sursa.stem, tinta)
     return tinta

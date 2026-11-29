@@ -1,6 +1,16 @@
-"""Subtitrari ASS: 1-3 cuvinte pe ecran, cuvantul rostit evidentiat."""
+"""Subtitrari ASS: 1-3 cuvinte pe ecran, cuvantul rostit evidentiat. Cuvintele vulgare
+se cenzureaza ("s***") cand cfg["subtitrari"]["cenzura"] indica limba."""
 import re
 from pathlib import Path
+
+from .lexicon import cenzureaza
+
+
+def _cenz(cuvinte: list, cfg: dict) -> list:
+    limba = cfg["subtitrari"].get("cenzura")
+    if not limba:
+        return cuvinte
+    return [{**w, "t": cenzureaza(w["t"], limba)} for w in cuvinte]
 
 
 def _timp(s: float) -> str:
@@ -40,6 +50,7 @@ def grupuri(cuvinte: list, max_cuv: int, max_car: int) -> list:
 
 def scrie(destinatie: Path, cuvinte: list, durata: float, cfg: dict) -> None:
     c = cfg["subtitrari"]
+    cuvinte = _cenz(cuvinte, cfg)
     W, H = cfg["video"]["latime"], cfg["video"]["inaltime"]
     activ = _bgr(c["culoare_activa"])
     linii = [
@@ -74,7 +85,7 @@ def scrie(destinatie: Path, cuvinte: list, durata: float, cfg: dict) -> None:
 
 def srt(destinatie: Path, cuvinte: list, cfg: dict) -> None:
     """Subtitrare simpla, de verificat sau de incarcat separat."""
-    blocuri = grupuri(cuvinte, 7, 42)
+    blocuri = grupuri(_cenz(cuvinte, cfg), 7, 42)
     out = []
     for n, g in enumerate(blocuri, 1):
         def ts(s):

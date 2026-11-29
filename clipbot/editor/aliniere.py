@@ -5,7 +5,7 @@ import difflib
 import re
 import statistics
 
-from .selectie import fara_diacritice
+from .lexicon import fara_diacritice
 
 PUNCT = re.compile(r"[.,!?…;:]+$")
 SIGUR = 0.9
@@ -48,16 +48,26 @@ def _bloc(ws: list, ys: list, a: list, b: list) -> list:
                 break
         if not gasit:
             w, y = ws[i], ys[j]
-            baza = w["t"] if w.get("p", 1) >= SIGUR else y["t"]
+            # cuvantul YouTube doar unde Whisper e nesigur si doar daca nu e de fapt
+            # urmatorul cuvant Whisper (YouTube a sarit unul, de ex. o injuratura "[ __ ]")
+            urmator = a[i + 1] if i + 1 < len(a) else None
+            baza = y["t"] if w.get("p", 1) < SIGUR and urmator != b[j] else w["t"]
             rezultat.append({**w, "t": _cu_punctuatie(baza, y["t"])})
             i, j = i + 1, j + 1
     rezultat += ws[i:]                   # cuvintele ramase doar la Whisper raman
     return rezultat
 
 
-def aliniaza(whisper: list, youtube: list, offset: float, marja: float = 10.0):
-    """whisper: timpi relativi la fisierul sectiunii; youtube: timpi absoluti in podcast;
-    offset: unde incepe (aproximativ) sectiunea in podcast.
+def are_punctuatie(cuvinte: list) -> bool:
+    """Subtitrarile automate in engleza vin adesea fara punctuatie si cu litere mici;
+    atunci textul Whisper (care are punctuatie) e mai bun."""
+    return bool(cuvinte) and sum(bool(PUNCT.search(w["t"])) for w in cuvinte) >= 0.03 * len(cuvinte)
+
+
+def aliniaza(whisper: list, youtube: list, offset: float, marja: float = 10.0,
+             limba: str = "ro"):
+    """whisper: timpi relativi la fisierul sectiunii; youtube: timpi absoluti in material;
+    offset: unde incepe (aproximativ) sectiunea in material.
     Intoarce (cuvinte corectate, decalajul real al sectiunii) sau (whisper, None)."""
     if not whisper or not youtube:
         return whisper, None
@@ -78,6 +88,14 @@ def aliniaza(whisper: list, youtube: list, offset: float, marja: float = 10.0):
     if len(dif) < max(8, 0.35 * len(whisper)):
         return whisper, None
     delta = statistics.median(dif)
+    if not are_punctuatie(yt):
+        # pastram textul Whisper; de la YouTube luam doar schimbarile de vorbitor
+        rezultat = []
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            for k, w in enumerate(whisper[i1:i2]):
+                y = yt[j1 + k] if tag == "equal" and j1 + k < j2 else None
+                rezultat.append({**w, "v": True} if y is not None and y.get("v") else w)
+        return rezultat, round(delta, 3)
     rezultat = []
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         ws, ys = whisper[i1:i2], yt[j1:j2]
@@ -90,7 +108,9 @@ def aliniaza(whisper: list, youtube: list, offset: float, marja: float = 10.0):
         elif tag == "delete":
             rezultat += ws
         # "insert" (cuvinte doar la YouTube) se ignora: timpii lor nu sunt siguri
-    return repara_clitice(rezultat), round(delta, 3)
+    if (limba or "ro").startswith("ro"):
+        rezultat = repara_clitice(rezultat)
+    return rezultat, round(delta, 3)
 
 
 SINGURE_DUPA = {"i"}                      # "nu i" -> "nu-i"

@@ -29,6 +29,14 @@ class Misiune:
     cerinte: List[str] = field(default_factory=list)
     materiale: List[Material] = field(default_factory=list)
     avertismente: List[str] = field(default_factory=list)
+    # setari pentru clipuri din orice sursa (platforma "liber")
+    limba: str = "auto"                 # "auto", "ro", "en", ...
+    tema: str = "auto"                  # "auto", "business", "gaming", "sport", "general"
+    incadrare: str = "auto"             # "auto", "fata", "stream", "intreg"
+    exclude: Optional[List[str]] = None  # None = toate filtrele (regulile campaniilor)
+    cenzura: Optional[bool] = None       # None = da pentru "liber"
+    canal: str = ""
+    taguri: List[str] = field(default_factory=list)
 
     @property
     def buget_ramas(self) -> Optional[float]:

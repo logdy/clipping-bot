@@ -4,16 +4,16 @@
 model = "large-v3-turbo"     # tiny / base / small / medium / large-v3-turbo / large-v3
 dispozitiv = "cpu"           # "cuda" daca ai placa video compatibila configurata
 tip = "int8"
-limba = "ro"
+limba = "auto"               # "auto" = detectată din video; sau "ro", "en", "es"...
 beam = 5
 fire = 0                     # 0 = toate nucleele
-prompt = "Podcast în limba română despre imobiliare, antreprenoriat și bani."
+prompt = "Podcast în limba română despre imobiliare, antreprenoriat și bani."  # doar pentru misiunile Farmos în română
 
 [selectie]
 clipuri = 3                  # cate clipuri face o rulare
 durata_min = 20              # secunde, dupa taierea pauzelor (regula campaniei)
 durata_max = 60
-durata_tinta = 40
+durata_tinta = 40            # la gaming/streameri: 30
 pauza_max = 0.45             # pauzele mai lungi se taie
 pastreaza_pauza = 0.12
 
