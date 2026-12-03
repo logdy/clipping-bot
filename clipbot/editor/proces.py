@@ -1,20 +1,24 @@
-"""Leaga totul.
-Mod rapid (material cu link): scanare (subtitrari, Most replayed, volum) -> alege secțiunile
-cu potential -> descarca doar secțiunile -> transcriere fina -> randare -> descriere.
-Mod local (fisier): materialele scurte se transcriu intregi; la cele lungi se cauta intai
-momentele aprinse dupa volum si se transcriu doar ele."""
+"""Leaga totul intr-un flux rapid si curat:
+- Mod rapid (link): scanare prosodica audio + subtitrari (sau pre-transcriere rapida pe pista
+  audio mica daca site-ul nu are subtitrari) -> scor WOW multimodal (0-100) -> descarca DOAR
+  sectiunile alese -> transcriere fina -> randare Single-Pass.
+- Mod local (fisier): mod Hibrid Rapid pe fisiere lungi (analiza audio prosodica + dinamica
+  vizuala + pre-transcriere rapida pe tot fisierul -> scor WOW -> transcriere fina doar pe
+  clipurile castigatoare).
+- Include functie de re-randare interactiva pentru Studio Web (cuvinte, trim start/end, stil,
+  incadrare)."""
 import json
 from pathlib import Path
 
 from .. import store
-from ..comun import EroareClip, config, energie, info_video
+from ..comun import EroareClip, config, info_video
 from ..copywriter import sablon
 from ..fetcher import download, scan as scanare
-from . import aliniere, incadrare, montaj, selectie, subtitrari, transcriere
+from . import aliniere, analiza_wow, incadrare, inceput, montaj, selectie, subtitrari, transcriere
 from .lexicon import TOATE_FILTRELE, detecteaza_tema
 
 PRAG = 3.0          # sub acest scor, un moment se pastreaza doar ca rezerva
-SCURT = 600         # materialele mai scurte (secunde) se descarca si se transcriu intregi
+SCURT = 600         # materialele mai scurte (secunde) se transcriu direct fin
 
 
 def _misiune(mid: str):
@@ -24,11 +28,25 @@ def _misiune(mid: str):
     return cale.parent, json.loads(cale.read_text(encoding="utf-8"))
 
 
+def _rezolva_sursa(folder: Path, cale_str: str) -> Path:
+    p = Path(cale_str)
+    if p.is_absolute() and p.exists():
+        return p
+    return folder / p
+
+
+def _salveaza_cale_sursa(folder: Path, sursa: Path) -> str:
+    try:
+        return Path(sursa).resolve().relative_to(folder.resolve()).as_posix()
+    except ValueError:
+        return Path(sursa).resolve().as_posix()
+
+
 def _cfg_selectie(cfg: dict, m: dict) -> dict:
     s = dict(cfg["selectie"])
     liber = m.get("platforma") == "liber"
     if m.get("tema") == "gaming":
-        s["durata_tinta"] = min(s["durata_tinta"], 30)     # clipurile de stream: scurte
+        s["durata_tinta"] = min(s["durata_tinta"], 30)
     if m.get("durata_min"):
         s["durata_min"] = m["durata_min"] if liber else max(s["durata_min"], m["durata_min"] + 2)
     if m.get("durata_max"):
@@ -57,27 +75,42 @@ def _mmss(t: float) -> str:
     return f"{t // 3600}:{t // 60 % 60:02}:{t % 60:02}" if t >= 3600 else f"{t // 60}:{t % 60:02}"
 
 
-def _cfg_randare(cfg: dict, m: dict) -> dict:
+def _cfg_randare(cfg: dict, m: dict, rec: dict = None) -> dict:
     cenzura = m.get("cenzura", m.get("platforma") == "liber")
-    return {**cfg, "subtitrari": {**cfg["subtitrari"],
-                                  "cenzura": (_limba(m) or "ro") if cenzura else None}}
+    sub = dict(cfg["subtitrari"])
+    if m.get("stil_subtitrari"):
+        sub.update({k: v for k, v in m["stil_subtitrari"].items() if v is not None})
+    if rec and rec.get("stil_subtitrari"):
+        sub.update({k: v for k, v in rec["stil_subtitrari"].items() if v is not None})
+    if "cenzura_fortata" in sub:
+        cenzura = bool(sub.pop("cenzura_fortata"))
+    sub["cenzura"] = (_limba(m) or "ro") if cenzura else None
+    return {**cfg, "subtitrari": sub}
 
 
 def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict) -> dict:
-    """Randeaza clipul n din inregistrarea salvata (folosita si la refacere)."""
+    """Randeaza clipul n din inregistrarea salvata (folosita si la refacere / Studio Web)."""
     out = folder / "output"
-    sursa = folder / rec["fisier_sursa"]
+    sursa = _rezolva_sursa(folder, rec["fisier_sursa"])
     info = info_video(sursa)
     baza = out / f"clip_{n:02}"
     cuvinte = json.loads(baza.with_suffix(".words.json").read_text(encoding="utf-8-sig"))
-    bucati = [tuple(b) for b in rec["bucati"]]
-    cfg = _cfg_randare(cfg, m)
-    print(f"   randez clip_{n:02}.mp4...", flush=True)
-    rec["durata"] = montaj.randeaza(sursa, bucati, cuvinte, baza.with_suffix(".mp4"), cfg, info)
-    subtitrari.srt(baza.with_suffix(".srt"), cuvinte, cfg)
+    bucati = []
+    for b in rec["bucati"]:
+        bucati.append((b[0], b[1], b[2], b[3]))
+    cfg_r = _cfg_randare(cfg, m, rec)
+    # Daca utilizatorul a setat explicit pozitia Y pe acest clip, o respectam chiar si in split2
+    are_y_manual = bool((rec.get("stil_subtitrari") or {}).get("y_manual"))
+    if are_y_manual:
+        y_fix = cfg_r["subtitrari"]["y"]
+        cfg_r = {**cfg_r, "subtitrari": {**cfg_r["subtitrari"], "y": y_fix}}
+    print(f"   randez clip_{n:02}.mp4 (Single-Pass)...", flush=True)
+    rec["durata"] = montaj.randeaza(sursa, bucati, cuvinte, baza.with_suffix(".mp4"), cfg_r, info)
+    subtitrari.srt(baza.with_suffix(".srt"), cuvinte, cfg_r)
     d = sablon.descriere(cuvinte, m, rec.get("titlu_sursa", ""))
     baza.with_suffix(".txt").write_text(d["descriere"] + "\n", encoding="utf-8")
-    rec.update(hook=d["hook"], hashtaguri=d["hashtaguri"], probleme=list(d["probleme"]),
+    rec.update(hook=d["hook"], descriere=d["descriere"], hashtaguri=d["hashtaguri"],
+               probleme=list(d["probleme"]),
                incadrare=sorted({b[2] for b in bucati}))
     lo, hi = m.get("durata_min") or 0, m.get("durata_max") or 1e9
     if not lo <= rec["durata"] <= hi:
@@ -85,37 +118,45 @@ def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict) -> dict:
     return rec
 
 
-NUME_MOD = {"crop": "decupaj pe față", "fit": "imagine întreagă", "stream": "facecam + joc"}
+NUME_MOD = {
+    "crop": "decupaj pe față (1 persoană)",
+    "split2": "Split-Screen 50/50 (2 persoane)",
+    "fit": "imagine întreagă",
+    "stream": "facecam + joc",
+}
 
 
 def _raport(folder: Path, recs: dict) -> Path:
     linii = ["CLIPURI GATA DE POSTAT", "=" * 40, ""]
     for n, r in sorted(recs.items(), key=lambda x: int(x[0])):
-        linii += [f"clip_{int(n):02}.mp4  |  {r['durata']} s  |  din sursă "
+        wow = r.get("scor_wow")
+        eticheta_wow = f"  |  WOW {wow}/100" if wow is not None else ""
+        linii += [f"clip_{int(n):02}.mp4  |  {r['durata']} s{eticheta_wow}  |  din sursă "
                   f"{_mmss(r['sursa_start'])}-{_mmss(r['sursa_end'])}",
                   f"  Descriere: clip_{int(n):02}.txt",
                   f"  Început: {r['hook']}"]
+        if r.get("motiv_wow"):
+            linii.append(f"  De ce e WOW: {r['motiv_wow']}")
         if r.get("incadrare"):
             linii.append("  Încadrare: " + ", ".join(NUME_MOD.get(x, x) for x in r["incadrare"]))
         if r.get("caldura") is not None:
             linii.append(f"  Most replayed în zonă: {round(r['caldura'] * 100)}% din vârf")
         if r.get("energie") is not None:
-            linii.append(f"  Intensitate (volum, reacții): {round(r['energie'] * 100)}%")
+            linii.append(f"  Dinamică audio (intonație/reacții): {round(r['energie'] * 100)}%")
         linii += [f"  ATENȚIE: {p}" for p in r["probleme"]]
         linii.append("")
     linii += ["Înainte de postare:",
-              "- Uită-te la clip și citește subtitrarea; corectează cuvintele greșite în",
-              "  clip_XX.words.json, apoi: python -m clipbot refa MISIUNE XX",
+              "- Poți edita cuvintele, începutul/sfârșitul și stilul direct în Studio Web Local",
+              "  (3_PORNESTE_SITE.bat) sau în clip_XX.words.json + python -m clipbot refa MISIUNE XX.",
               "- Postează doar materiale pe care ai voie să le folosești (campanie, licență",
-              "  sau acordul creatorului).",
-              "- Nu adăuga linkuri sau reclame proprii."]
+              "  sau acordul creatorului)."]
     cale = folder / "output" / "DE_POSTAT.txt"
     cale.write_text("\n".join(linii) + "\n", encoding="utf-8")
     return cale
 
 
 class _Lucru:
-    def __init__(self, mid: str):
+    def __init__(self, mid: str, progres_cb=None):
         self.mid = mid
         self.cfg = config()
         self.folder, self.m = _misiune(mid)
@@ -125,14 +166,26 @@ class _Lucru:
         self.jurnal = self.out / "clipuri.json"
         self.recs = (json.loads(self.jurnal.read_text(encoding="utf-8"))
                      if self.jurnal.exists() else {})
+        self._cb = progres_cb
+
+    def progres(self, pct: int, mesaj: str) -> None:
+        print(mesaj, flush=True)
+        if self._cb:
+            try:
+                self._cb(pct, mesaj)
+            except Exception:  # noqa: BLE001
+                pass
 
     @property
     def limba(self):
         return _limba(self.m)
 
     @property
+    def glosar(self) -> list:
+        return self.m.get("glosar") or []
+
+    @property
     def prompt(self):
-        """Indiciul pentru Whisper din config e scris pentru podcasturile campaniilor."""
         return "" if self.m.get("platforma") == "liber" else None
 
     @property
@@ -140,10 +193,9 @@ class _Lucru:
         mod = self.m.get("incadrare") or "auto"
         if mod == "auto":
             return "stream" if self.scfg["tema"] == "gaming" else "auto"
-        return {"fata": "auto"}.get(mod, mod)
+        return mod
 
     def actualizeaza(self, **date) -> None:
-        """Salveaza in mission.json ce s-a aflat la scanare (limba, tema, canal)."""
         date = {k: v for k, v in date.items() if v and self.m.get(k) != v}
         if not date:
             return
@@ -162,18 +214,39 @@ class _Lucru:
              video_id: str, extra: dict = None) -> int:
         n = max([int(k) for k in self.recs] + [0]) + 1
         info = info_video(sursa)
-        intervale = selectie.intervale(cuvinte, c["i"], c["j"], self.scfg, round(info["fps"]))
+        fps = round(info["fps"])
+        intervale = selectie.intervale(cuvinte, c["i"], c["j"], self.scfg, fps)
+        start, afisare = inceput.inceput_curat(sursa, cuvinte, c["i"], fps)
+        intervale[0] = (start, intervale[0][1])
+        if afisare is not None:
+            w = cuvinte[c["i"]]
+            cuvinte = [*cuvinte[:c["i"]], {**w, "s": afisare, "e": max(w["e"], afisare + 0.05)},
+                       *cuvinte[c["i"] + 1:]]
         origine = intervale[0][0]
         plan = incadrare.plan(sursa, origine, intervale[-1][1] - origine, info["w"], info["h"],
                               self.mod_incadrare)
         bucati = montaj.bucati_cu_cadre(intervale, plan, origine)
         _scrie_json((self.out / f"clip_{n:02}").with_suffix(".words.json"),
                     selectie.remapeaza(cuvinte, c["i"], c["j"], bucati))
-        rec = {"fisier_sursa": Path(sursa).resolve().relative_to(self.folder.resolve()).as_posix(),
-               "titlu_sursa": titlu,
-               "video_id": video_id, "sursa_start": round(offset + c["start"], 2),
-               "sursa_end": round(offset + c["end"], 2), "scor": c["scor"],
-               "bucati": [list(b) for b in bucati], "text": c["text"], **(extra or {})}
+
+        meta_wow = {
+            k: c.get(k) for k in ("scor_wow", "scor_hook", "scor_continut",
+                                  "scor_audio", "scor_vizual", "motiv_wow")
+            if c.get(k) is not None
+        }
+        rec = {
+            "fisier_sursa": _salveaza_cale_sursa(self.folder, sursa),
+            "titlu_sursa": titlu,
+            "video_id": video_id,
+            "sursa_start": round(offset + origine, 2),
+            "sursa_end": round(offset + intervale[-1][1], 2),
+            "offset_sursa": round(offset, 2),
+            "scor": c["scor"],
+            "bucati": [list(b) for b in bucati],
+            "text": c["text"],
+            **meta_wow,
+            **(extra or {}),
+        }
         self.recs[str(n)] = _finalizeaza(self.folder, n, rec, self.m, self.cfg)
         _scrie_json(self.jurnal, self.recs)
         return n
@@ -195,22 +268,23 @@ def _material(m: dict, link: str = None) -> dict:
 
 def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
                   cheie: str) -> int:
-    """Pentru fiecare secțiune (cele mai promitatoare intai): pregateste(s) ->
-    (fisier, cuvinte, offset); alege cea mai buna fraza completa; randeaza.
-    Momentele slabe raman rezerve, folosite doar daca nu ajung cele bune.
-    Intoarce numarul de clipuri, sau -1 daca nicio secțiune nu s-a putut descarca."""
     facute, rezerve, esecuri = 0, [], 0
-    for s in sorted(sectiuni, key=lambda x: -x["scor"]):
+    sortate = sorted(sectiuni, key=lambda x: -x["scor"])
+    for idx, s in enumerate(sortate, 1):
         if facute == numar:
             break
+        pct = min(40 + int(50 * facute / max(numar, 1)), 92)
         try:
-            sursa, cuvinte, offset = pregateste(s)
+            sursa, cuvinte, offset = pregateste(s, pct)
         except download.EroareFetch as e:
             print(f"   sar peste: {e}", flush=True)
             esecuri += 1
             continue
+        ser_aud = analiza_wow.analizeaza_audio_prosodic(sursa)
+        ser_viz = analiza_wow.analizeaza_vizual_rapid(sursa, s["end"] - s["start"])
         alese = selectie.alege(cuvinte, L.scfg, 1, sari_inceput=0, sari_final=0,
-                               fara_margini=True)
+                               fara_margini=True, serie_audio=ser_aud,
+                               serie_vizual=ser_viz, cu_llm=True)
         if not alese:
             print(f"   nicio frază completă de {L.scfg['durata_min']}-{L.scfg['durata_max']} s "
                   "aici, trec mai departe", flush=True)
@@ -222,14 +296,17 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
             print(f"   moment slab (scor {c['scor']}), îl țin ca rezervă", flush=True)
             rezerve.append(lucru)
             continue
-        print(f"4/4 Clip din {_mmss(offset + c['start'])} (scor {c['scor']}): încadrez, "
-              "subtitrez, scriu descrierea...", flush=True)
+        transcriere.descarca_model()
+        L.progres(pct + 5, f"Randare clip {facute + 1}/{numar} din {_mmss(offset + c['start'])} "
+                           f"(WOW {c.get('scor_wow', '?')}/100)...")
         L.clip(sursa, cuvinte, c, offset, titlu, cheie, extra)
         facute += 1
+
+    transcriere.descarca_model()
     for scor, sursa, cuvinte, c, offset, extra in sorted(rezerve, key=lambda x: -x[0]):
         if facute == numar:
             break
-        print(f"4/4 Folosesc o rezervă (scor {scor})...", flush=True)
+        L.progres(90, f"Folosesc o rezervă (WOW {c.get('scor_wow', '?')}/100)...")
         L.clip(sursa, cuvinte, c, offset, titlu, cheie, extra)
         facute += 1
     if facute == 0 and esecuri and esecuri == len(sectiuni):
@@ -238,22 +315,24 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
 
 
 def _afiseaza_sectiuni(sectiuni: list) -> None:
-    print(f"2/4 Am ales {len(sectiuni)} zone cu potențial:", flush=True)
+    print(f"2/4 Am ales {len(sectiuni)} zone cu potențial WOW:", flush=True)
     for s in sectiuni:
         semne = []
+        if s.get("scor_wow") is not None:
+            semne.append(f"WOW {s['scor_wow']}/100")
+        if s.get("energie") is not None:
+            semne.append(f"audio {round(s['energie'] * 100)}%")
+        if s.get("vizual") is not None:
+            semne.append(f"vizual {round(s['vizual'] * 100)}%")
         if s.get("caldura") is not None:
             semne.append(f"Most replayed {round(s['caldura'] * 100)}%")
-        if s.get("energie") is not None:
-            semne.append(f"intensitate {round(s['energie'] * 100)}%")
-        print(f"   {_mmss(s['start'])}-{_mmss(s['end'])} (scor {s['scor']}"
-              + (", " + ", ".join(semne) if semne else "") + ")", flush=True)
+        print(f"   {_mmss(s['start'])}-{_mmss(s['end'])} ("
+              + (", ".join(semne) if semne else f"scor {s['scor']}") + ")", flush=True)
 
 
 def mod_rapid(L: _Lucru, url: str, titlu: str, numar: int) -> int:
-    print("1/4 Scanez rapid materialul (subtitrări, Most replayed, volum; fără video)...",
-          flush=True)
-    sc = scanare.scaneaza(L.mid, url, limba=L.m.get("limba") or "auto",
-                          cu_energie=True if L.scfg["tema"] == "gaming" else None)
+    L.progres(8, "1/4 Scanez materialul online (subtitrări + analiză prosodică a vocii)...")
+    sc = scanare.scaneaza(L.mid, url, limba=L.m.get("limba") or "auto", cu_energie=True)
     tema = L.m.get("tema")
     if tema in (None, "auto"):
         tema = detecteaza_tema(sc["titlu"], sc.get("categorii", []), sc.get("taguri", []))
@@ -261,73 +340,114 @@ def mod_rapid(L: _Lucru, url: str, titlu: str, numar: int) -> int:
                    canal=sc.get("canal") if L.m.get("platforma") == "liber" else None)
     titlu = titlu or sc["titlu"]
     print(f"   {sc['titlu']} ({_mmss(sc['durata'])}) | limba: {sc.get('limba') or '?'} | "
-          f"subtitrare: {sc['subtitrare'] or 'nu'} | Most replayed: "
-          f"{'da' if sc['heatmap'] else 'nu'} | volum: {'da' if sc.get('energie') else 'nu'} | "
-          f"temă: {L.scfg['tema']}", flush=True)
+          f"subtitrare: {sc['subtitrare'] or 'nu'} | prosodie audio: "
+          f"{'da' if sc.get('energie') else 'nu'} | temă: {L.scfg['tema']}", flush=True)
+
     if sc["durata"] and sc["durata"] <= SCURT:
         print("   Material scurt: îl descarc întreg.", flush=True)
         return -1
+
+    # Daca site-ul nu are subtitrari, dar am extras deja pista audio mica in scan/,
+    # facem pre-transcriere rapida direct pe ea fara sa descarcam gigabytes de video!
+    if not sc["cuvinte"] and sc.get("fisier_audio"):
+        cale_aud = L.folder / "scan" / sc["fisier_audio"]
+        if cale_aud.exists():
+            L.progres(20, "   Pre-transcriu rapid pista audio ca să găsesc ideile WOW...")
+            cuv_r, lb = transcriere.transcrie(cale_aud, L.cfg, L.limba, prompt=L.prompt,
+                                              rapid=True, glosar=L.glosar)
+            transcriere.descarca_model()
+            sc["cuvinte"] = cuv_r
+            if not L.limba and lb:
+                L.actualizeaza(limba_detectata=lb)
+
     if not sc["cuvinte"] and not sc["heatmap"] and not sc.get("energie"):
-        print("   Nu am subtitrări, Most replayed sau volum: îl descarc întreg.", flush=True)
+        print("   Nu am subtitrări sau pistă audio separată: îl descarc întreg.", flush=True)
         return -1
-    sectiuni = selectie.alege_sectiuni(sc, numar + 3, L.ocupate(sc["id"]), cfg=L.scfg)
+
+    L.progres(30, "2/4 Calculez Scorul WOW (Hook + Conținut + Intonație Audio)...")
+    sectiuni = selectie.alege_sectiuni(sc, numar + 3, L.ocupate(sc["id"]), cfg=L.scfg, cu_llm=True)
     if not sectiuni:
         raise EroareClip("Nu mai găsesc momente noi în acest material.")
     _afiseaza_sectiuni(sectiuni)
 
-    def pregateste(s):
-        print(f"3/4 Descarc doar {_mmss(s['start'])}-{_mmss(s['end'])}...", flush=True)
+    def pregateste(s, pct):
+        L.progres(pct, f"3/4 Descarc și transcriu fin {_mmss(s['start'])}-{_mmss(s['end'])}...")
         sursa = scanare.descarca_sectiuni(L.mid, sc, [(s["start"], s["end"])])[0]
-        cuvinte, lb = transcriere.transcrie(sursa, L.cfg, L.limba, prompt=L.prompt)
+        cuvinte, lb = transcriere.transcrie(sursa, L.cfg, L.limba, prompt=L.prompt,
+                                            glosar=L.glosar)
         if not L.limba and lb:
             L.actualizeaza(limba_detectata=lb)
         cuvinte, decalaj = aliniere.aliniaza(cuvinte, sc["cuvinte"], int(s["start"]),
                                              limba=L.limba)
+        cuvinte = transcriere.aplica_glosar(cuvinte, L.glosar)
         return sursa, cuvinte, decalaj if decalaj is not None else int(s["start"])
 
     return _din_sectiuni(L, sectiuni, numar, pregateste, titlu, sc["id"])
 
 
 def mod_local(L: _Lucru, mat: dict, numar: int) -> int:
-    sursa = L.folder / mat["fisier"]
+    sursa = _rezolva_sursa(L.folder, mat["fisier"])
     durata = info_video(sursa)["durata"]
     titlu = mat.get("titlu", "")
+    cheie_ocupat = _salveaza_cale_sursa(L.folder, sursa)
+
+    L.progres(12, f"1/4 Analizez dinamica vocii și acțiunea vizuală din {sursa.name} ({_mmss(durata)})...")
+    ser_aud = analiza_wow.analizeaza_audio_prosodic(sursa)
+    ser_viz = analiza_wow.analizeaza_vizual_rapid(sursa, durata)
+
     if durata <= SCURT * 1.2:
-        print(f"1/3 Transcriu tot fișierul {sursa.name}...", flush=True)
-        cuvinte, lb = transcriere.transcrie(sursa, L.cfg, L.limba, prompt=L.prompt)
+        L.progres(28, f"2/4 Transcriu fișierul {sursa.name}...")
+        cuvinte, lb = transcriere.transcrie(sursa, L.cfg, L.limba, prompt=L.prompt,
+                                            glosar=L.glosar)
+        transcriere.descarca_model()
         L.actualizeaza(limba_detectata=lb)
-        alese = selectie.alege(cuvinte, L.scfg, numar, L.ocupate(mat["fisier"]),
-                               sari_inceput=min(90, durata * 0.05),
-                               sari_final=min(60, durata * 0.04))
-        print(f"2/3 Am ales {len(alese)} momente.", flush=True)
-        for c in alese:
-            print(f"3/3 Clip din {_mmss(c['start'])} (scor {c['scor']})...", flush=True)
-            L.clip(sursa, cuvinte, c, 0.0, titlu, mat["fisier"])
+        L.progres(55, "3/4 Evaluez cele mai tari momente WOW (Audio + Vizual + Semantic)...")
+        alese = selectie.alege(cuvinte, L.scfg, numar, L.ocupate(cheie_ocupat),
+                               sari_inceput=min(60, durata * 0.04),
+                               sari_final=min(45, durata * 0.03),
+                               serie_audio=ser_aud, serie_vizual=ser_viz, cu_llm=True)
+        for idx, c in enumerate(alese, 1):
+            pct = 60 + int(35 * idx / max(len(alese), 1))
+            L.progres(pct, f"4/4 Randez clipul {idx}/{len(alese)} din {_mmss(c['start'])} "
+                           f"(WOW {c.get('scor_wow', '?')}/100)...")
+            L.clip(sursa, cuvinte, c, 0.0, titlu, cheie_ocupat)
         return len(alese)
-    # material lung: momentele aprinse dupa volum, apoi transcriere doar acolo
-    print(f"1/4 Citesc volumul din {sursa.name} ({_mmss(durata)}), fără să transcriu tot...",
-          flush=True)
-    sc = {"durata": durata, "cuvinte": [], "heatmap": [], "energie": energie(sursa)}
-    sectiuni = selectie.alege_sectiuni(sc, numar + 3, L.ocupate(mat["fisier"]), cfg=L.scfg)
+
+    # MOD HIBRID RAPID pentru fisiere locale lungi (ex. 1-3 ore):
+    # Pre-transcriere rapida pe tot videoul + scor audio/vizual -> LLM/WOW -> transcriere fina doar pe castigatori!
+    L.progres(24, f"2/4 Pre-transcriere hibridă rapidă pe tot videoul ({_mmss(durata)})...")
+    cuv_rapid, lb = transcriere.transcrie(sursa, L.cfg, L.limba, prompt=L.prompt,
+                                          rapid=True, glosar=L.glosar)
+    transcriere.descarca_model()
+    if lb:
+        L.actualizeaza(limba_detectata=lb)
+
+    L.progres(42, "3/4 Caut momentele WOW (intonație, dinamică vizuală și conținut)...")
+    sc = {"durata": durata, "cuvinte": cuv_rapid, "heatmap": [],
+          "energie": ser_aud, "vizual": ser_viz, "limba": L.limba or lb}
+    sectiuni = selectie.alege_sectiuni(sc, numar + 3, L.ocupate(cheie_ocupat),
+                                       cfg=L.scfg, cu_llm=True)
     if not sectiuni:
         raise EroareClip("Nu găsesc momente noi în acest fișier.")
     _afiseaza_sectiuni(sectiuni)
 
-    def pregateste(s):
-        print(f"3/4 Transcriu {_mmss(s['start'])}-{_mmss(s['end'])}...", flush=True)
-        cuvinte, lb = transcriere.transcrie(sursa, L.cfg, L.limba, start=s["start"],
-                                            durata=s["end"] - s["start"], prompt=L.prompt)
-        if not L.limba and lb:
-            L.actualizeaza(limba_detectata=lb)
+    def pregateste(s, pct):
+        L.progres(pct, f"3/4 Transcriere fină cuvânt-cu-cuvânt pe {_mmss(s['start'])}-{_mmss(s['end'])}...")
+        cuvinte, lb_seg = transcriere.transcrie(
+            sursa, L.cfg, L.limba, start=s["start"], durata=s["end"] - s["start"],
+            prompt=L.prompt, rapid=False, glosar=L.glosar
+        )
+        if not L.limba and lb_seg:
+            L.actualizeaza(limba_detectata=lb_seg)
         a = s["start"]
         return sursa, [{**w, "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)}
                        for w in cuvinte], 0.0
 
-    return _din_sectiuni(L, sectiuni, numar, pregateste, titlu, mat["fisier"])
+    return _din_sectiuni(L, sectiuni, numar, pregateste, titlu, cheie_ocupat)
 
 
-def fa_clipuri(mid: str, numar: int = None, link: str = None) -> Path:
-    L = _Lucru(mid)
+def fa_clipuri(mid: str, numar: int = None, link: str = None, progres_cb=None) -> Path:
+    L = _Lucru(mid, progres_cb=progres_cb)
     numar = numar or L.scfg["clipuri"]
     mat = _material(L.m, link)
     facute = mod_rapid(L, mat["url"], mat.get("titlu", ""), numar) if mat.get("url") else -1
@@ -335,15 +455,18 @@ def fa_clipuri(mid: str, numar: int = None, link: str = None) -> Path:
         if not mat.get("fisier"):
             if not mat.get("url"):
                 raise EroareClip("Materialul nu are link sau fișier.")
-            print("Descarc tot materialul...", flush=True)
+            L.progres(15, "Descarc materialul video...")
             fisier = download.descarca(mid, mat["url"])
-            mat = {**mat, "fisier": fisier.relative_to(L.folder).as_posix()}
+            mat = {**mat, "fisier": _salveaza_cale_sursa(L.folder, fisier)}
         facute = mod_local(L, mat, numar)
+    transcriere.descarca_model()
     if not facute:
         raise EroareClip("Nu am reușit să fac niciun clip din acest material "
                          f"(fraze complete de {L.scfg['durata_min']}-{L.scfg['durata_max']} s). "
-                         "Încearcă altă durată, de exemplu --durata 15-60.")
-    return _raport(L.folder, L.recs)
+                         "Încearcă altă durată, de exemplu 15-60.")
+    raport = _raport(L.folder, L.recs)
+    L.progres(100, f"Gata! Am generat {facute} clipuri.")
+    return raport
 
 
 def refa(mid: str, n: int) -> Path:
@@ -354,3 +477,78 @@ def refa(mid: str, n: int) -> Path:
     L.recs[str(n)] = _finalizeaza(L.folder, n, L.recs[str(n)], L.m, L.cfg)
     _scrie_json(L.jurnal, L.recs)
     return _raport(L.folder, L.recs)
+
+
+def editeaza_si_refa(mid: str, n: int, cuvinte_noi: list = None,
+                     delta_start: float = 0.0, delta_end: float = 0.0,
+                     stil_subtitrari: dict = None, mod_incadrare: str = None) -> dict:
+    """Editeaza rapid din Studio Web cuvintele, capetele clipului (trim start/end), stilul
+    subtitrarii sau modul de incadrare si re-randeaza in cateva secunde."""
+    L = _Lucru(mid)
+    cheie = str(n)
+    if cheie not in L.recs:
+        raise EroareClip(f"Nu există clip_{n:02} în misiunea {mid}.")
+    rec = dict(L.recs[cheie])
+    cale_cuv = (L.out / f"clip_{n:02}").with_suffix(".words.json")
+    cuvinte = cuvinte_noi if cuvinte_noi is not None else json.loads(
+        cale_cuv.read_text(encoding="utf-8-sig")
+    )
+
+    sursa = _rezolva_sursa(L.folder, rec["fisier_sursa"])
+    info = info_video(sursa)
+    dur_sursa = info["durata"]
+    bucati = [list(b) for b in rec["bucati"]]
+
+    # Ajustare inceput / sfarsit clip (trim)
+    if abs(delta_start) > 1e-3 or abs(delta_end) > 1e-3:
+        nou_s0 = min(max(bucati[0][0] + delta_start, 0.0), bucati[0][1] - 0.15)
+        shift = bucati[0][0] - nou_s0   # pozitiv daca am extins in stanga, negativ daca am taiat
+        bucati[0][0] = round(nou_s0, 4)
+
+        nou_e1 = min(max(bucati[-1][1] + delta_end, bucati[-1][0] + 0.15), dur_sursa)
+        bucati[-1][1] = round(nou_e1, 4)
+
+        dur_totala = sum(b[1] - b[0] for b in bucati)
+        cuv_ajustate = []
+        for w in cuvinte:
+            ns = round(w["s"] + shift, 3)
+            ne = round(w["e"] + shift, 3)
+            if ne > 0.02 and ns < dur_totala - 0.02 and str(w.get("t", "")).strip():
+                cuv_ajustate.append({
+                    **w,
+                    "s": max(ns, 0.0),
+                    "e": min(max(ne, max(ns, 0.0) + 0.05), round(dur_totala, 3)),
+                })
+        cuvinte = cuv_ajustate
+        offset = rec.get("offset_sursa", 0.0)
+        rec["sursa_start"] = round(offset + bucati[0][0], 2)
+        rec["sursa_end"] = round(offset + bucati[-1][1], 2)
+
+    # Schimbare mod incadrare (ex. Auto -> Split-Screen 50/50 sau Crop 1 om sau Intreg)
+    if mod_incadrare:
+        origine = bucati[0][0]
+        span = bucati[-1][1] - origine
+        intervale = [(b[0], b[1]) for b in bucati]
+        # Unim bucatile adiacente care fusesera sparte doar de vechiul plan de camera
+        iv_unite = []
+        for a, b in intervale:
+            if iv_unite and abs(a - iv_unite[-1][1]) < 1e-3:
+                iv_unite[-1] = (iv_unite[-1][0], b)
+            else:
+                iv_unite.append((a, b))
+        plan_nou = incadrare.plan(sursa, origine, span, info["w"], info["h"], mod_incadrare)
+        bucati = [list(x) for x in montaj.bucati_cu_cadre(iv_unite, plan_nou, origine)]
+
+    rec["bucati"] = bucati
+    if stil_subtitrari is not None:
+        stil_vechi = dict(rec.get("stil_subtitrari") or {})
+        stil_vechi.update(stil_subtitrari)
+        rec["stil_subtitrari"] = stil_vechi
+
+    cuvinte = [w for w in cuvinte if str(w.get("t", "")).strip()]
+    _scrie_json(cale_cuv, cuvinte)
+
+    L.recs[cheie] = _finalizeaza(L.folder, n, rec, L.m, L.cfg)
+    _scrie_json(L.jurnal, L.recs)
+    _raport(L.folder, L.recs)
+    return L.recs[cheie]

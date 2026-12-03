@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from ..comun import energie as energie_fisier
+from ..editor import analiza_wow
 from .download import FORMAT, EroareFetch, _inregistreaza, _misiune, optiuni_baza
 
 VERSIUNE = 2
@@ -193,11 +193,13 @@ def scaneaza(mid: str, url: str, reia: bool = False, limba: str = "auto",
         cu_energie = not rezultat["heatmap"] or "Gaming" in rezultat["categorii"]
     lunga = rezultat["durata"] > 600
     if cu_energie and lunga and rezultat.get("energie") is None and rezultat["durata"] < 8 * 3600:
-        print("   citesc volumul din pista audio (strigăte, râs, reacții)...", flush=True)
+        print("   analizez sunetul prosodic (intonație, pauze dramatice, reacții)...", flush=True)
         try:
-            rezultat["energie"] = energie_fisier(_descarca_audio(url, folder, rezultat["id"]))
+            cale_aud = _descarca_audio(url, folder, rezultat["id"])
+            rezultat["energie"] = analiza_wow.analizeaza_audio_prosodic(cale_aud)
+            rezultat["fisier_audio"] = cale_aud.name
         except EroareFetch as e:
-            print(f"   (fără analiza volumului: {e})", flush=True)
+            print(f"   (fără analiza sunetului: {e})", flush=True)
             rezultat["energie"] = []
     cache.write_text(json.dumps(rezultat, ensure_ascii=False), encoding="utf-8")
     index[url] = rezultat["id"]

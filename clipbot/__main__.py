@@ -1,4 +1,4 @@
-"""Comenzi: clip | cauta | import | lista | fetch | make | refa | login | scan"""
+"""Comenzi: studio | clip | cauta | import | lista | fetch | make | refa | login | scan"""
 import argparse
 import sys
 from pathlib import Path
@@ -24,6 +24,9 @@ def main() -> None:
             flux.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(prog="clipbot")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    st = sub.add_parser("studio", help="pornește site-ul local AuraClipping Studio")
+    st.add_argument("--port", type=int, default=8765, help="portul local (implicit 8765)")
+    st.add_argument("--fara-browser", action="store_true", help="nu deschide automat browserul")
     c = sub.add_parser("clip", help="clipuri din orice link, fișier video sau căutare")
     c.add_argument("sursa", help="link (YouTube, TikTok, Instagram, Twitch, Kick, X...), "
                                  "cale către un fișier video sau text de căutat pe YouTube")
@@ -33,7 +36,8 @@ def main() -> None:
                    choices=["auto", "general", "business", "gaming", "sport"])
     c.add_argument("--durata", help="durata clipurilor în secunde, de ex. 20-45")
     c.add_argument("--hashtag", action="append", default=[], help="hashtag obligatoriu")
-    c.add_argument("--incadrare", default="auto", choices=["auto", "fata", "stream", "intreg"])
+    c.add_argument("--incadrare", default="auto",
+                   choices=["auto", "split2", "fata", "stream", "intreg"])
     c.add_argument("--fara-filtre", action="store_true",
                    help="nu exclude politica, religia, jocurile de noroc și reclamele")
     ca = sub.add_parser("cauta", help="caută pe YouTube și arată linkurile")
@@ -58,6 +62,10 @@ def main() -> None:
         sub.add_parser(nume).add_argument("platforma")
     args = ap.parse_args()
 
+    if args.cmd == "studio":
+        from .studio.server import porneste_server
+        porneste_server(port=args.port, deschide_browser=not args.fara_browser)
+        return
     if args.cmd == "cauta":
         from .fetcher import scan
         for k, r in enumerate(scan.cauta(args.text, args.n), 1):

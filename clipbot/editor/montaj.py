@@ -1,9 +1,11 @@
-"""Randarea clipului vertical: bucati (fara pauze) x cadre (decupaj pe fata sau fundal blurat),
-apoi lipire, subtitrari si normalizarea volumului."""
+"""Randarea clipului vertical intr-un SINGUR pas FFmpeg (Single-Pass Render cu GPU NVENC sau
+x264 rapid): fara fisiere .mkv intermediare si fara dubla encodare.
+Suporta modurile: "crop" (1 om), "split2" (Split-Screen 50/50 la 2 oameni), "stream" si "fit"."""
 import shutil
 import tempfile
 from pathlib import Path
 
+from .. import hardware
 from ..comun import ASSETS, EroareClip, ffmpeg
 from . import subtitrari
 from .incadrare import SUS
@@ -25,38 +27,58 @@ def _par(x: int) -> int:
     return int(x) // 2 * 2
 
 
-def _filtru(mod: str, x, w: int, h: int, W: int, H: int, fps: float) -> str:
-    final = f"setsar=1,fps={fps},format=yuv420p[v]"
+def _filtru(mod: str, x, w: int, h: int, W: int, H: int, fps: float,
+            intrare: str = "[0:v]", iesire: str = "[v]", sufix: str = "") -> str:
+    final = f"setsar=1,fps={fps},format=yuv420p{iesire}"
     if mod == "crop":
         lc = min(int(h * 9 / 16) // 2 * 2, _par(w))
-        return f"[0:v]crop={lc}:{h}:{x}:0,scale={W}:{H}:flags=lanczos,{final}"
+        return f"{intrare}crop={lc}:{h}:{x}:0,scale={W}:{H}:flags=lanczos,{final}"
+    if mod == "split2":
+        (x1, y1, w1, h1), (x2, y2, w2, h2) = x
+        Hs = _par(H // 2)
+        Hj = H - Hs
+        a, b, sus, jos = f"[sa{sufix}]", f"[sb{sufix}]", f"[ssus{sufix}]", f"[sjos{sufix}]"
+        return (f"{intrare}split{a}{b};"
+                f"{a}crop={w1}:{h1}:{x1}:{y1},scale={W}:{Hs}:flags=lanczos{sus};"
+                f"{b}crop={w2}:{h2}:{x2}:{y2},scale={W}:{Hj}:flags=lanczos{jos};"
+                f"{sus}{jos}vstack,drawbox=x=0:y={Hs - 2}:w={W}:h=4:color=black@0.85:t=fill,"
+                f"{final}")
     if mod == "stream":
         fx, fy, fw, fh = x
         Hs = round(H * SUS / 2) * 2
         Hj = H - Hs
-        jw = min(_par(h * W / Hj), _par(w))          # jocul: decupaj central...
+        jw = min(_par(h * W / Hj), _par(w))
         jx = (w - jw) / 2
         if fx + fw / 2 > w / 2 and fx - jw >= jx - 0.1 * w:
-            jx = min(jx, fx - jw)                     # ...mutat putin ca sa nu prinda
+            jx = min(jx, fx - jw)
         elif fx + fw / 2 <= w / 2 and fx + fw + jw <= w and fx + fw <= jx + 0.1 * w:
-            jx = max(jx, fx + fw)                     # facecam-ul si in partea de jos
+            jx = max(jx, fx + fw)
         jx = _par(max(jx, 0))
-        return (f"[0:v]split[a][b];[a]crop={fw}:{fh}:{fx}:{fy},scale={W}:{Hs}:flags=lanczos[sus];"
-                f"[b]crop={jw}:{h}:{jx}:0,scale={W}:{Hj}:flags=lanczos[jos];"
-                f"[sus][jos]vstack,{final}")
-    return (f"[0:v]split[a][b];[a]scale={W // 4}:{H // 4}:force_original_aspect_ratio=increase,"
-            f"crop={W // 4}:{H // 4},boxblur=12:2,scale={W}:{H},eq=brightness=-0.12[bg];"
-            f"[b]scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos[fg];"
-            f"[bg][fg]overlay=(W-w)/2:(H-h)/2,{final}")
+        a, b, sus, jos = f"[a{sufix}]", f"[b{sufix}]", f"[sus{sufix}]", f"[jos{sufix}]"
+        return (f"{intrare}split{a}{b};"
+                f"{a}crop={fw}:{fh}:{fx}:{fy},scale={W}:{Hs}:flags=lanczos{sus};"
+                f"{b}crop={jw}:{h}:{jx}:0,scale={W}:{Hj}:flags=lanczos{jos};"
+                f"{sus}{jos}vstack,{final}")
+    a, b, bg, fg = f"[fa{sufix}]", f"[fb{sufix}]", f"[bg{sufix}]", f"[fg{sufix}]"
+    return (f"{intrare}split{a}{b};"
+            f"{a}scale={W // 4}:{H // 4}:force_original_aspect_ratio=increase,"
+            f"crop={W // 4}:{H // 4},boxblur=12:2,scale={W}:{H},eq=brightness=-0.12{bg};"
+            f"{b}scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos{fg};"
+            f"{bg}{fg}overlay=(W-w)/2:(H-h)/2,{final}")
 
 
 def pozitie_subtitrare(bucati: list, cfg: dict) -> int:
-    """In modul "stream" subtitrarea sta pe linia dintre facecam si joc."""
+    """In 'stream' subtitrarea sta la 40% (intre facecam si joc); in 'split2' sta la 50%
+    (exact pe linia mediana dintre cei 2 vorbitori, fara sa le acopere fetele)."""
     durate = {}
     for a, b, mod, _ in bucati:
         durate[mod] = durate.get(mod, 0) + b - a
-    if durate.get("stream", 0) > 0.5 * sum(durate.values() or [1]):
-        return round(cfg["video"]["inaltime"] * SUS / 2) * 2
+    total = sum(durate.values() or [1])
+    H = cfg["video"]["inaltime"]
+    if durate.get("split2", 0) > 0.4 * total:
+        return _par(H // 2)
+    if durate.get("stream", 0) > 0.5 * total:
+        return round(H * SUS / 2) * 2
     return cfg["subtitrari"]["y"]
 
 
@@ -64,36 +86,90 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
              info: dict) -> float:
     v = cfg["video"]
     W, H, fps = v["latime"], v["inaltime"], round(info["fps"])
+    sursa = Path(sursa).resolve()
     iesire = iesire.resolve()
     iesire.parent.mkdir(parents=True, exist_ok=True)
+    if not bucati:
+        raise EroareClip("Nu există segmente de randat.")
+
+    baza_seek = max(bucati[0][0] - 0.25, 0.0)
+    limita_t = (bucati[-1][1] - baza_seek) + 0.5
+
     with tempfile.TemporaryDirectory(prefix="clipbot_") as t:
         temp = Path(t)
         shutil.copytree(ASSETS / "fonts", temp / "fonts")
-        lista, total = [], 0.0
-        for n, (a, b, mod, x) in enumerate(bucati):
+
+        segmente_norm, total = [], 0.0
+        for a, b, mod, x in bucati:
             cadre = max(round((b - a) * fps), 1)
             d = cadre / fps
-            bucata = temp / f"b{n:03}.mkv"
-            ffmpeg("-y", "-ss", f"{a:.4f}", "-i", sursa, "-t", f"{d:.4f}",
-                   "-filter_complex", _filtru(mod, x, info["w"], info["h"], W, H, fps),
-                   "-af", f"afade=t=in:d=0.01,afade=t=out:st={max(d - 0.01, 0):.4f}:d=0.01,"
-                          f"aresample=48000,apad,atrim=0:{d:.4f}",
-                   "-map", "[v]", "-map", "0:a:0", "-frames:v", str(cadre),
-                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "14",
-                   "-c:a", "pcm_s16le", "-ac", "2", bucata)
-            lista.append(f"file '{bucata.name}'")
+            segmente_norm.append((a - baza_seek, d, cadre, mod, x))
             total += d
-        (temp / "lista.txt").write_text("\n".join(lista) + "\n", encoding="utf-8")
+
         cfg_sub = {**cfg, "subtitrari": {**cfg["subtitrari"],
-                                          "y": pozitie_subtitrare(bucati, cfg)}}
+                                         "y": pozitie_subtitrare(bucati, cfg)}}
         subtitrari.scrie(temp / "subs.ass", cuvinte, total, cfg_sub)
+
+        n_seg = len(segmente_norm)
+        linii_filtru = []
+        if n_seg == 1:
+            vin_pads = ["[0:v]"]
+            ain_pads = ["[0:a:0]"]
+        else:
+            vin_pads = [f"[vin{i}]" for i in range(n_seg)]
+            ain_pads = [f"[ain{i}]" for i in range(n_seg)]
+            linii_filtru.append(f"[0:v]split={n_seg}" + "".join(vin_pads))
+            linii_filtru.append(f"[0:a:0]asplit={n_seg}" + "".join(ain_pads))
+
+        concat_intrari = []
+        for i, (ra, d, cadre, mod, x) in enumerate(segmente_norm):
+            rb = ra + d + 0.05
+            vtrim = f"[vt{i}]"
+            vout_seg = f"[vseg{i}]"
+            aout_seg = f"[aseg{i}]"
+            linii_filtru.append(
+                f"{vin_pads[i]}trim=start={ra:.4f}:end={rb:.4f},setpts=PTS-STARTPTS{vtrim}"
+            )
+            linii_filtru.append(
+                _filtru(mod, x, info["w"], info["h"], W, H, fps,
+                        intrare=vtrim, iesire=f"[vf{i}]", sufix=f"_{i}")
+            )
+            linii_filtru.append(f"[vf{i}]trim=end_frame={cadre},setpts=PTS-STARTPTS{vout_seg}")
+            linii_filtru.append(
+                f"{ain_pads[i]}atrim=start={ra:.4f}:end={ra + d:.4f},asetpts=N/SR/TB,"
+                f"afade=t=in:d=0.01,afade=t=out:st={max(d - 0.01, 0):.4f}:d=0.01,"
+                f"aresample=48000,apad,atrim=0:{d:.4f},asetpts=N/SR/TB{aout_seg}"
+            )
+            concat_intrari.append(f"{vout_seg}{aout_seg}")
+
+        if n_seg == 1:
+            vcat, acat = "[vseg0]", "[aseg0]"
+        else:
+            vcat, acat = "[vcat]", "[acat]"
+            linii_filtru.append(
+                "".join(concat_intrari) + f"concat=n={n_seg}:v=1:a=1{vcat}{acat}"
+            )
+
+        linii_filtru.append(f"{vcat}ass=subs.ass:fontsdir=fonts[vfinal]")
+        linii_filtru.append(
+            f"{acat}loudnorm=I={v['lufs']}:TP=-1.5:LRA=11,aresample=48000,asetpts=N/SR/TB[afinal]"
+        )
+
+        (temp / "filtru.txt").write_text(";\n".join(linii_filtru) + "\n", encoding="utf-8")
+
         partial = iesire.with_name(iesire.stem + ".partial.mp4")
-        ffmpeg("-y", "-f", "concat", "-safe", "0", "-i", "lista.txt",
-               "-vf", "ass=subs.ass:fontsdir=fonts",
-               "-af", f"loudnorm=I={v['lufs']}:TP=-1.5:LRA=11,aresample=48000",
-               "-c:v", "libx264", "-preset", v["preset"], "-crf", str(v["crf"]),
-               "-pix_fmt", "yuv420p", "-r", str(fps), "-c:a", "aac", "-b:a", "192k",
+        hw_in = ["-hwaccel", "cuda"] if hardware.suporta_hwaccel_cuda() else []
+        enc_v = hardware.argumente_encodare_video(v)
+
+        ffmpeg("-y", *hw_in,
+               "-ss", f"{baza_seek:.4f}", "-t", f"{limita_t:.4f}", "-i", sursa,
+               "-/filter_complex", "filtru.txt",
+               "-map", "[vfinal]", "-map", "[afinal]",
+               *enc_v,
+               "-pix_fmt", "yuv420p", "-r", str(fps),
+               "-c:a", "aac", "-b:a", "192k", "-ac", "2",
                "-movflags", "+faststart", partial, cwd=temp)
+
         if not partial.exists():
             raise EroareClip("Randarea nu a produs fișierul.")
         partial.replace(iesire)

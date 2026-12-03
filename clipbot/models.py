@@ -32,11 +32,13 @@ class Misiune:
     # setari pentru clipuri din orice sursa (platforma "liber")
     limba: str = "auto"                 # "auto", "ro", "en", ...
     tema: str = "auto"                  # "auto", "business", "gaming", "sport", "general"
-    incadrare: str = "auto"             # "auto", "fata", "stream", "intreg"
+    incadrare: str = "auto"             # "auto", "split2", "fata", "stream", "intreg"
     exclude: Optional[List[str]] = None  # None = toate filtrele (regulile campaniilor)
     cenzura: Optional[bool] = None       # None = da pentru "liber"
     canal: str = ""
     taguri: List[str] = field(default_factory=list)
+    glosar: List[str] = field(default_factory=list)
+    stil_subtitrari: Optional[dict] = None
 
     @property
     def buget_ramas(self) -> Optional[float]:

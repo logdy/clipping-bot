@@ -1,14 +1,15 @@
 """Alege cele mai bune momente: fraze intregi, in durata ceruta, o singura idee,
-fara subiectele excluse. Merge in orice limba; listele de cuvinte (lexicon.py) ajuta in
-romana si engleza, iar pentru restul conteaza Most replayed, volumul si ritmul."""
+fara subiectele excluse. Integreaza motorul multimodal WOW (prosodie audio + dinamica vizuala +
+structura narativa + AI local Ollama Qwen 2.5 cand e activ), fara sa mai depinda doar de
+Most replayed."""
 import re
 
+from . import analiza_wow
 from .lexicon import (TOATE_FILTRELE, curat as _curat, exclus, fara_diacritice,  # noqa: F401
                       potrivire as _potrivire, pentru, radacini as _radacini, tema as _tema)
 
 FINAL_FRAZA = re.compile(r"[.!?…]$")
 
-# cum se comporta o tema: streamerii pun intrebari si striga des, podcasturile nu
 PROFIL = {
     "gaming": {"penal_intrebare": 3, "cuv_pe_s": 0.7, "exclamatie": 2.0},
     "implicit": {"penal_intrebare": 8, "cuv_pe_s": 1.2, "exclamatie": 0.5},
@@ -31,7 +32,7 @@ def fraze(cuvinte: list) -> list:
         urm = cuvinte[i + 1] if i + 1 < len(cuvinte) else None
         pauza = urm["s"] - w["e"] if urm else 9
         majuscula = (bool(urm) and urm["t"][:1].isupper() and not re.search(r"[,;:]$", w["t"])
-                     and not re.match(r"I(\W|$)", urm["t"]))      # "I" din engleza
+                     and not re.match(r"I(\W|$)", urm["t"]))
         vorbitor_nou = bool(urm) and urm.get("v")
         if FINAL_FRAZA.search(w["t"]) or pauza > 1.5 or vorbitor_nou or (majuscula and pauza > 0.3):
             rezultat.append((inceput, i))
@@ -50,8 +51,10 @@ def durata_efectiva(cuvinte: list, i: int, j: int, cfg: dict) -> float:
     return total
 
 
-def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict):
-    """Scor pentru fereastra de fraze fr[a..b]; None daca e exclusa."""
+def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
+              serie_audio: list = None, serie_vizual: list = None,
+              caldura: float = None):
+    """Scor multimodal pentru fereastra de fraze fr[a..b]; None daca e exclusa."""
     limba, lex, tema = _lex(cfg)
     pr = profil(cfg)
     i, j = fr[a][0], fr[b][1]
@@ -62,38 +65,50 @@ def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict):
     n = len(bucata)
     durata = durata_efectiva(cuvinte, i, j, cfg)
     texte_fraze = [" ".join(w["t"] for w in cuvinte[x:y + 1]) for x, y in fr[a:b + 1]]
-    # "știi?" sau "right?" sunt retorice; intrebarile adevarate au cel putin 4 cuvinte
     intrebari = sum(t.rstrip().endswith("?") and len(t.split()) >= 4 for t in texte_fraze)
     prima = [_curat(w["t"]) for w in cuvinte[fr[a][0]:fr[a][1] + 1]]
 
-    scor = 0.0
-    scor += 30 * sum(_potrivire(t, tema) for t in tokens) / max(n, 1)
-    scor += 6 * min(sum(_potrivire(t, lex["puternic"]) for t in prima), 2)
-    scor -= 8 if prima and _potrivire(prima[0], lex["conectori"]) else 0
     if texte_fraze[-1].rstrip().endswith("?") and len(texte_fraze[-1].split()) >= 3:
-        return None                         # nu terminam cu o intrebare
+        return None
+
+    scor_baza = 0.0
+    scor_baza += 25 * sum(_potrivire(t, tema) for t in tokens) / max(n, 1)
+    scor_baza += 5 * min(sum(_potrivire(t, lex["puternic"]) for t in prima), 2)
+    scor_baza -= 8 if prima and _potrivire(prima[0], lex["conectori"]) else 0
     incepe_cu_intrebare = texte_fraze[0].rstrip().endswith("?") and len(prima) >= 4
-    scor += 7 if incepe_cu_intrebare else 0  # intrebarea gazdei = carlig bun
-    scor -= pr["penal_intrebare"] * (intrebari - incepe_cu_intrebare)
-    scor -= 4 if not re.search(r"[.!]$", texte_fraze[-1].strip()) else 0
-    scor += pr["exclamatie"] * min(sum(w["t"].endswith("!") for w in bucata), 3)
-    # schimbari de vorbitor (marcate de YouTube): intrebare + raspuns = 1, restul se penalizeaza
+    scor_baza += 7 if incepe_cu_intrebare else 0
+    scor_baza -= pr["penal_intrebare"] * (intrebari - incepe_cu_intrebare)
+    scor_baza -= 4 if not re.search(r"[.!]$", texte_fraze[-1].strip()) else 0
+    scor_baza += pr["exclamatie"] * min(sum(w["t"].endswith("!") for w in bucata), 3)
     schimbari = sum(1 for w in bucata[1:] if w.get("v"))
-    scor -= 4 * max(schimbari - 1, 0)
-    scor -= 25 * sum(_potrivire(t, lex["umplutura"]) for t in tokens) / max(n, 1)
-    scor -= 40 * sum(w.get("p", 1) < 0.45 for w in bucata) / max(n, 1)
-    scor += 3 if 5 <= len(prima) <= 22 else -3
-    scor -= abs(durata - cfg["durata_tinta"]) / 6
-    scor += 2 * min(n / max(durata, 1) - 2.0, 1.0)   # vorbire alerta
-    return {"i": i, "j": j, "start": cuvinte[i]["s"], "end": cuvinte[j]["e"],
-            "durata": round(durata, 1), "scor": round(scor, 2), "intrebari": intrebari,
-            "text": " ".join(w["t"] for w in bucata)}
+    scor_baza -= 4 * max(schimbari - 1, 0)
+    scor_baza -= 25 * sum(_potrivire(t, lex["umplutura"]) for t in tokens) / max(n, 1)
+    scor_baza -= 40 * sum(w.get("p", 1) < 0.45 for w in bucata) / max(n, 1)
+    scor_baza += 3 if 5 <= len(prima) <= 22 else -3
+    scor_baza -= abs(durata - cfg["durata_tinta"]) / 6
+    scor_baza += 2 * min(n / max(durata, 1) - 2.0, 1.0)
+
+    cand = {
+        "i": i, "j": j,
+        "start": cuvinte[i]["s"], "end": cuvinte[j]["e"],
+        "durata": round(durata, 1),
+        "intrebari": intrebari,
+        "text": " ".join(w["t"] for w in bucata),
+    }
+    analiza_wow.imbogateste_candidat(
+        cand, bucata, limba=limba,
+        serie_audio=serie_audio, serie_vizual=serie_vizual, caldura=caldura
+    )
+    # Combina scorul structural de fraza cu scorul WOW multimodal
+    cand["scor"] = round(0.45 * scor_baza + 0.55 * cand["scor"], 2)
+    cand["scor_wow"] = int(round(min(max(cand["scor_wow"] + scor_baza * 0.6, 10), 99)))
+    return cand
 
 
 def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=90, sari_final=60,
-          fara_margini: bool = False) -> list:
-    """fara_margini: pentru o secțiune taiata din podcast, prima si ultima fraza pot fi
-    incomplete, deci nu se folosesc."""
+          fara_margini: bool = False, serie_audio: list = None,
+          serie_vizual: list = None, cu_llm: bool = False) -> list:
+    """Alege cele mai captivante n momente complete din cuvinte."""
     if not cuvinte:
         return []
     fr = fraze(cuvinte)
@@ -109,10 +124,23 @@ def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=90, sari_fi
             if d > cfg["durata_max"]:
                 break
             if d >= cfg["durata_min"]:
-                c = evalueaza(cuvinte, fr, a, b, cfg)
+                c = evalueaza(cuvinte, fr, a, b, cfg,
+                              serie_audio=serie_audio, serie_vizual=serie_vizual)
                 if c:
                     candidati.append(c)
     candidati.sort(key=lambda c: -c["scor"])
+    if cu_llm and candidati:
+        # Pre-selectam candidatii ne-suprapusi inainte de a-i trimite la LLM-ul local
+        pre = []
+        for c in candidati:
+            if all(c["end"] + 15 < o[0] or c["start"] > o[1] + 15
+                   for o in list(ocupate) + [(x["start"], x["end"]) for x in pre]):
+                pre.append(c)
+                if len(pre) >= max(n * 2 + 2, 6):
+                    break
+        pre = analiza_wow.rafineaza_cu_llm_local(pre, limba=cfg.get("limba") or "ro")
+        candidati = pre
+
     alese = []
     for c in candidati:
         if all(c["end"] + 20 < o[0] or c["start"] > o[1] + 20 for o in list(ocupate) +
@@ -164,7 +192,6 @@ def remapeaza(cuvinte: list, i: int, j: int, bucati: list) -> list:
 
 
 def _caldura(heatmap: list, a: float, b: float):
-    """Media graficului "Most replayed" pe [a, b], normalizata 0-1; None daca lipseste."""
     if not heatmap:
         return None
     valori = [h["value"] for h in heatmap]
@@ -180,58 +207,83 @@ def _caldura(heatmap: list, a: float, b: float):
 
 
 def _energie(energie: list, a: float, b: float):
-    """Cat de "aprinsa" e zona (strigate, ras, reactii), 0-1: mai ales varfurile (cele mai
-    zgomotoase 30% din secunde), dar si media. energie[k] = volumul secundei k, 0-1."""
-    if not energie:
-        return None
-    bucata = sorted(energie[int(a):int(b)], reverse=True)
-    if not bucata:
-        return None
-    varf = bucata[:max(1, len(bucata) * 3 // 10)]
-    return 0.6 * sum(varf) / len(varf) + 0.4 * sum(bucata) / len(bucata)
+    return analiza_wow.fereastra_medie(energie, a, b)
 
 
 def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = 60, margine: float = 10,
                    sari_inceput: float = None, sari_final: float = None,
-                   cfg: dict = None) -> list:
-    """Trece rapid prin tot materialul (subtitrari, Most replayed, volum) si alege
-    secțiunile cu cel mai mare potential. Intoarce [{start, end, scor, caldura, energie}]
-    (start/end includ marginea pentru taierea fina)."""
+                   cfg: dict = None, cu_llm: bool = False) -> list:
+    """Trece prin tot materialul si alege sectiunile cu cel mai mare scor WOW multimodal
+    (continut narativ + prosodie audio + dinamica vizuala, cu Most replayed doar ca mic tie-break)."""
     cfg = cfg or {}
     limba, lex, tema = _lex({**cfg, "limba": cfg.get("limba") or scan.get("limba") or "ro"})
     pr = profil(cfg)
     exclude = cfg.get("exclude", TOATE_FILTRELE)
     cuv, heat, durata = scan.get("cuvinte") or [], scan.get("heatmap") or [], scan["durata"]
     energie = scan.get("energie") or []
+    vizual = scan.get("vizual") or []
     sari_inceput = min(90, durata * 0.06) if sari_inceput is None else sari_inceput
     sari_final = min(45, durata * 0.04) if sari_final is None else sari_final
     lungime = min(lungime, max(durata - sari_inceput - sari_final, 10))
     candidati, t = [], sari_inceput
+
     while t + lungime <= durata - sari_final + 1e-6:
         a, b = t, t + lungime
         bucata = [w for w in cuv if a <= w["s"] < b]
         tokens = [_curat(w["t"]) for w in bucata]
         caldura = _caldura(heat, a, b)
         aprins = _energie(energie, a, b)
-        are_semnal = caldura is not None or aprins is not None
+        dinamic_viz = _energie(vizual, a, b)
+        are_semnal = caldura is not None or aprins is not None or dinamic_viz is not None
         vorbit = len(bucata) >= lungime * pr["cuv_pe_s"]
+
         if not exclus(tokens, limba, exclude) and (vorbit or (not cuv and are_semnal)):
             n_cuv = max(len(bucata), 1)
-            scor = 40 * sum(_potrivire(x, tema) for x in tokens if x) / n_cuv
-            scor += 1.5 * min(sum(_potrivire(x, lex["puternic"]) for x in tokens if x), 4)
-            scor -= 30 * sum(_potrivire(x, lex["umplutura"]) for x in tokens if x) / n_cuv
+            scor_lex = 32 * sum(_potrivire(x, tema) for x in tokens if x) / n_cuv
+            scor_lex += 1.5 * min(sum(_potrivire(x, lex["puternic"]) for x in tokens if x), 4)
+            scor_lex -= 28 * sum(_potrivire(x, lex["umplutura"]) for x in tokens if x) / n_cuv
             if cuv:
-                scor += 2 * max(min(len(bucata) / lungime - 2.0, 1.0), -1.0)
-            if caldura is not None:
-                scor += 25 * caldura      # ce reiau oamenii cel mai des
-            if aprins is not None:
-                scor += (20 if caldura is None else 10) * aprins
-            candidati.append({"start": a, "end": b, "scor": round(scor, 2),
-                              "caldura": None if caldura is None else round(caldura, 2),
-                              "energie": None if aprins is None else round(aprins, 2),
-                              "text": " ".join(w["t"] for w in bucata)})
+                scor_lex += 2 * max(min(len(bucata) / lungime - 2.0, 1.0), -1.0)
+
+            cand = {
+                "start": a, "end": b,
+                "caldura": None if caldura is None else round(caldura, 2),
+                "energie": None if aprins is None else round(aprins, 2),
+                "vizual": None if dinamic_viz is None else round(dinamic_viz, 2),
+                "text": " ".join(w["t"] for w in bucata),
+            }
+            if bucata:
+                analiza_wow.imbogateste_candidat(
+                    cand, bucata, limba=limba,
+                    serie_audio=energie, serie_vizual=vizual, caldura=caldura
+                )
+                cand["scor"] = round(cand["scor"] + scor_lex * 0.5, 2)
+            else:
+                # Fara text (doar semnal audio/vizual/heatmap)
+                scor_s = 0.0
+                if aprins is not None:
+                    scor_s += 22.0 * aprins
+                if dinamic_viz is not None:
+                    scor_s += 14.0 * dinamic_viz
+                if caldura is not None:
+                    scor_s += 12.0 * caldura
+                cand["scor"] = round(scor_s, 2)
+                cand["scor_wow"] = int(round(min(max(35 + scor_s * 2.2, 15), 98)))
+                cand["motiv_wow"] = "Vârf intens de reacție audio/vizuală"
+            candidati.append(cand)
         t += 5
+
     candidati.sort(key=lambda c: -c["scor"])
+    if cu_llm and cuv and candidati:
+        pre = []
+        for c in candidati:
+            if all(c["end"] + 15 < o[0] or c["start"] > o[1] + 15
+                   for o in list(ocupate) + [(x["start"], x["end"]) for x in pre]):
+                pre.append(c)
+                if len(pre) >= max(n * 2 + 2, 6):
+                    break
+        candidati = analiza_wow.rafineaza_cu_llm_local(pre, limba=limba)
+
     alese = []
     for c in candidati:
         libere = all(c["end"] + 15 < o[0] or c["start"] > o[1] + 15

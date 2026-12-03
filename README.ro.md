@@ -1,11 +1,27 @@
-# Clipping bot
+# AuraClipping Studio (`clipping-bot` — 100% Local)
 
-Face clipuri verticale (9:16) cu subtitrări, descriere și hashtaguri din orice video:
+Face clipuri verticale (9:16) cu subtitrări dinamice, descriere și hashtaguri din orice video:
 un link (YouTube, TikTok, Instagram, Twitch, Kick, X, Facebook și orice alt site suportat
-de yt-dlp), un fișier de pe calculator (mp4, mkv, mov, avi, webm...) sau o căutare pe
-YouTube. Limba se detectează singură. Postarea o faci tu.
+de yt-dlp), un fișier video lung de pe calculator (mp4, mkv, mov, avi, webm — fără limită de mărime
+și fără copiere dublă pe disc) sau o căutare pe YouTube. 100% local, fără API-uri cloud și fără tokeni.
 
-## Orice link sau fișier
+## 1. Folosire din Site-ul Local (Recomandat)
+Dublu-clic pe **`3_PORNESTE_SITE.bat`**:
+- Se deschide automat în browser `http://localhost:8765` (și îți arată și linkul Wi-Fi `http://192.168.x.x:8765` ca să intri de pe telefon și să salvezi `.mp4`-urile direct în Galerie).
+- **Creează Clipuri:** lipești linkul sau apeși *„Alege de pe PC (Instant)”* pentru videouri locale de orice durată (mod Hibrid Rapid).
+- **Motor WOW Multimodal (0–100):** combină prosodia vocii (intonație, pauze dramatice, reacții), dinamica vizuală și analiza narativă/AI local (Qwen 2.5 prin Ollama, 100% offline), fără să mai depindă doar de `Most replayed`.
+- **Split-Screen 50/50 automat:** când apar 2 persoane în cadru (podcast/interviu), îi pune automat unul sus și unul jos (`1080×960` fiecare), cu subtitrarea pe linia de mijloc.
+- **Studio & Editor Rapid:** editezi orice cuvânt din subtitrare direct în pagină, ajustezi începutul/sfârșitul (`±0.2s` / `±0.5s`), schimbi culorile/poziția și re-randezi în câteva secunde (Single-Pass NVENC / x264 rapid).
+- **Campanii Farmos & Dicționare B2B:** taburi dedicate direct în interfața web.
+
+## 2. Cum îl pui pe Laptop (fără PC-ul de acasă pornit)
+1. Pe laptop, instalează Git (dacă nu e deja: `winget install Git.Git`) și deschide un terminal în folderul dorit:
+   `git clone https://github.com/logdy/clipping-bot.git`
+   *(Dacă folderul e deja pe laptop, dă doar dublu-clic pe **`ACTUALIZEAZA_DE_PE_GITHUB.bat`**).*
+2. Dă dublu-clic o singură dată pe **`1_INSTALEAZA.bat`** (detectează automat placa video `RTX 4050` și activează accelerația CUDA + NVENC).
+3. Dă dublu-clic pe **`3_PORNESTE_SITE.bat`**.
+
+## 3. Folosire din consolă (`2_FA_CLIPURI.bat`)
 Dublu-clic pe **2_FA_CLIPURI.bat**, alege 1 și lipește linkul, trage fișierul în fereastră
 sau scrie ce să caute (de ex. `ishowspeed gta 6`). Poți trage un video direct peste
 2_FA_CLIPURI.bat. Din linia de comandă:

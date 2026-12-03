@@ -93,6 +93,12 @@ def main() -> int:
     if cod:
         return 1
 
+    if shutil.which("nvidia-smi"):
+        log("Placă video NVIDIA detectată — instalez suportul CUDA (cublas + cudnn) pentru viteză GPU...")
+        cod_gpu, out_gpu = ruleaza([VENV_PY, "-m", "pip", "install", "--disable-pip-version-check",
+                                    "nvidia-cublas-cu12", "nvidia-cudnn-cu12"])
+        pas("cuda-whisper", cod_gpu == 0, out_gpu)
+
     reincarca_path()
     ok = asigura("ffmpeg", ("ffmpeg",), "Gyan.FFmpeg")
     if ok:

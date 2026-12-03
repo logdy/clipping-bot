@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import tempfile
@@ -116,18 +117,28 @@ class TestRandare(unittest.TestCase):
         cfg = config()
         with tempfile.TemporaryDirectory() as t:
             src = Path(t) / "src.mp4"
-            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=640x360:r=30:d=3",
-                            "-f", "lavfi", "-i", "sine=d=3", "-shortest", "-c:v", "libx264",
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=640x360:r=30:d=5",
+                            "-f", "lavfi", "-i", "sine=d=5", "-shortest", "-c:v", "libx264",
                             "-c:a", "aac", str(src)], check=True)
             info = info_video(src)
-            bucati = [(0.5, 1.5, "crop", 100), (1.5, 2.5, "fit", 0)]
-            cuv = [{"s": 0.1, "e": 0.5, "t": "test"}, {"s": 1.1, "e": 1.6, "t": "ședință."}]
+            bucati = [(0.5, 2.5, "crop", 100), (2.5, 4.5, "fit", 0)]
+            cuv = [{"s": 0.1, "e": 0.5, "t": "test"}, {"s": 2.1, "e": 2.6, "t": "ședință."}]
             out = Path(t) / "out.mp4"
             d = montaj.randeaza(src, bucati, cuv, out, cfg, info)
             o = info_video(out)
-        self.assertAlmostEqual(d, 2.0, places=2)
+            pkts = json.loads(subprocess.run(
+                ["ffprobe", "-v", "error", "-select_streams", "a:0",
+                 "-show_entries", "packet=pts,duration", "-of", "json", str(out)],
+                capture_output=True, text=True, check=True).stdout)["packets"]
+        self.assertAlmostEqual(d, 4.0, places=2)
         self.assertEqual((o["w"], o["h"]), (1080, 1920))
-        self.assertAlmostEqual(o["durata"], 2.0, delta=0.1)
+        self.assertAlmostEqual(o["durata"], 4.0, delta=0.1)
+        # Regresie loudnorm: fara pachete audio corupte (dur=1) sau gauri PTS in primele 3 s
+        self.assertGreater(len(pkts), 150)
+        for i, p in enumerate(pkts[:-1]):
+            self.assertEqual(int(p["duration"]), 1024, f"pachet audio {i} corupt: {p}")
+            if i > 0:
+                self.assertEqual(int(p["pts"]) - int(pkts[i - 1]["pts"]), 1024)
 
 
 if __name__ == "__main__":

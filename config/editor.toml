@@ -2,8 +2,8 @@
 
 [transcriere]
 model = "large-v3-turbo"     # tiny / base / small / medium / large-v3-turbo / large-v3
-dispozitiv = "cpu"           # "cuda" daca ai placa video compatibila configurata
-tip = "int8"
+dispozitiv = "auto"          # "auto" = foloseste placa video (CUDA) daca e pregatita, altfel CPU
+tip = "int8"                 # pe RTX 4050 trece automat in float16 / int8_float16
 limba = "auto"               # "auto" = detectată din video; sau "ro", "en", "es"...
 beam = 5
 fire = 0                     # 0 = toate nucleele
@@ -21,7 +21,7 @@ pastreaza_pauza = 0.12
 latime = 1080
 inaltime = 1920
 crf = 20
-preset = "medium"
+preset = "veryfast"
 lufs = -14
 
 [subtitrari]

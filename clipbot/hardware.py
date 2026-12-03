@@ -1,0 +1,174 @@
+"""Auto-detectie hardware (RTX 4050 vs GTX 1050 Ti vs CPU) si eliberare memorie VRAM/RAM."""
+import ctypes
+import gc
+import os
+import shutil
+import subprocess
+import sys
+from functools import lru_cache
+from pathlib import Path
+
+_DLL_ACTIVAT = False
+
+
+def activeaza_dll_cuda() -> None:
+    """Adauga folderele bin ale pachetelor nvidia-* din venv in PATH si DLL search path."""
+    global _DLL_ACTIVAT
+    if _DLL_ACTIVAT or os.name != "nt":
+        return
+    _DLL_ACTIVAT = True
+    baza = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
+    if not baza.is_dir():
+        return
+    gasite = [p for p in baza.glob("*/bin") if p.is_dir()]
+    for p in gasite:
+        try:
+            os.add_dll_directory(str(p))
+        except OSError:
+            pass
+    if gasite:
+        os.environ["PATH"] = ";".join(str(p) for p in gasite) + ";" + os.environ.get("PATH", "")
+
+
+def _are_cublas() -> bool:
+    activeaza_dll_cuda()
+    for nume in ("cublas64_12.dll", "cublas64_11.dll"):
+        try:
+            ctypes.WinDLL(nume)
+            return True
+        except OSError:
+            continue
+    return False
+
+
+@lru_cache(maxsize=1)
+def detecteaza_gpu() -> dict:
+    """Intoarce {'nume': str, 'vram_mb': int} sau {} daca nu exista GPU NVIDIA."""
+    if not shutil.which("nvidia-smi"):
+        return {}
+    try:
+        p = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=4, encoding="utf-8", errors="replace"
+        )
+        if p.returncode == 0 and p.stdout.strip():
+            linie = p.stdout.strip().splitlines()[0]
+            parti = [x.strip() for x in linie.split(",")]
+            return {"nume": parti[0], "vram_mb": int(float(parti[1])) if len(parti) > 1 else 0}
+    except Exception:  # noqa: BLE001
+        pass
+    return {}
+
+
+@lru_cache(maxsize=1)
+def cuda_disponibil() -> tuple:
+    """Intoarce (ok: bool, compute_types: set)."""
+    activeaza_dll_cuda()
+    try:
+        import ctranslate2
+        if ctranslate2.get_cuda_device_count() > 0 and _are_cublas():
+            return True, set(ctranslate2.get_supported_compute_types("cuda"))
+    except Exception:  # noqa: BLE001
+        pass
+    return False, set()
+
+
+def profil_whisper(cfg_t: dict = None, rapid: bool = False) -> dict:
+    """Alege automat modelul, dispozitivul si tipul optim pentru placa curenta.
+    rapid=True: folosit la pre-scanarea videourilor lungi (viteza maxima)."""
+    cfg_t = cfg_t or {}
+    cerut = (cfg_t.get("dispozitiv") or "auto").lower()
+    gpu = detecteaza_gpu()
+    vram = gpu.get("vram_mb", 0)
+    are_cuda, tipuri = cuda_disponibil()
+
+    if cerut != "cpu" and are_cuda:
+        if "float16" in tipuri and vram >= 5500:
+            # RTX 4050 6GB+ (Laptop Lenovo LOQ): viteza maxima Tensor Cores
+            tip = "int8_float16" if rapid else "float16"
+            model = "small" if rapid else (cfg_t.get("model") or "large-v3-turbo")
+        elif "int8_float16" in tipuri:
+            tip = "int8_float16"
+            model = "small" if rapid else (cfg_t.get("model") or "large-v3-turbo")
+        else:
+            # GTX 1050 Ti 4GB (Pascal): int8 pe CUDA
+            tip = "int8" if "int8" in tipuri else "float32"
+            model = "base" if rapid else (cfg_t.get("model") or "large-v3-turbo")
+        return {
+            "model": model,
+            "dispozitiv": "cuda",
+            "tip": tip,
+            "fire": cfg_t.get("fire", 0),
+            "beam": 1 if rapid else cfg_t.get("beam", 5),
+            "batch": 8 if vram >= 5500 else 4,
+        }
+
+    # Fallback CPU (fara sa crape vreodata daca lipsesc DLL-urile CUDA)
+    return {
+        "model": "base" if rapid else (cfg_t.get("model") or "large-v3-turbo"),
+        "dispozitiv": "cpu",
+        "tip": "int8",
+        "fire": cfg_t.get("fire", 0) or max((os.cpu_count() or 4) - 2, 2),
+        "beam": 1 if rapid else min(cfg_t.get("beam", 5), 3),
+        "batch": 4,
+    }
+
+
+@lru_cache(maxsize=1)
+def suporta_nvenc() -> bool:
+    """Testeaza real in 0.1s daca driverul NVIDIA actual accepta h264_nvenc in FFmpeg."""
+    if not shutil.which("ffmpeg"):
+        return False
+    try:
+        p = subprocess.run(
+            ["ffmpeg", "-v", "error", "-nostdin", "-f", "lavfi",
+             "-i", "color=c=black:s=256x256:d=0.1:r=30",
+             "-c:v", "h264_nvenc", "-f", "null", "-"],
+            capture_output=True, timeout=5
+        )
+        return p.returncode == 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
+@lru_cache(maxsize=1)
+def suporta_hwaccel_cuda() -> bool:
+    return suporta_nvenc()
+
+
+def argumente_encodare_video(cfg_v: dict) -> list:
+    """Argumentele FFmpeg optime pentru randarea finala Single-Pass."""
+    crf = str(cfg_v.get("crf", 20))
+    if suporta_nvenc():
+        return ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr",
+                "-cq", crf, "-b:v", "0", "-maxrate", "12M"]
+    preset = cfg_v.get("preset") or "veryfast"
+    if preset == "medium":
+        preset = "veryfast"     # de ~3.5x mai rapid pe CPU fara diferenta vizibila pe mobil
+    return ["-c:v", "libx264", "-preset", preset, "-crf", crf]
+
+
+def model_llm_recomandat() -> str:
+    """Alege Qwen 2.5 7B pe RTX 4050 (6GB+) si Qwen 2.5 3B pe GTX 1050 Ti (4GB)."""
+    vram = detecteaza_gpu().get("vram_mb", 0)
+    return "qwen2.5:7b" if vram >= 5500 else "qwen2.5:3b"
+
+
+def elibereaza_memorie() -> None:
+    """Forteaza eliberarea RAM/VRAM intre etape (Whisper -> LLM -> Randare)."""
+    gc.collect()
+
+
+def rezumat() -> dict:
+    gpu = detecteaza_gpu()
+    are_cuda, tipuri = cuda_disponibil()
+    nvenc = suporta_nvenc()
+    pw = profil_whisper()
+    return {
+        "gpu": gpu.get("nume") or " doar CPU",
+        "vram_mb": gpu.get("vram_mb", 0),
+        "whisper_mod": f"{pw['dispozitiv'].upper()} ({pw['tip']})",
+        "whisper_cuda_gata": are_cuda,
+        "video_encoder": "NVIDIA NVENC (GPU)" if nvenc else "Single-Pass x264 (Rapid)",
+        "llm_recomandat": model_llm_recomandat(),
+    }

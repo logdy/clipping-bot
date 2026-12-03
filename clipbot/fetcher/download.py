@@ -90,10 +90,19 @@ def _acelasi_titlu(a: str, b: str) -> bool:
                               difflib.SequenceMatcher(None, a, b).ratio() > 0.7)
 
 
+def _cale_rel_sau_abs(cale_json: Path, fisier: Path) -> str:
+    if not fisier:
+        return None
+    try:
+        return fisier.resolve().relative_to(cale_json.parent.resolve()).as_posix()
+    except ValueError:
+        return fisier.resolve().as_posix()
+
+
 def _inregistreaza(cale_json: Path, url: str, titlu: str, fisier: Path) -> None:
     date = json.loads(cale_json.read_text(encoding="utf-8"))
     materiale = date.setdefault("materiale", [])
-    rel = fisier.relative_to(cale_json.parent).as_posix() if fisier else None
+    rel = _cale_rel_sau_abs(cale_json, fisier) if fisier else None
     gasit = next((m for m in materiale if url and m.get("url") == url), None) or \
         next((m for m in materiale if not m.get("url") and _acelasi_titlu(m.get("titlu"), titlu)),
              None)
@@ -148,15 +157,17 @@ def descarca(mid: str, url: str, inaltime_max: int = 1080) -> Path:
 
 def copiaza(mid: str, sursa: Path) -> Path:
     cale_json = _misiune(mid)
+    sursa = sursa.expanduser().resolve()
     if sursa.suffix.lower() not in EXT_VIDEO or not sursa.is_file():
         raise EroareFetch(f"Nu e un fișier video: {sursa}")
     tinta = cale_json.parent / "raw" / sursa.name
     tinta.parent.mkdir(exist_ok=True)
     if not tinta.exists():
         try:
-            os.link(sursa, tinta)          # acelasi disc: fara copie, fara spatiu in plus
+            os.link(sursa, tinta)          # acelasi disc: fara copie, 0 spatiu in plus
         except OSError:
-            print(f"  copiez {sursa.name} în proiect...", flush=True)
-            shutil.copy2(sursa, tinta)
+            # alt disc (ex. D:\ sau stick extern): folosim direct calea originala, fara copiere!
+            _inregistreaza(cale_json, "", sursa.stem, sursa)
+            return sursa
     _inregistreaza(cale_json, "", sursa.stem, tinta)
     return tinta
