@@ -1,11 +1,11 @@
 @echo off
 chcp 65001 >nul
-title AuraClipping Studio (100%% Local)
+title AuraClipping Studio - Local
 cd /d "%~dp0"
-if not exist ".venv\Scripts\python.exe" (
-  echo Nu gasesc mediul Python (.venv). Pornesc instalarea automata prima data...
-  call 1_INSTALEAZA.bat
-)
-".venv\Scripts\python.exe" -m clipbot studio
+if exist ".venv\Scripts\python.exe" goto :run
+echo Nu gasesc mediul Python .venv - pornesc instalarea automata...
+call 1_INSTALEAZA.bat
+:run
+".venv\Scripts\python.exe" -m clipbot studio %*
 echo.
 pause
