@@ -24,8 +24,10 @@ def config() -> dict:
 def ffmpeg(*args, cwd=None) -> str:
     if not shutil.which("ffmpeg"):
         raise EroareClip("Lipsește FFmpeg. Rulează 1_INSTALEAZA.bat.")
+    from . import hardware
     p = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", *map(str, args)], cwd=cwd,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       creationflags=hardware.flags_proces_fundal())
     if p.returncode:
         raise EroareClip("FFmpeg a eșuat:\n" + p.stderr[-2500:])
     return p.stderr

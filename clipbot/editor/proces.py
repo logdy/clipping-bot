@@ -296,7 +296,6 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
             print(f"   moment slab (scor {c['scor']}), îl țin ca rezervă", flush=True)
             rezerve.append(lucru)
             continue
-        transcriere.descarca_model()
         L.progres(pct + 5, f"Randare clip {facute + 1}/{numar} din {_mmss(offset + c['start'])} "
                            f"(WOW {c.get('scor_wow', '?')}/100)...")
         L.clip(sursa, cuvinte, c, offset, titlu, cheie, extra)

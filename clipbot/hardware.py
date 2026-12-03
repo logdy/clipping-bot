@@ -103,12 +103,14 @@ def profil_whisper(cfg_t: dict = None, rapid: bool = False) -> dict:
             "batch": 8 if vram >= 5500 else 4,
         }
 
-    # Fallback CPU (fara sa crape vreodata daca lipsesc DLL-urile CUDA)
+    # Fallback CPU: folosim cel mult jumatate din firele logice (nucleele fizice) ca sa NU
+    # blocheze niciodata Windows-ul / mouse-ul / kernelul pe sisteme cu 16 GB RAM!
+    fire_sigure = max((os.cpu_count() or 4) // 2, 2)
     return {
         "model": "base" if rapid else (cfg_t.get("model") or "large-v3-turbo"),
         "dispozitiv": "cpu",
         "tip": "int8",
-        "fire": cfg_t.get("fire", 0) or max((os.cpu_count() or 4) - 2, 2),
+        "fire": cfg_t.get("fire", 0) or fire_sigure,
         "beam": 1 if rapid else min(cfg_t.get("beam", 5), 3),
         "batch": 4,
     }
@@ -144,8 +146,14 @@ def argumente_encodare_video(cfg_v: dict) -> list:
                 "-cq", crf, "-b:v", "0", "-maxrate", "12M"]
     preset = cfg_v.get("preset") or "veryfast"
     if preset == "medium":
-        preset = "veryfast"     # de ~3.5x mai rapid pe CPU fara diferenta vizibila pe mobil
-    return ["-c:v", "libx264", "-preset", preset, "-crf", crf]
+        preset = "veryfast"
+    fire_enc = str(max((os.cpu_count() or 4) // 2, 2))
+    return ["-c:v", "libx264", "-preset", preset, "-crf", crf, "-threads", fire_enc]
+
+
+def flags_proces_fundal() -> int:
+    """Pe Windows ruleaza FFmpeg cu prioritate BELOW_NORMAL ca PC-ul sa nu inghete niciodata."""
+    return getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if os.name == "nt" else 0
 
 
 def model_llm_recomandat() -> str:
