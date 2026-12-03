@@ -24,8 +24,11 @@ from pathlib import Path
 
 from .. import hardware, liber, store
 from ..comun import ASSETS, RADACINA, config
+from ..copywriter import sablon
 from ..editor import analiza_wow, proces
+from ..editor.lexicon import FILTRE_LIBER, TOATE_FILTRELE
 from ..fetcher import download, scan as scanare
+from ..models import Material, Misiune
 from ..scout.pagina import din_fisier
 from ..scout.parser import parseaza
 
@@ -63,7 +66,7 @@ class _CaptorJurnal(io.TextIOBase):
                     linii = [x.strip() for x in s.splitlines() if x.strip()]
                     if linii:
                         job["log"].extend(linii)
-                        job["log"] = job["log"][-120:]
+                        job["log"] = job["log"][-150:]
                         job["mesaj"] = linii[-1]
         return len(s)
 
@@ -114,6 +117,7 @@ def citeste_profile() -> list:
                 "glosar": [],
                 "hashtaguri": [],
                 "incadrare": "auto",
+                "project_id": "",
                 "stil_subtitrari": {
                     "font": "Montserrat Black",
                     "marime": 82,
@@ -196,6 +200,45 @@ def porneste_job(titlu: str, functie) -> str:
     return jid
 
 
+def _extrage_descriere_si_tags(folder: Path, n: int, r: dict, m: dict) -> tuple:
+    """Asigura ca FIECARE clip (inclusiv cele vechi) are descriere_text, hashtaguri si postare_completa."""
+    cale_txt = folder / "output" / f"clip_{n:02}.txt"
+    cale_w = folder / "output" / f"clip_{n:02}.words.json"
+    tags = list(r.get("hashtaguri") or [])
+    desc_text = ""
+
+    if cale_txt.exists():
+        brut = cale_txt.read_text(encoding="utf-8", errors="replace").strip()
+        linii = [ln.strip() for ln in brut.splitlines()]
+        # Ultima linie cu #taguri este linia de hashtaguri
+        if linii and all(w.startswith("#") for w in linii[-1].split() if w):
+            if not tags:
+                tags = [w for w in linii[-1].split() if w.startswith("#")]
+            desc_text = "\n".join(linii[:-1]).strip()
+        else:
+            desc_text = brut
+
+    if (not desc_text or not tags) and cale_w.exists():
+        try:
+            cuv = json.loads(cale_w.read_text(encoding="utf-8-sig"))
+            gen = sablon.descriere(cuv, m, r.get("titlu_sursa", ""))
+            if not tags:
+                tags = gen["hashtaguri"]
+            if not desc_text:
+                parti_gen = gen["descriere"].rsplit("\n\n", 1)
+                desc_text = parti_gen[0].strip()
+        except Exception:  # noqa: BLE001
+            pass
+
+    if not desc_text:
+        desc_text = r.get("hook") or r.get("text") or ""
+    if not tags:
+        tags = list(m.get("hashtaguri") or ["#fyp", "#viral"])
+
+    postare_completa = (desc_text.strip() + "\n\n" + " ".join(tags)).strip()
+    return desc_text, tags, postare_completa
+
+
 def lista_proiecte_cu_clipuri() -> list:
     rezultat = []
     if not store.MISIUNI.is_dir():
@@ -220,6 +263,7 @@ def lista_proiecte_cu_clipuri() -> list:
             mp4 = folder / "output" / f"clip_{n:02}.mp4"
             if not mp4.exists():
                 continue
+            desc_text, tags, postare_completa = _extrage_descriere_si_tags(folder, n, r, m)
             clipuri.append({
                 "numar": n,
                 "nume_fisier": mp4.name,
@@ -227,6 +271,9 @@ def lista_proiecte_cu_clipuri() -> list:
                 "url_download": f"/media/{m['id']}/clip_{n:02}.mp4?download=1",
                 "marime_mb": round(mp4.stat().st_size / (1024 * 1024), 2),
                 **r,
+                "descriere_text": desc_text,
+                "hashtaguri": tags,
+                "descriere": postare_completa,
             })
         clipuri.sort(key=lambda c: -(c.get("scor_wow") or (c.get("scor", 0) * 5)))
         rezultat.append({
@@ -237,17 +284,49 @@ def lista_proiecte_cu_clipuri() -> list:
             "sursa": m.get("sursa", ""),
             "limba": m.get("limba_detectata") or m.get("limba", "auto"),
             "tema": m.get("tema", "auto"),
+            "incadrare": m.get("incadrare", "auto"),
             "eur_la_1000": m.get("eur_la_1000"),
             "buget_ramas": m.get("buget_ramas"),
+            "buget_total": m.get("buget_total"),
             "durata_min": m.get("durata_min"),
             "durata_max": m.get("durata_max"),
             "hashtaguri": m.get("hashtaguri") or [],
+            "glosar": m.get("glosar") or [],
+            "cerinte": m.get("cerinte") or [],
             "materiale": m.get("materiale") or [],
             "modificat": int(cale_m.stat().st_mtime),
             "numar_clipuri": len(clipuri),
             "clipuri": clipuri,
         })
     return rezultat
+
+
+def _adauga_sursa_in_misiune(mid: str, sursa: str) -> str:
+    """Inregistreaza un link nou sau un fisier video local intr-o misiune existenta.
+    Intoarce link-ul (sau None daca e fisier local)."""
+    sursa = sursa.strip().strip('"').strip()
+    cale_m = store.MISIUNI / mid / "mission.json"
+    if not cale_m.exists():
+        raise RuntimeError(f"Nu găsesc proiectul '{mid}'.")
+    cale_loc = Path(sursa).expanduser()
+    if cale_loc.is_file():
+        download.copiaza(mid, cale_loc)
+        return None
+    date = json.loads(cale_m.read_text(encoding="utf-8"))
+    mat = date.setdefault("materiale", [])
+    if not any(x.get("url") == sursa for x in mat):
+        titlu = sursa
+        try:
+            info = scanare.informatii(sursa)
+            titlu = info.get("title") or sursa
+            sursa = info.get("webpage_url") or sursa
+        except Exception:  # noqa: BLE001
+            pass
+        mat.append({"titlu": titlu, "url": sursa})
+        tmp = cale_m.with_suffix(".tmp")
+        tmp.write_text(json.dumps(date, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(cale_m)
+    return sursa
 
 
 def alege_fisier_windows() -> str:
@@ -275,7 +354,7 @@ class StudioHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
-        pass  # Pastram consola curata doar pentru logurile video/AI
+        pass
 
     def _json(self, date, status: int = 200):
         corp = json.dumps(date, ensure_ascii=False).encode("utf-8")
@@ -395,16 +474,24 @@ class StudioHandler(BaseHTTPRequestHandler):
         if m_cuv:
             mid = urllib.parse.unquote(m_cuv.group(1))
             n = int(m_cuv.group(2))
-            cale_w = store.MISIUNI / mid / "output" / f"clip_{n:02}.words.json"
+            folder = store.MISIUNI / mid
+            cale_w = folder / "output" / f"clip_{n:02}.words.json"
             if not cale_w.exists():
                 self._json({"eroare": "Subtitrarea nu există."}, 404)
                 return
             cuv = json.loads(cale_w.read_text(encoding="utf-8-sig"))
-            cale_j = store.MISIUNI / mid / "output" / "clipuri.json"
+            cale_j = folder / "output" / "clipuri.json"
             rec = {}
             if cale_j.exists():
                 rec = json.loads(cale_j.read_text(encoding="utf-8")).get(str(n), {})
-            self._json({"cuvinte": cuv, "clip": rec})
+            m_dict = {}
+            if (folder / "mission.json").exists():
+                m_dict = json.loads((folder / "mission.json").read_text(encoding="utf-8"))
+            desc_t, tags, postare = _extrage_descriere_si_tags(folder, n, rec, m_dict)
+            self._json({
+                "cuvinte": cuv,
+                "clip": {**rec, "descriere_text": desc_t, "hashtaguri": tags, "descriere": postare},
+            })
             return
 
         m_media = re.fullmatch(r"/media/([^/]+)/(clip_\d+\.mp4)", cale_url)
@@ -474,11 +561,19 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._json({"eroare": f"JSON invalid: {e}"}, 400)
             return
 
+        # 1. Creare clipuri din 1 sau MAI MULTE surse (sau adaugare intr-un proiect existent!)
         if cale_url == "/api/create":
-            sursa = (date.get("sursa") or "").strip()
-            if not sursa:
-                self._json({"eroare": "Introdu un link sau alege un fișier video."}, 400)
+            brut_surse = date.get("surse") or date.get("sursa") or ""
+            if isinstance(brut_surse, str):
+                surse = [ln.strip() for ln in brut_surse.splitlines() if ln.strip()]
+            else:
+                surse = [str(x).strip() for x in brut_surse if str(x).strip()]
+            if not surse:
+                self._json({"eroare": "Introdu cel puțin un link sau alege un fișier video."}, 400)
                 return
+
+            target_mid = (date.get("target_mission_id") or "").strip() or None
+            nume_proiect = (date.get("nume_proiect") or "").strip() or None
             numar = int(date.get("numar") or 3)
             durata = (date.get("durata") or "").strip() or None
             limba = date.get("limba") or "auto"
@@ -490,26 +585,135 @@ class StudioHandler(BaseHTTPRequestHandler):
             glosar = [x.strip() for x in (date.get("glosar") or []) if str(x).strip()]
             stil_sub = date.get("stil_subtitrari") or None
 
-            def actiune(cb):
-                cb(4, "Pregătesc sursa video...")
-                mid, link = liber.pregateste(
-                    sursa, limba=limba, tema=tema, durata=durata,
-                    hashtaguri=hashtaguri, incadrare=incadrare_mod,
-                    fara_filtre=fara_filtre, glosar=glosar,
-                    stil_subtitrari=stil_sub, cenzura=cenzura,
-                )
-                proces.fa_clipuri(mid, numar=numar, link=link, progres_cb=cb)
-                return {"mission_id": mid}
+            def actiune_batch(cb):
+                ultim_mid = target_mid
+                # Daca avem nume_proiect explicit (sau mai multe linkuri noi fara proiect tinta),
+                # putem grupa totul intr-un singur proiect curat!
+                if not ultim_mid and (nume_proiect or len(surse) > 1):
+                    titlu_gr = nume_proiect or f"Lot {len(surse)} materiale ({time.strftime('%d.%m %H:%M')})"
+                    dmin, dmax = liber.interval(durata)
+                    tags_fmt = [t if t.startswith("#") else f"#{t}" for t in hashtaguri if t.strip("#")]
+                    ultim_mid = "proiect-" + liber._slug(titlu_gr, 32)
+                    m_gr = Misiune(
+                        id=ultim_mid, titlu=titlu_gr, platforma="liber",
+                        durata_min=dmin, durata_max=dmax, hashtaguri=tags_fmt,
+                        limba=limba, tema=tema, incadrare=incadrare_mod, cenzura=cenzura,
+                        exclude=[] if fara_filtre else list(FILTRE_LIBER),
+                        glosar=glosar, stil_subtitrari=stil_sub,
+                    )
+                    store.salveaza(m_gr)
 
-            jid = porneste_job(f"Clipuri din: {Path(sursa).name if Path(sursa).exists() else sursa[:48]}", actiune)
+                for idx_s, s_curenta in enumerate(surse, 1):
+                    baza_pct = int((idx_s - 1) * 100 / len(surse))
+                    scala = 1.0 / len(surse)
+
+                    def sub_cb(p, msg, b=baza_pct, sc=scala, k=idx_s):
+                        pref = f"[Video {k}/{len(surse)}] " if len(surse) > 1 else ""
+                        cb(min(99, b + int(p * sc)), pref + msg)
+
+                    if ultim_mid:
+                        sub_cb(5, f"Adaug sursa: {s_curenta[:55]}...")
+                        lnk = _adauga_sursa_in_misiune(ultim_mid, s_curenta)
+                        proces.fa_clipuri(ultim_mid, numar=numar, link=lnk, progres_cb=sub_cb)
+                    else:
+                        sub_cb(5, "Pregătesc sursa video...")
+                        mid_nou, lnk = liber.pregateste(
+                            s_curenta, limba=limba, tema=tema, durata=durata,
+                            hashtaguri=hashtaguri, incadrare=incadrare_mod,
+                            fara_filtre=fara_filtre, glosar=glosar,
+                            stil_subtitrari=stil_sub, cenzura=cenzura,
+                        )
+                        ultim_mid = mid_nou
+                        proces.fa_clipuri(mid_nou, numar=numar, link=lnk, progres_cb=sub_cb)
+
+                return {"mission_id": ultim_mid}
+
+            eticheta = f"{len(surse)} materiale" if len(surse) > 1 else (
+                Path(surse[0]).name if Path(surse[0]).exists() else surse[0][:48]
+            )
+            jid = porneste_job(f"Clipuri din: {eticheta}", actiune_batch)
             self._json({"job_id": jid})
+            return
+
+        # 2. Creare Campanie Farmos / Custom DIRECT DE PE SITE (din text lipit SAU formular manual!)
+        if cale_url == "/api/farmos/create":
+            text_lipit = (date.get("text_pagina") or "").strip()
+            linkuri_extra = [
+                ln.strip() for ln in (date.get("linkuri") or "").splitlines() if ln.strip()
+            ] if isinstance(date.get("linkuri"), str) else list(date.get("linkuri") or [])
+
+            if text_lipit:
+                linii = [ln.strip() for ln in text_lipit.splitlines() if ln.strip()]
+                linkuri_gasite = re.findall(r"https?://[^\s<>\"')]+", text_lipit)
+                toate_lnk = list(dict.fromkeys(linkuri_gasite + linkuri_extra))
+                try:
+                    m = parseaza(linii, toate_lnk, "farmos", "creat-din-studio")
+                except Exception:  # noqa: BLE001
+                    # Fallback flexibil daca textul copiat nu are formatul standard Farmos
+                    titlu_fb = (date.get("titlu") or linii[0][:60] or "Campanie Nouă").strip()
+                    tags_fb = re.findall(r"#\w+", text_lipit) or ["#campanie"]
+                    m = Misiune(
+                        id="farmos-" + liber._slug(titlu_fb, 28),
+                        titlu=titlu_fb,
+                        platforma="farmos",
+                        durata_min=20,
+                        durata_max=60,
+                        hashtaguri=list(dict.fromkeys(tags_fb))[:5],
+                        materiale=[Material(titlu=u, url=u) for u in toate_lnk],
+                        exclude=list(TOATE_FILTRELE),
+                    )
+                for u in linkuri_extra:
+                    if not any(mat.url == u for mat in m.materiale):
+                        m.materiale.append(Material(titlu=u, url=u))
+                store.salveaza(m)
+                self._json({"ok": True, "mission_id": m.id, "titlu": m.titlu})
+                return
+
+            # Creare manuala rapida din formular
+            titlu = (date.get("titlu") or "").strip()
+            if not titlu:
+                self._json({"eroare": "Scrie numele campaniei sau lipește textul ei."}, 400)
+                return
+            dmin, dmax = liber.interval((date.get("durata") or "20-60").strip())
+            raw_tags = date.get("hashtaguri") or []
+            if isinstance(raw_tags, str):
+                raw_tags = raw_tags.split()
+            tags = [t if t.startswith("#") else f"#{t}" for t in raw_tags if str(t).strip("#")]
+            eur = float(date["eur_la_1000"]) if date.get("eur_la_1000") not in (None, "") else None
+            buget = float(date["buget_total"]) if date.get("buget_total") not in (None, "") else None
+            glosar_c = [x.strip() for x in (date.get("glosar") or []) if str(x).strip()]
+
+            mid = "farmos-" + liber._slug(titlu, 30)
+            materiale_obj = []
+            for u in linkuri_extra:
+                materiale_obj.append(Material(titlu=Path(u).name if Path(u).exists() else u, url=u if liber.e_link(u) else None))
+
+            m = Misiune(
+                id=mid,
+                titlu=titlu,
+                platforma="farmos",
+                eur_la_1000=eur,
+                buget_total=buget,
+                buget_consumat=0.0 if buget is not None else None,
+                durata_min=dmin or 20,
+                durata_max=dmax or 60,
+                hashtaguri=tags,
+                materiale=materiale_obj,
+                incadrare=date.get("incadrare") or "auto",
+                glosar=glosar_c,
+                exclude=list(TOATE_FILTRELE) if not date.get("fara_filtre") else [],
+            )
+            store.salveaza(m)
+            for u in linkuri_extra:
+                if Path(u).expanduser().is_file():
+                    download.copiaza(mid, Path(u).expanduser())
+            self._json({"ok": True, "mission_id": mid, "titlu": titlu})
             return
 
         if cale_url == "/api/farmos/import":
             inbox = RADACINA / "data" / "inbox"
             inbox.mkdir(parents=True, exist_ok=True)
-            importate = []
-            erori = []
+            importate, erori = [], []
             for f in sorted(inbox.glob("*")):
                 if f.suffix.lower() not in {".html", ".htm", ".txt"}:
                     continue
@@ -523,24 +727,129 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._json({"importate": importate, "erori": erori})
             return
 
+        # 3. Adaugare / Editare / Stergere linkuri (materiale) in ORICE campanie sau proiect!
+        m_mat = re.fullmatch(r"/api/missions/([^/]+)/materials", cale_url)
+        if m_mat:
+            mid = urllib.parse.unquote(m_mat.group(1))
+            cale_m = store.MISIUNI / mid / "mission.json"
+            if not cale_m.exists():
+                self._json({"eroare": "Proiect inexistent."}, 404)
+                return
+            actiune_m = date.get("actiune") or "add"
+            disc = json.loads(cale_m.read_text(encoding="utf-8"))
+            lista_mat = disc.setdefault("materiale", [])
+
+            if actiune_m == "add":
+                brut = date.get("linkuri") or date.get("sursa") or ""
+                linii = [x.strip() for x in (brut.splitlines() if isinstance(brut, str) else brut) if str(x).strip()]
+                for s in linii:
+                    _adauga_sursa_in_misiune(mid, s)
+                self._json({"ok": True})
+                return
+
+            if actiune_m == "update_url":
+                idx = int(date.get("index", -1))
+                url_nou = (date.get("url") or "").strip()
+                if 0 <= idx < len(lista_mat) and url_nou:
+                    if Path(url_nou).expanduser().is_file():
+                        f_cop = download.copiaza(mid, Path(url_nou).expanduser())
+                        disc = json.loads(cale_m.read_text(encoding="utf-8"))
+                        disc["materiale"][idx]["fisier"] = proces._salveaza_cale_sursa(cale_m.parent, f_cop)
+                    else:
+                        lista_mat[idx]["url"] = url_nou
+                    cale_m.write_text(json.dumps(disc, indent=2, ensure_ascii=False), encoding="utf-8")
+                self._json({"ok": True})
+                return
+
+            if actiune_m == "delete":
+                idx = int(date.get("index", -1))
+                if 0 <= idx < len(lista_mat):
+                    lista_mat.pop(idx)
+                    cale_m.write_text(json.dumps(disc, indent=2, ensure_ascii=False), encoding="utf-8")
+                self._json({"ok": True})
+                return
+
         if cale_url == "/api/farmos/run":
             mid = (date.get("mission_id") or "").strip()
             link = (date.get("link") or "").strip() or None
+            toate_linkurile = bool(date.get("toate_linkurile", False))
             numar = int(date.get("numar") or 3)
             if not mid:
-                self._json({"eroare": "Alege o misiune Farmos."}, 400)
+                self._json({"eroare": "Alege o campanie."}, 400)
                 return
 
             def actiune_farmos(cb):
-                if link and Path(link).is_file():
-                    download.copiaza(mid, Path(link))
-                    proces.fa_clipuri(mid, numar=numar, link=None, progres_cb=cb)
+                cale_m = store.MISIUNI / mid / "mission.json"
+                disc = json.loads(cale_m.read_text(encoding="utf-8"))
+                if toate_linkurile:
+                    surse_camp = [x.get("url") or x.get("fisier") for x in disc.get("materiale", [])
+                                  if x.get("url") or x.get("fisier")]
+                    if not surse_camp:
+                        raise RuntimeError("Campania nu are niciun link/fișier adăugat încă!")
+                    for idx_c, sc_lnk in enumerate(surse_camp, 1):
+                        baza = int((idx_c - 1) * 100 / len(surse_camp))
+                        sc = 1.0 / len(surse_camp)
+                        sub_cb = lambda p, msg, b=baza, s=sc, k=idx_c: cb(
+                            min(99, b + int(p * s)), f"[Material {k}/{len(surse_camp)}] {msg}"
+                        )
+                        if liber.e_link(sc_lnk):
+                            proces.fa_clipuri(mid, numar=numar, link=sc_lnk, progres_cb=sub_cb)
+                        else:
+                            proces.fa_clipuri(mid, numar=numar, link=None, progres_cb=sub_cb)
+                    return {"mission_id": mid}
+
+                if link:
+                    lnk_rez = _adauga_sursa_in_misiune(mid, link)
+                    proces.fa_clipuri(mid, numar=numar, link=lnk_rez, progres_cb=cb)
                 else:
-                    proces.fa_clipuri(mid, numar=numar, link=link, progres_cb=cb)
+                    proces.fa_clipuri(mid, numar=numar, link=None, progres_cb=cb)
                 return {"mission_id": mid}
 
-            jid = porneste_job(f"Misiune Farmos: {mid}", actiune_farmos)
+            jid = porneste_job(f"Campanie: {mid}", actiune_farmos)
             self._json({"job_id": jid})
+            return
+
+        # 4. Salvare / Regenerare Descriere + Hashtaguri pe un clip
+        m_meta = re.fullmatch(r"/api/missions/([^/]+)/clips/(\d+)/meta", cale_url)
+        if m_meta:
+            mid = urllib.parse.unquote(m_meta.group(1))
+            n = int(m_meta.group(2))
+            folder = store.MISIUNI / mid
+            cale_j = folder / "output" / "clipuri.json"
+            cale_txt = folder / "output" / f"clip_{n:02}.txt"
+            cale_w = folder / "output" / f"clip_{n:02}.words.json"
+            if not cale_j.exists():
+                self._json({"eroare": "Jurnal clipuri inexistent."}, 404)
+                return
+            recs = json.loads(cale_j.read_text(encoding="utf-8"))
+            rec = recs.get(str(n))
+            if not rec:
+                self._json({"eroare": "Clip inexistent."}, 404)
+                return
+            m_dict = json.loads((folder / "mission.json").read_text(encoding="utf-8"))
+
+            if date.get("regenereaza") and cale_w.exists():
+                cuv = json.loads(cale_w.read_text(encoding="utf-8-sig"))
+                gen = sablon.descriere(cuv, m_dict, rec.get("titlu_sursa", ""))
+                parti = gen["descriere"].rsplit("\n\n", 1)
+                desc_nou = parti[0].strip()
+                tags_noi = gen["hashtaguri"]
+            else:
+                desc_nou = (date.get("descriere_text") or "").strip()
+                raw_t = date.get("hashtaguri") or []
+                if isinstance(raw_t, str):
+                    raw_t = raw_t.split()
+                tags_noi = [t if t.startswith("#") else f"#{t}" for t in raw_t if str(t).strip("#")]
+
+            postare_finala = (desc_nou + "\n\n" + " ".join(tags_noi)).strip()
+            cale_txt.write_text(postare_finala + "\n", encoding="utf-8")
+            rec["descriere"] = postare_finala
+            rec["descriere_text"] = desc_nou
+            rec["hashtaguri"] = tags_noi
+            recs[str(n)] = rec
+            cale_j.write_text(json.dumps(recs, indent=2, ensure_ascii=False), encoding="utf-8")
+            self._json({"ok": True, "descriere_text": desc_nou, "hashtaguri": tags_noi,
+                        "descriere": postare_finala})
             return
 
         m_edit = re.fullmatch(r"/api/missions/([^/]+)/clips/(\d+)/rerender", cale_url)
@@ -569,12 +878,15 @@ class StudioHandler(BaseHTTPRequestHandler):
 
         if cale_url == "/api/profiles":
             lista = citeste_profile()
+            pid = date.get("id") or f"profil-{ liber._slug(date.get('nume') or 'client', 20) }-{uuid.uuid4().hex[:4]}"
             profil_nou = {
-                "id": date.get("id") or f"profil-{uuid.uuid4().hex[:6]}",
+                "id": pid,
                 "nume": (date.get("nume") or "Profil Nou").strip(),
                 "glosar": [x.strip() for x in (date.get("glosar") or []) if str(x).strip()],
-                "hashtaguri": [x.strip() for x in (date.get("hashtaguri") or []) if str(x).strip()],
+                "hashtaguri": [t if t.startswith("#") else f"#{t}"
+                               for t in (date.get("hashtaguri") or []) if str(t).strip("#")],
                 "incadrare": date.get("incadrare") or "auto",
+                "project_id": date.get("project_id") or f"client-{liber._slug(date.get('nume') or pid, 24)}",
                 "stil_subtitrari": date.get("stil_subtitrari") or {},
             }
             gasit = False
@@ -644,6 +956,15 @@ class StudioHandler(BaseHTTPRequestHandler):
                 recs = json.loads(jurnal.read_text(encoding="utf-8"))
                 recs.pop(str(n), None)
                 jurnal.write_text(json.dumps(recs, indent=2, ensure_ascii=False), encoding="utf-8")
+            self._json({"ok": True})
+            return
+
+        m_proj = re.fullmatch(r"/api/missions/([^/]+)", parsat.path)
+        if m_proj:
+            mid = urllib.parse.unquote(m_proj.group(1))
+            fld = (store.MISIUNI / mid).resolve()
+            if fld.is_dir() and str(fld).startswith(str(store.MISIUNI.resolve())):
+                shutil.rmtree(fld, ignore_errors=True)
             self._json({"ok": True})
             return
 

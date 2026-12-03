@@ -19,6 +19,15 @@ TEME = {
         ("mentalitate", radacini("vis succes munc mentalit risc esec libertat disciplin reusit "
                                  "lecti viat bucur invat greu oameni"),
          ["#mentalitate", "#motivatie"], 1.2),
+        ("fitness", radacini("sala antrenament muschi greutat kg bara piept spate brat forta "
+                             "sport fizic serie repetari alerg proteina"),
+         ["#sala", "#fitnessromania", "#antrenament"], 1.4),
+        ("auto", radacini("masin motor moto cai viteza condus volan bmw audi mercedes "
+                          "evacuare turatii"),
+         ["#masini", "#autoromania"], 1.3),
+        ("poveste", radacini("mama tata copil demisol sarac plans singur amintir adevar "
+                             "schimbat povest"),
+         ["#povestedeviață", "#autentic"], 1.1),
         ("familie", radacini("copii copil parint famili educati"),
          ["#parenting", "#educatie"], 0.5),
         ("gaming", RO_GAMING, ["#gaming", "#gamerromania"], 1.2),
@@ -28,6 +37,10 @@ TEME = {
         ("business", EN_BUSINESS, ["#business", "#entrepreneur"], 1.3),
         ("mindset", _EN("dream* success* work* discipline mindset motivat* life lesson* "
                         "learn* goal* hard"), ["#mindset", "#motivation"], 1.0),
+        ("fitness", _EN("gym workout muscle* bench weight* squat* lift* physique training "
+                        "strong* rep reps"), ["#gym", "#fitness", "#workout"], 1.3),
+        ("cars", _EN("car cars bike engine turbo speed drive* exhaust supercar"),
+         ["#cars", "#motorsport"], 1.2),
         ("funny", _EN("funny laugh* lol lmao hilarious joke* bro"), ["#funny", "#comedy"], 0.8),
         ("sport", EN_SPORT, ["#sports", "#football"], 1.0),
     ],

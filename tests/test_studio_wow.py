@@ -138,6 +138,32 @@ class TestStudioServer(unittest.TestCase):
         r_proj = _apel_local_handler("GET /api/projects HTTP/1.1\r\nHost: localhost\r\n\r\n").decode("utf-8")
         corp_proj = json.loads(r_proj.split("\r\n\r\n", 1)[1])
         self.assertIn("projects", corp_proj)
+        # Verifica faptul ca orice clip existent expune descriere_text si hashtaguri
+        for pr in corp_proj["projects"]:
+            for cl in pr.get("clipuri", []):
+                self.assertIn("descriere_text", cl)
+                self.assertTrue(len(cl.get("hashtaguri") or []) >= 1)
+
+        # Test creare campanie direct din site + adaugare link nou + stergere campanie test
+        body_camp = json.dumps({
+            "titlu": "Test Campanie Studio Auto",
+            "hashtaguri": "#testauto #fitness",
+            "durata": "20-50",
+            "eur_la_1000": 0.9,
+            "linkuri": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        }).encode("utf-8")
+        req_camp = (
+            f"POST /api/farmos/create HTTP/1.1\r\nHost: localhost\r\n"
+            f"Content-Type: application/json\r\nContent-Length: {len(body_camp)}\r\n\r\n"
+        ).encode("utf-8") + body_camp
+        sock = _MockSocket(req_camp)
+        StudioHandler(sock, ("127.0.0.1", 55001), _DummyServer())
+        r_camp = json.loads(bytes(sock.out).decode("utf-8").split("\r\n\r\n", 1)[1])
+        self.assertTrue(r_camp.get("ok"))
+        mid_creat = r_camp["mission_id"]
+
+        # Sterge campania temporara de test
+        _apel_local_handler(f"DELETE /api/missions/{mid_creat} HTTP/1.1\r\nHost: localhost\r\n\r\n")
 
         r_range = _apel_local_handler(
             "GET /index.html HTTP/1.1\r\nHost: localhost\r\nRange: bytes=0-31\r\n\r\n"

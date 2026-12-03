@@ -28,394 +28,225 @@
     line-height: 1.45;
     min-height: 100vh;
   }
-  button, input, select, textarea {
-    font-family: inherit;
-    color: inherit;
-  }
+  button, input, select, textarea { font-family: inherit; color: inherit; }
   .topbar {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    background: rgba(11, 13, 18, 0.92);
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(11, 13, 18, 0.93);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--border);
     padding: 12px 20px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
   }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-weight: 800;
-    font-size: 1.15rem;
-    letter-spacing: -0.02em;
-  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; }
   .badge-local {
-    font-size: 0.72rem;
-    font-weight: 700;
-    background: rgba(16, 185, 129, 0.16);
-    color: #34d399;
+    font-size: 0.72rem; font-weight: 700;
+    background: rgba(16, 185, 129, 0.16); color: #34d399;
     border: 1px solid rgba(16, 185, 129, 0.35);
-    padding: 3px 8px;
-    border-radius: 999px;
+    padding: 3px 8px; border-radius: 999px;
   }
-  .sys-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.8rem;
-  }
+  .sys-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; }
   .pill {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    padding: 5px 10px;
-    border-radius: 999px;
-    color: var(--muted);
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    background: var(--bg2); border: 1px solid var(--border);
+    padding: 5px 10px; border-radius: 999px; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 6px;
   }
   .pill strong { color: var(--text); }
   .btn {
-    background: var(--bg3);
-    border: 1px solid var(--border);
-    padding: 8px 14px;
-    border-radius: 9px;
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 0.88rem;
-    transition: all 0.15s;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    text-decoration: none;
+    background: var(--bg3); border: 1px solid var(--border);
+    padding: 8px 14px; border-radius: 9px; cursor: pointer;
+    font-weight: 600; font-size: 0.86rem; transition: all 0.15s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none; white-space: nowrap;
   }
-  .btn:hover { border-color: #425175; background: #222a3f; }
-  .btn-primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
+  .btn:hover { border-color: #485882; background: #232c42; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-  .btn-green {
-    background: rgba(16, 185, 129, 0.18);
-    border-color: rgba(16, 185, 129, 0.45);
-    color: #34d399;
-  }
+  .btn-green { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.45); color: #34d399; }
   .btn-green:hover { background: rgba(16, 185, 129, 0.28); }
-  .btn-sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 7px; }
+  .btn-sm { padding: 5px 10px; font-size: 0.78rem; border-radius: 7px; }
   .btn-danger { color: #fca5a5; border-color: rgba(239,68,68,0.35); }
   .btn-danger:hover { background: rgba(239,68,68,0.18); }
 
   .tabs {
-    display: flex;
-    gap: 6px;
-    padding: 12px 20px 0;
-    border-bottom: 1px solid var(--border);
-    overflow-x: auto;
+    display: flex; gap: 6px; padding: 12px 20px 0;
+    border-bottom: 1px solid var(--border); overflow-x: auto;
   }
   .tab {
-    background: transparent;
-    border: none;
-    border-bottom: 2px solid transparent;
-    padding: 10px 16px;
-    cursor: pointer;
-    font-weight: 600;
-    color: var(--muted);
-    white-space: nowrap;
-    font-size: 0.94rem;
+    background: transparent; border: none; border-bottom: 2px solid transparent;
+    padding: 10px 16px; cursor: pointer; font-weight: 600; color: var(--muted);
+    white-space: nowrap; font-size: 0.94rem;
   }
   .tab:hover { color: var(--text); }
-  .tab.active {
-    color: #fff;
-    border-bottom-color: var(--accent);
-  }
+  .tab.active { color: #fff; border-bottom-color: var(--accent); }
 
-  .container {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 20px;
-  }
+  .container { max-width: 1440px; margin: 0 auto; padding: 20px; }
 
-  /* Job Banner */
   .job-banner {
     background: linear-gradient(90deg, rgba(124,92,255,0.16), rgba(6,182,212,0.12));
     border: 1px solid rgba(124,92,255,0.45);
-    border-radius: var(--radius);
-    padding: 14px 18px;
-    margin-bottom: 18px;
-    display: none;
+    border-radius: var(--radius); padding: 14px 18px; margin-bottom: 18px; display: none;
   }
   .job-banner.visible { display: block; }
   .progress-track {
-    width: 100%;
-    height: 9px;
-    background: var(--bg);
-    border-radius: 999px;
-    overflow: hidden;
-    margin: 10px 0 8px;
+    width: 100%; height: 9px; background: var(--bg);
+    border-radius: 999px; overflow: hidden; margin: 10px 0 8px;
   }
   .progress-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--accent), var(--cyan));
-    width: 5%;
-    transition: width 0.35s ease;
+    height: 100%; background: linear-gradient(90deg, var(--accent), var(--cyan));
+    width: 5%; transition: width 0.35s ease;
   }
   .job-log {
-    margin-top: 8px;
-    background: #07090d;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px;
-    max-height: 150px;
-    overflow-y: auto;
-    font-family: Consolas, monospace;
-    font-size: 0.78rem;
-    color: #cbd5e1;
-    display: none;
+    margin-top: 8px; background: #07090d; border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px; max-height: 160px; overflow-y: auto;
+    font-family: Consolas, monospace; font-size: 0.78rem; color: #cbd5e1; display: none;
   }
   .job-log.open { display: block; }
 
   .card {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 20px;
-    margin-bottom: 18px;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px 20px; margin-bottom: 18px;
   }
-  .card h2 { font-size: 1.12rem; margin-bottom: 6px; }
-  .sub { color: var(--muted); font-size: 0.86rem; margin-bottom: 16px; }
+  .card h2 { font-size: 1.1rem; margin-bottom: 5px; }
+  .sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 14px; }
 
-  .input-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 14px;
-  }
+  .input-row { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 12px; align-items: flex-start; }
   .input, select, textarea {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 10px 13px;
-    font-size: 0.92rem;
-    outline: none;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 9px; padding: 9px 12px; font-size: 0.9rem; outline: none;
   }
   .input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   .input-grow { flex: 1; min-width: 240px; }
 
   .grid-4 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 12px;
-    margin-bottom: 14px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px; margin-bottom: 14px;
+  }
+  .grid-2 {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
   }
   .field label {
-    display: block;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--muted);
-    margin-bottom: 5px;
+    display: block; font-size: 0.77rem; font-weight: 600;
+    color: var(--muted); margin-bottom: 5px;
   }
   .field input, .field select, .field textarea { width: 100%; }
 
-  /* Studio Layout */
-  .studio-layout {
-    display: grid;
-    grid-template-columns: 300px 1fr;
-    gap: 18px;
-  }
-  @media (max-width: 920px) {
-    .studio-layout { grid-template-columns: 1fr; }
-  }
+  .studio-layout { display: grid; grid-template-columns: 290px 1fr; gap: 18px; }
+  @media (max-width: 920px) { .studio-layout { grid-template-columns: 1fr; } }
+
   .proj-item {
-    padding: 11px 13px;
-    border-radius: 9px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    margin-bottom: 8px;
-    cursor: pointer;
-    transition: all 0.15s;
+    padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--bg); margin-bottom: 8px; cursor: pointer; transition: all 0.15s;
   }
   .proj-item:hover { border-color: #435278; }
-  .proj-item.active { border-color: var(--accent); background: rgba(124,92,255,0.12); }
-  .proj-title { font-weight: 700; font-size: 0.9rem; margin-bottom: 4px; word-break: break-word; }
-  .proj-meta { font-size: 0.76rem; color: var(--muted); display: flex; justify-content: space-between; }
+  .proj-item.active { border-color: var(--accent); background: rgba(124,92,255,0.13); }
+  .proj-title { font-weight: 700; font-size: 0.89rem; margin-bottom: 4px; word-break: break-word; }
+  .proj-meta { font-size: 0.75rem; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
 
-  .clips-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-    gap: 16px;
-  }
+  .clips-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(335px, 1fr)); gap: 16px; }
   .clip-card {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column;
   }
   .video-wrap {
-    position: relative;
-    background: #000;
-    aspect-ratio: 9 / 16;
-    max-height: 470px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    position: relative; background: #000; aspect-ratio: 9 / 16;
+    max-height: 450px; display: flex; align-items: center; justify-content: center;
   }
-  .video-wrap video {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
+  .video-wrap video { width: 100%; height: 100%; object-fit: contain; }
   .wow-badge {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-    background: rgba(11, 13, 18, 0.88);
-    border: 1px solid rgba(251, 191, 36, 0.6);
-    color: var(--gold);
-    font-weight: 800;
-    font-size: 0.86rem;
-    padding: 4px 10px;
-    border-radius: 999px;
-    backdrop-filter: blur(4px);
+    position: absolute; top: 10px; left: 10px;
+    background: rgba(11, 13, 18, 0.88); border: 1px solid rgba(251, 191, 36, 0.6);
+    color: var(--gold); font-weight: 800; font-size: 0.84rem;
+    padding: 4px 10px; border-radius: 999px;
   }
   .mode-badge {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    background: rgba(11, 13, 18, 0.82);
-    border: 1px solid var(--border);
-    color: #e2e8f0;
-    font-size: 0.72rem;
-    padding: 3px 8px;
-    border-radius: 999px;
+    position: absolute; top: 10px; right: 10px;
+    background: rgba(11, 13, 18, 0.84); border: 1px solid var(--border);
+    color: #e2e8f0; font-size: 0.72rem; padding: 3px 8px; border-radius: 999px;
   }
   .clip-body { padding: 14px; display: flex; flex-direction: column; gap: 9px; flex: 1; }
-  .score-pills { display: flex; flex-wrap: wrap; gap: 5px; font-size: 0.73rem; }
+  .score-pills { display: flex; flex-wrap: wrap; gap: 5px; font-size: 0.72rem; }
   .score-pills span {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    padding: 2px 7px;
-    border-radius: 6px;
-    color: #cbd5e1;
+    background: var(--bg); border: 1px solid var(--border);
+    padding: 2px 7px; border-radius: 6px; color: #cbd5e1;
   }
-  .wow-reason { font-size: 0.82rem; color: #a5b4fc; font-weight: 500; }
-  .desc-box {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 10px;
-    font-size: 0.8rem;
-    color: #cbd5e1;
-    white-space: pre-wrap;
-    max-height: 92px;
-    overflow-y: auto;
-  }
-  .clip-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; pt: 4px; }
+  .wow-reason { font-size: 0.8rem; color: #a5b4fc; font-weight: 500; }
 
-  /* Modal Editor & Wi-Fi */
+  .post-section {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 9px; padding: 9px 10px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .post-label {
+    font-size: 0.72rem; font-weight: 700; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .desc-edit {
+    width: 100%; background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 9px; font-size: 0.81rem; resize: vertical; min-height: 54px;
+  }
+  .tags-edit {
+    width: 100%; background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 9px; font-size: 0.8rem; color: #38bdf8; font-weight: 600;
+  }
+  .copy-bar { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .clip-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+
+  .mat-list { display: grid; gap: 6px; margin: 10px 0; }
+  .mat-item {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 11px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    font-size: 0.83rem;
+  }
+
   .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 80;
-    background: rgba(0, 0, 0, 0.78);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
+    position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, 0.78);
+    display: none; align-items: center; justify-content: center; padding: 16px;
   }
   .modal-backdrop.open { display: flex; }
   .modal {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    width: 100%;
-    max-width: 1120px;
-    max-height: 92vh;
-    overflow-y: auto;
-    padding: 20px;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 14px; width: 100%; max-width: 1120px;
+    max-height: 92vh; overflow-y: auto; padding: 20px;
   }
-  .editor-grid {
-    display: grid;
-    grid-template-columns: 320px 1fr;
-    gap: 20px;
-    margin-top: 12px;
-  }
-  @media (max-width: 860px) {
-    .editor-grid { grid-template-columns: 1fr; }
-  }
+  .editor-grid { display: grid; grid-template-columns: 320px 1fr; gap: 20px; margin-top: 12px; }
+  @media (max-width: 860px) { .editor-grid { grid-template-columns: 1fr; } }
+
   .words-box {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px;
-    max-height: 250px;
-    overflow-y: auto;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px; max-height: 240px; overflow-y: auto;
+    display: flex; flex-wrap: wrap; gap: 6px;
   }
   .word-chip {
-    display: inline-flex;
-    align-items: center;
-    background: var(--bg3);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 3px 6px;
-    gap: 4px;
+    display: inline-flex; align-items: center; background: var(--bg3);
+    border: 1px solid var(--border); border-radius: 7px; padding: 3px 6px; gap: 4px;
   }
   .word-chip.speaking { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
   .word-chip.edited { border-color: var(--cyan); }
-  .word-chip input {
-    background: transparent;
-    border: none;
-    outline: none;
-    font-size: 0.86rem;
-    font-weight: 600;
-    min-width: 28px;
-  }
-  .word-del {
-    background: transparent;
-    border: none;
-    color: var(--muted);
-    cursor: pointer;
-    font-size: 0.78rem;
-    padding: 0 2px;
-  }
+  .word-chip input { background: transparent; border: none; outline: none; font-size: 0.86rem; font-weight: 600; min-width: 26px; }
+  .word-del { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 0.78rem; padding: 0 2px; }
   .word-del:hover { color: var(--red); }
-  .swatch {
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
-    border: 2px solid transparent;
-    cursor: pointer;
-  }
-  .swatch.active { border-color: #fff; transform: scale(1.1); }
+
+  .swatch { width: 26px; height: 26px; border-radius: 6px; border: 2px solid transparent; cursor: pointer; }
   .pane { display: none; }
   .pane.active { display: block; }
-  .yt-results { margin-top: 10px; display: grid; gap: 6px; }
+  .yt-results { margin-top: 8px; margin-bottom: 12px; display: grid; gap: 6px; }
   .yt-row {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    padding: 8px 12px;
-    border-radius: 8px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    font-size: 0.85rem;
+    background: var(--bg); border: 1px solid var(--border); padding: 8px 12px;
+    border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.84rem;
   }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 120;
+    background: #10b981; color: #052e16; font-weight: 700; font-size: 0.88rem;
+    padding: 10px 16px; border-radius: 9px; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .toast.show { display: block; }
 </style>
 </head>
 <body>
+
+<div class="toast" id="toastMsg">✓ Copiat!</div>
 
 <header class="topbar">
   <div class="brand">
@@ -432,9 +263,9 @@
 
 <nav class="tabs">
   <button class="tab active" data-tab="create" onclick="schimbaTab('create')">➕ Creează Clipuri</button>
-  <button class="tab" data-tab="studio" onclick="schimbaTab('studio')">🎬 Studio & Editor Rapid</button>
+  <button class="tab" data-tab="studio" onclick="schimbaTab('studio')">🎬 Studio & Clipuri (<span id="cntClipuriTotal">0</span>)</button>
   <button class="tab" data-tab="farmos" onclick="schimbaTab('farmos')">💰 Campanii Farmos</button>
-  <button class="tab" data-tab="profiles" onclick="schimbaTab('profiles')">📚 Dicționare & Profile B2B</button>
+  <button class="tab" data-tab="profiles" onclick="schimbaTab('profiles')">📚 Clienți B2B & Profile</button>
 </nav>
 
 <main class="container">
@@ -457,27 +288,39 @@
   <!-- TAB 1: CREEAZA CLIPURI -->
   <section class="pane active" id="pane-create">
     <div class="card">
-      <h2>Sursă Video (Link Online sau Video Lung de pe PC — Fără Limite)</h2>
-      <p class="sub">Analizează prosodia vocii, dinamica vizuală și conținutul narativ ca să extragă momentele cu adevărat WOW, nu doar graficul Most Replayed.</p>
+      <h2>Sursă Video — Poți pune 1 sau MAI MULTE linkuri / videouri locale deodată!</h2>
+      <p class="sub">Fiecare clip generat primește automat <strong>Scor WOW (0–100)</strong>, <strong>Descriere gata de postat</strong> și <strong>Hashtaguri pe nișă</strong>.</p>
 
+      <div class="field" style="margin-bottom:10px;">
+        <label>Linkuri online (YouTube, Twitch, Kick, TikTok, Instagram...) sau căi de fișiere locale — <strong>câte unul pe linie</strong>:</label>
+        <textarea id="inpSursa" rows="3" placeholder="https://www.youtube.com/watch?v=...&#10;Poți lipi și 3-5 linkuri pe rânduri diferite ca să le proceseze pe toate automat!"></textarea>
+      </div>
       <div class="input-row">
-        <input id="inpSursa" class="input input-grow" placeholder="Lipește link (YouTube, Twitch, Kick, TikTok, Instagram...) sau calea unui fișier video local">
-        <button class="btn" onclick="alegeFisierPc()" title="Ia direct fișierul de pe disc fără copiere!">📂 Alege de pe PC (Instant)</button>
+        <button class="btn" onclick="alegeFisierPc('inpSursa', true)">📂 + Adaugă Video de pe PC (Instant, 0 Copiere)</button>
         <label class="btn" style="cursor:pointer;">
-          ⬆️ Upload (Telefon / Wi-Fi)
-          <input type="file" id="inpUploadVideo" accept="video/*" style="display:none" onchange="incarcaFisierHttp(this)">
+          ⬆️ + Upload Video (Telefon / Wi-Fi)
+          <input type="file" accept="video/*" style="display:none" onchange="incarcaFisierHttp(this, 'inpSursa')">
         </label>
-        <button class="btn" onclick="cautaYoutube()">🔍 Caută pe YouTube</button>
+        <input id="inpSearchYt" class="input" style="min-width:210px;" placeholder="Sau scrie ce cauți pe YouTube...">
+        <button class="btn" onclick="cautaYoutube()">🔍 Caută YouTube</button>
       </div>
       <div id="ytContainer" class="yt-results"></div>
 
-      <div class="grid-4" style="margin-top:14px;">
+      <div class="grid-4" style="margin-top:12px;">
         <div class="field">
-          <label>Profil Client / Canal</label>
+          <label>Unde salvăm clipurile?</label>
+          <select id="selProiectTinta"></select>
+        </div>
+        <div class="field">
+          <label>Nume Proiect Nou (opțional)</label>
+          <input id="inpNumeProiect" class="input" placeholder="ex: Podcast Episodul 14">
+        </div>
+        <div class="field">
+          <label>Profil Stil / Client</label>
           <select id="selProfil" onchange="aplicaProfilSelectat()"></select>
         </div>
         <div class="field">
-          <label>Număr de clipuri</label>
+          <label>Clipuri per video</label>
           <input type="number" id="inpNumar" class="input" value="5" min="1" max="25">
         </div>
         <div class="field">
@@ -495,53 +338,50 @@
           </select>
         </div>
         <div class="field">
-          <label>Limbă video</label>
-          <select id="selLimba">
-            <option value="auto">Auto-detectare</option>
-            <option value="ro">Română</option>
-            <option value="en">Engleză</option>
-            <option value="es">Spaniolă</option>
-            <option value="de">Germană</option>
-            <option value="fr">Franceză</option>
-            <option value="it">Italiană</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Temă / Stil ritm</label>
-          <select id="selTema">
-            <option value="auto">Auto-detectare</option>
-            <option value="business">Podcast / Business / Educație</option>
-            <option value="gaming">Gaming / Stream Reacții</option>
-            <option value="sport">Sport / Sală / Fitness</option>
-            <option value="general">General / Vlog / Poveste</option>
-          </select>
+          <label>Limbă & Temă</label>
+          <div style="display:flex;gap:6px;">
+            <select id="selLimba">
+              <option value="auto">Limbă Auto</option>
+              <option value="ro">Română</option>
+              <option value="en">Engleză</option>
+              <option value="es">Spaniolă</option>
+              <option value="de">Germană</option>
+              <option value="fr">Franceză</option>
+            </select>
+            <select id="selTema">
+              <option value="auto">Temă Auto</option>
+              <option value="business">Business/Podcast</option>
+              <option value="sport">Sală/Sport</option>
+              <option value="gaming">Gaming</option>
+              <option value="general">General/Poveste</option>
+            </select>
+          </div>
         </div>
         <div class="field">
           <label>Hashtaguri obligatorii (opțional)</label>
-          <input type="text" id="inpTags" class="input" placeholder="ex: #tonysaik #fitness">
-        </div>
-        <div class="field">
-          <label>Culoare cuvânt activ subtitrare</label>
-          <div style="display:flex;gap:8px;align-items:center;margin-top:4px;">
-            <input type="color" id="inpCuloareCreate" value="#FFD700" style="width:42px;height:36px;padding:2px;cursor:pointer;">
-            <button type="button" class="swatch" style="background:#FFD700" onclick="setCuloareCreate('#FFD700')"></button>
-            <button type="button" class="swatch" style="background:#00FF66" onclick="setCuloareCreate('#00FF66')"></button>
-            <button type="button" class="swatch" style="background:#00E5FF" onclick="setCuloareCreate('#00E5FF')"></button>
-            <button type="button" class="swatch" style="background:#FF3D71" onclick="setCuloareCreate('#FF3D71')"></button>
-          </div>
+          <input type="text" id="inpTags" class="input" placeholder="ex: #tonysaik #sala">
         </div>
       </div>
 
       <details style="margin-bottom:16px;">
-        <summary style="cursor:pointer;color:var(--muted);font-size:0.86rem;font-weight:600;">⚙️ Setări avansate subtitrare & dicționar rapid (opțional)</summary>
+        <summary style="cursor:pointer;color:var(--muted);font-size:0.86rem;font-weight:600;">⚙️ Stil subtitrare (culori, font, poziție) & dicționar cuvinte proprii</summary>
         <div class="grid-4" style="margin-top:12px;">
           <div class="field">
-            <label>Font Subtitrare</label>
-            <select id="selFontCreate"></select>
+            <label>Culoare Cuvânt Activ</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="color" id="inpCuloareCreate" value="#FFD700" style="width:42px;height:36px;padding:2px;">
+              <button type="button" class="swatch" style="background:#FFD700" onclick="setCuloareCreate('#FFD700')"></button>
+              <button type="button" class="swatch" style="background:#00FF66" onclick="setCuloareCreate('#00FF66')"></button>
+              <button type="button" class="swatch" style="background:#00E5FF" onclick="setCuloareCreate('#00E5FF')"></button>
+              <button type="button" class="swatch" style="background:#FF3D71" onclick="setCuloareCreate('#FF3D71')"></button>
+            </div>
           </div>
           <div class="field">
-            <label>Mărime Font (implicit 82)</label>
-            <input type="number" id="inpMarimeCreate" class="input" value="82" min="40" max="130">
+            <label>Font & Mărime</label>
+            <div style="display:flex;gap:6px;">
+              <select id="selFontCreate"></select>
+              <input type="number" id="inpMarimeCreate" class="input" value="82" min="40" max="130" style="width:82px;">
+            </div>
           </div>
           <div class="field">
             <label>Poziție Verticală Y (960=mijloc, 1380=jos)</label>
@@ -549,23 +389,20 @@
           </div>
           <div class="field" style="display:flex;flex-direction:column;gap:8px;justify-content:center;">
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);">
-              <input type="checkbox" id="chkFaraFiltre" checked> Permis orice subiect (fără filtre politică/reclame)
+              <input type="checkbox" id="chkFaraFiltre" checked> Permis orice subiect
             </label>
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);">
-              <input type="checkbox" id="chkCenzura" checked> Cenzurează cuvinte vulgare (s***)
+              <input type="checkbox" id="chkCenzura" checked> Cenzurează vulgarități (s***)
             </label>
           </div>
         </div>
         <div class="field">
-          <label>Dicționar cuvinte proprii / corecții automate (câte unul pe rând, ex: <code>toni saic -> TonySaik</code> sau <code>H2On</code>)</label>
-          <textarea id="inpGlosarCreate" rows="3" placeholder="TonySaik&#10;toni saic -> TonySaik"></textarea>
+          <label>Dicționar cuvinte proprii / corecții automate (ex: <code>toni saic -> TonySaik</code>)</label>
+          <textarea id="inpGlosarCreate" rows="2" placeholder="TonySaik&#10;toni saic -> TonySaik"></textarea>
         </div>
       </details>
 
-      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-        <button class="btn btn-primary" style="padding:12px 24px;font-size:1rem;" onclick="pornesteCreare()">🚀 Generează Clipurile WOW</button>
-        <span style="color:var(--muted);font-size:0.83rem;">Rulează 100% pe placa ta video / procesorul local. Fără limite și fără costuri.</span>
-      </div>
+      <button class="btn btn-primary" style="padding:12px 26px;font-size:1rem;" onclick="pornesteCreare()">🚀 Generează Clipurile + Descriere & Hashtaguri</button>
     </div>
   </section>
 
@@ -575,8 +412,8 @@
       <div>
         <div class="card" style="padding:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h2 style="font-size:1rem;margin:0;">Proiecte & Campanii</h2>
-            <button class="btn btn-sm" onclick="incarcaProiecte()">↻ Reîncarcă</button>
+            <h2 style="font-size:0.98rem;margin:0;">Proiecte & Campanii</h2>
+            <button class="btn btn-sm" onclick="incarcaProiecte()">↻</button>
           </div>
           <div id="listaProiecte"></div>
         </div>
@@ -588,32 +425,83 @@
     </div>
   </section>
 
-  <!-- TAB 3: MISIUNI FARMOS -->
+  <!-- TAB 3: CAMPANII FARMOS (CREARE SI GESTIUNE 100% DIN SITE) -->
   <section class="pane" id="pane-farmos">
     <div class="card">
-      <h2>Campanii Farmos (Generare Rapidă pe Regulile Campaniei)</h2>
-      <p class="sub">Încarcă pagina salvată a campaniei (<code>Ctrl+S</code> -> <code>.html</code> sau <code>.txt</code>) sau scanează folderul <code>data/inbox</code>, lipește linkul materialului și scoate toate clipurile dintr-un foc.</p>
-      <div class="input-row">
-        <button class="btn btn-primary" onclick="importaFarmosInbox()">📥 Scanează data/inbox</button>
-        <label class="btn" style="cursor:pointer;">
-          📄 Încarcă pagină campanie (.html / .txt)
-          <input type="file" accept=".html,.htm,.txt" style="display:none" onchange="incarcaPaginaFarmos(this)">
-        </label>
+      <h2>➕ Adaugă o Campanie Nouă Direct de pe Site</h2>
+      <p class="sub">Fără să mai umbli prin foldere! Poți fie să completezi rapid numele + hashtagul + linkurile în stânga, fie să dai Copy-Paste la tot textul de pe pagina Farmos în dreapta.</p>
+
+      <div class="grid-2">
+        <!-- Varianta A: Formular Rapid Direct -->
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;">
+          <h3 style="font-size:0.95rem;margin-bottom:10px;color:#c4b5fd;">Varianta 1: Creare Rapidă Campanie</h3>
+          <div class="grid-4" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">
+            <div class="field">
+              <label>Nume Campanie *</label>
+              <input id="fcTitlu" class="input" placeholder="ex: Campania TonySaik">
+            </div>
+            <div class="field">
+              <label>Hashtaguri Obligatorii *</label>
+              <input id="fcTags" class="input" placeholder="ex: #tonysaik">
+            </div>
+            <div class="field">
+              <label>Durată Cerută (sec)</label>
+              <input id="fcDurata" class="input" value="20-60">
+            </div>
+            <div class="field">
+              <label>Tarif €/1000 views (opțional)</label>
+              <input type="number" step="0.05" id="fcEur" class="input" placeholder="ex: 0.80">
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label>Linkuri YouTube / Drive sau fișiere de pe PC ale campaniei (câte unul pe linie):</label>
+            <textarea id="fcLinkuri" rows="3" placeholder="https://www.youtube.com/watch?v=...&#10;https://www.youtube.com/watch?v=..."></textarea>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm" onclick="alegeFisierPc('fcLinkuri', true)">📂 + Adaugă Video de pe PC</button>
+            <button class="btn btn-primary" onclick="creeazaCampanieManual(false)">💾 Salvează Campania</button>
+            <button class="btn btn-green" onclick="creeazaCampanieManual(true)">🚀 Salvează & Fă Clipurile Acum</button>
+          </div>
+        </div>
+
+        <!-- Varianta B: Copy-Paste Text Pagina Farmos sau Fisier -->
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;">
+          <h3 style="font-size:0.95rem;margin-bottom:10px;color:#67e8f9;">Varianta 2: Lipește Textul Paginii Farmos (Ctrl+C -> Ctrl+V)</h3>
+          <div class="field" style="margin-bottom:10px;">
+            <label>Intră pe pagina campaniei, dă <code>Ctrl+A</code> apoi <code>Ctrl+C</code> și lipește textul aici:</label>
+            <textarea id="fcTextLipit" rows="5" placeholder="Lipește aici textul paginii Farmos (extrage automat tariful, durata, regulile și #hashtagul)..."></textarea>
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label>Linkuri video suplimentare (opțional, câte unul pe linie):</label>
+            <textarea id="fcTextLinkuriExtra" rows="2" placeholder="https://www.youtube.com/watch?v=..."></textarea>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="importaCampanieDinText()">⚡ Creează Campania din Text</button>
+            <label class="btn btn-sm" style="cursor:pointer;">
+              📄 Sau încarcă .html/.txt
+              <input type="file" accept=".html,.htm,.txt" style="display:none" onchange="incarcaPaginaFarmos(this)">
+            </label>
+            <button class="btn btn-sm" onclick="importaFarmosInbox()">📥 Scanează inbox</button>
+          </div>
+        </div>
       </div>
-      <div id="listaFarmos" style="margin-top:16px;display:grid;gap:12px;"></div>
     </div>
+
+    <h2 style="font-size:1.08rem;margin-bottom:12px;">Campaniile Tale Active</h2>
+    <div id="listaFarmos" style="display:grid;gap:14px;"></div>
   </section>
 
-  <!-- TAB 4: PROFILE & DICTIONARE -->
+  <!-- TAB 4: PROFILE & CLIENTI B2B -->
   <section class="pane" id="pane-profiles">
     <div class="card">
-      <h2>Profile Clienți B2B & Dicționare de Canal</h2>
-      <p class="sub">Salvează cuvintele specifice (nume de brand, termeni medicali/imobiliari/gaming), hashtagurile și stilul de subtitrare pentru fiecare client sau canal.</p>
+      <h2>➕ Creează / Editează Profil Client B2B sau Canal</h2>
+      <p class="sub">Fiecare client salvat primește mai jos propriul panou rapid în care poți lipi direct linkuri sau videouri noi cu setările lui (dicționar, hashtaguri și culori).</p>
       <div class="grid-4">
         <input type="hidden" id="profId">
+        <input type="hidden" id="profProjId">
         <div class="field">
-          <label>Nume Profil / Client</label>
-          <input id="profNume" class="input" placeholder="ex: Campania TonySaik / Client Imobiliare">
+          <label>Nume Client / Canal *</label>
+          <input id="profNume" class="input" placeholder="ex: TonySaik / Clinica Dentară Cluj">
         </div>
         <div class="field">
           <label>Încadrare Implicită</label>
@@ -626,7 +514,7 @@
           </select>
         </div>
         <div class="field">
-          <label>Hashtaguri Implicite</label>
+          <label>Hashtaguri Fixe Client</label>
           <input id="profTags" class="input" placeholder="#client #podcast">
         </div>
         <div class="field">
@@ -638,15 +526,17 @@
         </div>
       </div>
       <div class="field" style="margin-bottom:12px;">
-        <label>Dicționar Cuvinte & Reguli de Înlocuire (câte o regulă pe linie: <code>cuvant_gresit -> CuvantCorect</code> sau <code>NumeBrand</code>)</label>
-        <textarea id="profGlosar" rows="4" placeholder="TonySaik&#10;toni saic -> TonySaik&#10;H2On&#10;h2 on -> H2On"></textarea>
+        <label>Dicționar Cuvinte Proprii & Reguli de Înlocuire (ex: <code>toni saic -> TonySaik</code>, câte unul pe linie):</label>
+        <textarea id="profGlosar" rows="3" placeholder="TonySaik&#10;toni saic -> TonySaik&#10;H2On&#10;h2 on -> H2On"></textarea>
       </div>
       <div style="display:flex;gap:10px;">
-        <button class="btn btn-primary" onclick="salveazaProfil()">💾 Salvează Profilul</button>
-        <button class="btn" onclick="reseteazaFormProfil()">Formular Nou</button>
+        <button class="btn btn-primary" onclick="salveazaProfil()">💾 Salvează Clientul / Profilul</button>
+        <button class="btn" onclick="reseteazaFormProfil()">Formular Curat</button>
       </div>
-      <div id="listaProfileCarduri" style="margin-top:18px;display:grid;gap:10px;"></div>
     </div>
+
+    <h2 style="font-size:1.08rem;margin-bottom:12px;">Clienți & Canale Salvate (Lansare Rapidă Linkuri)</h2>
+    <div id="listaProfileCarduri" style="display:grid;gap:12px;"></div>
   </section>
 </main>
 
@@ -748,14 +638,14 @@
       <h2 style="font-size:1.1rem;">📱 Acces de pe Telefon (Wi-Fi) & AI Local</h2>
       <button class="btn btn-sm" onclick="document.getElementById('modalWifi').classList.remove('open')">✕</button>
     </div>
-    <p class="sub">Conectează telefonul la același Wi-Fi din casă/cămin și scrie adresa de mai jos în Safari sau Chrome ca să vezi și să salvezi clipurile direct în Galerie pentru TikTok/Reels:</p>
+    <p class="sub">Conectează telefonul la același Wi-Fi și deschide adresa de mai jos în Safari sau Chrome ca să salvezi clipurile și să copiezi descrierea + hashtagurile direct pe telefon:</p>
     <div style="background:var(--bg);border:1px solid var(--accent);border-radius:10px;padding:16px;text-align:center;margin-bottom:16px;">
-      <div id="txtLanUrl" style="font-size:1.35rem;font-weight:800;color:#fff;letter-spacing:0.02em;user-select:all;">http://...</div>
+      <div id="txtLanUrl" style="font-size:1.35rem;font-weight:800;color:#fff;user-select:all;">http://...</div>
       <button class="btn btn-sm" style="margin-top:10px;" onclick="copiazaText(SYS.lan_url)">📋 Copiază Linkul Wi-Fi</button>
     </div>
     <div style="border-top:1px solid var(--border);padding-top:14px;">
       <h3 style="font-size:0.95rem;margin-bottom:6px;">🧠 Motor AI Semantic Local (Qwen 2.5 — 100% Offline)</h3>
-      <p class="sub" style="margin-bottom:10px;">Pe RTX 4050 folosește automat <strong>Qwen 2.5 7B</strong>, iar pe GTX 1050 Ti folosește <strong>Qwen 2.5 3B</strong> (fără chei API, eliberând automat placa video după analiză).</p>
+      <p class="sub" style="margin-bottom:10px;">Pe RTX 4050 folosește automat <strong>Qwen 2.5 7B</strong>, iar pe GTX 1050 Ti folosește <strong>Qwen 2.5 3B</strong>.</p>
       <div id="statusOllamaBox"></div>
     </div>
   </div>
@@ -768,6 +658,14 @@ let PROFILE = [];
 let PROIECT_ACTIV = null;
 let ED_STATE = { mid: null, n: null, cuvinte: [] };
 let LAST_JOB_STATUS = {};
+
+function arataToast(msg = '✓ Copiat în clipboard!') {
+  const t = document.getElementById('toastMsg');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
 
 async function api(url, method = 'GET', body = null) {
   const opt = { method, headers: {} };
@@ -784,7 +682,7 @@ async function api(url, method = 'GET', body = null) {
 function schimbaTab(nume) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === nume));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + nume));
-  if (nume === 'studio' || nume === 'farmos') incarcaProiecte();
+  if (nume === 'studio' || nume === 'farmos' || nume === 'create') incarcaProiecte();
   if (nume === 'profiles') incarcaProfile();
 }
 
@@ -821,16 +719,22 @@ function setCuloareCreate(hex) {
   document.getElementById('inpCuloareCreate').value = hex;
 }
 
-async function alegeFisierPc() {
+async function alegeFisierPc(idCamp, adaugaPeRandNou = false) {
   try {
     const d = await api('/api/pick-file', 'POST', {});
-    if (d.cale) document.getElementById('inpSursa').value = d.cale;
+    if (!d.cale) return;
+    const el = document.getElementById(idCamp);
+    if (adaugaPeRandNou && el.value.trim()) {
+      el.value = el.value.trim() + '\n' + d.cale;
+    } else {
+      el.value = d.cale;
+    }
   } catch (e) {
     alert(e.message);
   }
 }
 
-async function incarcaFisierHttp(inp) {
+async function incarcaFisierHttp(inp, idCamp) {
   if (!inp.files || !inp.files[0]) return;
   const f = inp.files[0];
   const b = document.getElementById('jobBanner');
@@ -842,7 +746,8 @@ async function incarcaFisierHttp(inp) {
     const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f });
     const d = await r.json();
     if (d.eroare) throw new Error(d.eroare);
-    document.getElementById('inpSursa').value = d.cale;
+    const el = document.getElementById(idCamp);
+    el.value = el.value.trim() ? (el.value.trim() + '\n' + d.cale) : d.cale;
     document.getElementById('jobMesaj').textContent = 'Încărcat: ' + d.cale;
     document.getElementById('jobFill').style.width = '100%';
   } catch (e) {
@@ -852,8 +757,8 @@ async function incarcaFisierHttp(inp) {
 }
 
 async function cautaYoutube() {
-  const q = document.getElementById('inpSursa').value.trim();
-  if (!q) { alert('Scrie în căsuță ce vrei să cauți pe YouTube.'); return; }
+  const q = document.getElementById('inpSearchYt').value.trim() || document.getElementById('inpSursa').value.trim();
+  if (!q) { alert('Scrie ce vrei să cauți pe YouTube.'); return; }
   const cont = document.getElementById('ytContainer');
   cont.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">Caut pe YouTube...</div>';
   try {
@@ -863,7 +768,7 @@ async function cautaYoutube() {
       const dur = s ? `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}` : '?';
       return `<div class="yt-row">
         <div><strong>${esc(r.titlu)}</strong><div style="color:var(--muted);font-size:0.76rem;">${esc(r.canal || '')} · ${dur}</div></div>
-        <button class="btn btn-sm btn-primary" onclick="selecteazaYt('${escAttr(r.url)}')">Alege</button>
+        <button class="btn btn-sm btn-primary" onclick="adaugaYtInLista('${escAttr(r.url)}')">+ Adaugă Link</button>
       </div>`;
     }).join('') || '<div style="color:var(--muted);">Niciun rezultat.</div>';
   } catch (e) {
@@ -871,21 +776,26 @@ async function cautaYoutube() {
   }
 }
 
-function selecteazaYt(url) {
-  document.getElementById('inpSursa').value = url;
-  document.getElementById('ytContainer').innerHTML = '';
+function adaugaYtInLista(url) {
+  const el = document.getElementById('inpSursa');
+  el.value = el.value.trim() ? (el.value.trim() + '\n' + url) : url;
+  arataToast('✓ Link adăugat în listă!');
 }
 
 async function pornesteCreare() {
   const sursa = document.getElementById('inpSursa').value.trim();
-  if (!sursa) { alert('Lipește un link sau alege un fișier video de pe PC!'); return; }
+  if (!sursa) { alert('Lipește cel puțin un link sau alege un fișier video de pe PC!'); return; }
   const hex = document.getElementById('inpCuloareCreate').value.replace('#', '').toUpperCase();
   const glosar = document.getElementById('inpGlosarCreate').value.split('\n').map(x => x.trim()).filter(Boolean);
   const tags = document.getElementById('inpTags').value.split(/\s+/).filter(Boolean);
+  const targetMid = document.getElementById('selProiectTinta').value || null;
+  const numeProiect = document.getElementById('inpNumeProiect').value.trim() || null;
 
   try {
     await api('/api/create', 'POST', {
       sursa,
+      target_mission_id: targetMid,
+      nume_proiect: numeProiect,
       numar: Number(document.getElementById('inpNumar').value || 5),
       durata: document.getElementById('inpDurata').value.trim(),
       incadrare: document.getElementById('selIncadrare').value,
@@ -908,6 +818,7 @@ async function pornesteCreare() {
   }
 }
 
+/* ==================== TAB 4: CLIENTI B2B & PROFILE ==================== */
 async function incarcaProfile() {
   const d = await api('/api/profiles');
   PROFILE = d.profiles || [];
@@ -916,20 +827,67 @@ async function incarcaProfile() {
   aplicaProfilSelectat();
 
   const box = document.getElementById('listaProfileCarduri');
-  box.innerHTML = PROFILE.map(p => `
-    <div class="yt-row">
-      <div>
-        <strong>${esc(p.nume)}</strong>
-        <div style="font-size:0.78rem;color:var(--muted);">
-          Încadrare: ${esc(p.incadrare)} · Cuvinte dicționar: ${(p.glosar || []).length} · Tags: ${(p.hashtaguri || []).join(' ')}
+  box.innerHTML = PROFILE.map(p => {
+    const col = '#' + ((p.stil_subtitrari && p.stil_subtitrari.culoare_activa) || 'FFD700').replace('#', '');
+    const projId = p.project_id || ('client-' + p.id);
+    const projExistent = PROIECTE.find(pr => pr.id === projId);
+    const nrClip = projExistent ? projExistent.numar_clipuri : 0;
+
+    return `
+      <div class="card" style="margin:0;background:var(--bg);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="width:16px;height:16px;border-radius:4px;background:${col};display:inline-block;border:1px solid #fff;"></span>
+            <div>
+              <strong style="font-size:0.98rem;">${esc(p.nume)}</strong>
+              <div style="font-size:0.78rem;color:var(--muted);">
+                Încadrare: <strong>${esc(p.incadrare)}</strong> · Dicționar: <strong>${(p.glosar || []).length} reguli</strong> ·
+                Hashtaguri: <span style="color:#38bdf8;">${esc((p.hashtaguri || []).join(' ') || 'auto')}</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${nrClip > 0 ? `<button class="btn btn-sm btn-green" onclick="PROIECT_ACTIV='${escAttr(projId)}';schimbaTab('studio');">🎬 Vezi ${nrClip} clipuri</button>` : ''}
+            <button class="btn btn-sm" onclick="editeazaProfil('${escAttr(p.id)}')">✏️ Editează Setări</button>
+            ${p.id !== 'default-ro' ? `<button class="btn btn-sm btn-danger" onclick="stergeProfil('${escAttr(p.id)}')">🗑</button>` : ''}
+          </div>
+        </div>
+        <div class="input-row" style="margin-bottom:0;">
+          <input id="profRunSrc_${escAttr(p.id)}" class="input input-grow" placeholder="Lipește link YouTube/Drive sau video local pentru ${escAttr(p.nume)}...">
+          <button class="btn btn-sm" onclick="alegeFisierPc('profRunSrc_${escAttr(p.id)}', false)">📂 PC</button>
+          <input id="profRunNum_${escAttr(p.id)}" type="number" class="input" value="5" min="1" max="20" style="width:74px;" title="Câte clipuri">
+          <button class="btn btn-primary" onclick="ruleazaDinProfil('${escAttr(p.id)}')">🚀 Generează pt. Client</button>
         </div>
       </div>
-      <div style="display:flex;gap:6px;">
-        <button class="btn btn-sm" onclick="editeazaProfil('${escAttr(p.id)}')">Editează</button>
-        ${p.id !== 'default-ro' ? `<button class="btn btn-sm btn-danger" onclick="stergeProfil('${escAttr(p.id)}')">Șterge</button>` : ''}
-      </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
+}
+
+async function ruleazaDinProfil(pid) {
+  const p = PROFILE.find(x => x.id === pid);
+  if (!p) return;
+  const sursa = document.getElementById('profRunSrc_' + pid).value.trim();
+  if (!sursa) { alert('Lipește un link sau alege un fișier video pentru ' + p.nume); return; }
+  const numar = Number(document.getElementById('profRunNum_' + pid).value || 5);
+  const projId = p.project_id || ('client-' + p.id);
+
+  // Daca proiectul clientului nu exista inca, il cream automat prin nume_proiect
+  const exista = PROIECTE.some(pr => pr.id === projId);
+  await api('/api/create', 'POST', {
+    sursa,
+    target_mission_id: exista ? projId : null,
+    nume_proiect: exista ? null : p.nume,
+    numar,
+    durata: '20-55',
+    incadrare: p.incadrare || 'auto',
+    hashtaguri: p.hashtaguri || [],
+    glosar: p.glosar || [],
+    stil_subtitrari: p.stil_subtitrari || {},
+    fara_filtre: true,
+    cenzura: true,
+  });
+  document.getElementById('profRunSrc_' + pid).value = '';
+  verificaJoburi();
 }
 
 function aplicaProfilSelectat() {
@@ -949,6 +907,7 @@ function editeazaProfil(pid) {
   const p = PROFILE.find(x => x.id === pid);
   if (!p) return;
   document.getElementById('profId').value = p.id;
+  document.getElementById('profProjId').value = p.project_id || '';
   document.getElementById('profNume').value = p.nume;
   document.getElementById('profIncadrare').value = p.incadrare || 'auto';
   document.getElementById('profTags').value = (p.hashtaguri || []).join(' ');
@@ -956,10 +915,12 @@ function editeazaProfil(pid) {
   const st = p.stil_subtitrari || {};
   document.getElementById('profCuloare').value = '#' + (st.culoare_activa || 'FFD700').replace('#', '');
   document.getElementById('profMarime').value = st.marime || 82;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function reseteazaFormProfil() {
   document.getElementById('profId').value = '';
+  document.getElementById('profProjId').value = '';
   document.getElementById('profNume').value = '';
   document.getElementById('profTags').value = '';
   document.getElementById('profGlosar').value = '';
@@ -967,9 +928,10 @@ function reseteazaFormProfil() {
 
 async function salveazaProfil() {
   const nume = document.getElementById('profNume').value.trim();
-  if (!nume) { alert('Scrie un nume pentru profil.'); return; }
+  if (!nume) { alert('Scrie numele clientului sau canalului.'); return; }
   await api('/api/profiles', 'POST', {
     id: document.getElementById('profId').value || null,
+    project_id: document.getElementById('profProjId').value || null,
     nume,
     incadrare: document.getElementById('profIncadrare').value,
     hashtaguri: document.getElementById('profTags').value.split(/\s+/).filter(Boolean),
@@ -980,17 +942,30 @@ async function salveazaProfil() {
     }
   });
   reseteazaFormProfil();
+  arataToast('✓ Profil salvat!');
   incarcaProfile();
 }
 
 async function stergeProfil(pid) {
+  if (!confirm('Ștergi acest profil?')) return;
   await api('/api/profiles/' + encodeURIComponent(pid), 'DELETE');
   incarcaProfile();
 }
 
+/* ==================== TAB 2: STUDIO & CLIPURI ==================== */
 async function incarcaProiecte() {
   const d = await api('/api/projects');
   PROIECTE = d.projects || [];
+  const totalClipuri = PROIECTE.reduce((acc, p) => acc + (p.numar_clipuri || 0), 0);
+  document.getElementById('cntClipuriTotal').textContent = totalClipuri;
+
+  // Populeaza selectorul de proiect tinta din Tab 1
+  const selTinta = document.getElementById('selProiectTinta');
+  const valVeche = selTinta.value;
+  selTinta.innerHTML = `<option value="">✨ Creează Proiect Nou Automat</option>` +
+    PROIECTE.map(p => `<option value="${escAttr(p.id)}">📂 Adaugă în: ${esc(p.titlu)} (${p.numar_clipuri} clipuri)</option>`).join('');
+  if (PROIECTE.some(p => p.id === valVeche)) selTinta.value = valVeche;
+
   if (!PROIECT_ACTIV && PROIECTE.length) {
     const cuClipuri = PROIECTE.find(p => p.numar_clipuri > 0);
     PROIECT_ACTIV = (cuClipuri || PROIECTE[0]).id;
@@ -1005,14 +980,14 @@ async function incarcaProiecte() {
 function randeazaListaProiecte() {
   const el = document.getElementById('listaProiecte');
   if (!PROIECTE.length) {
-    el.innerHTML = '<div style="color:var(--muted);font-size:0.84rem;">Niciun proiect încă. Creează primul lot de clipuri!</div>';
+    el.innerHTML = '<div style="color:var(--muted);font-size:0.84rem;">Niciun proiect încă.</div>';
     return;
   }
   el.innerHTML = PROIECTE.map(p => `
     <div class="proj-item ${p.id === PROIECT_ACTIV ? 'active' : ''}" onclick="PROIECT_ACTIV='${escAttr(p.id)}';randeazaListaProiecte();randeazaClipuriProiectActiv();">
       <div class="proj-title">${esc(p.titlu)}</div>
       <div class="proj-meta">
-        <span>${p.platforma === 'liber' ? '⚡ Local/Link' : '💰 Farmos'}</span>
+        <span>${p.platforma === 'liber' ? '⚡ Proiect' : '💰 Campanie'}</span>
         <strong>${p.numar_clipuri} clipuri</strong>
       </div>
     </div>
@@ -1042,21 +1017,45 @@ function randeazaClipuriProiectActiv() {
     grid.innerHTML = '';
     return;
   }
+  const ultimUrl = (p.materiale || []).slice().reverse().find(m => m.url)?.url || '';
+
+  // Antet cu ADAUGARE DIRECTA DE LINKURI / VIDEOURI NOI chiar din Studio!
   antet.innerHTML = `
-    <div class="card" style="padding:14px 18px;margin-bottom:0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-      <div>
-        <h2 style="margin:0;font-size:1.05rem;">${esc(p.titlu)}</h2>
-        <div style="font-size:0.8rem;color:var(--muted);">ID: ${esc(p.id)} · Limbă: ${esc(p.limba)} · ${p.numar_clipuri} clipuri ordonate după Scorul WOW</div>
+    <div class="card" style="padding:16px 18px;margin-bottom:0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0;font-size:1.08rem;">${esc(p.titlu)}</h2>
+          <div style="font-size:0.8rem;color:var(--muted);">
+            ID: <code>${esc(p.id)}</code> · Limbă: <strong>${esc(p.limba)}</strong> ·
+            Hashtaguri bază: <span style="color:#38bdf8;">${esc((p.hashtaguri || []).join(' ') || 'auto')}</span>
+          </div>
+        </div>
+        <button class="btn btn-sm btn-danger" onclick="stergeProiect('${escAttr(p.id)}')">🗑 Șterge Proiectul</button>
+      </div>
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;">
+        <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-bottom:6px;">
+          ➕ ADAUGĂ UN LINK NOU SAU MAI MULTE CLIPURI DIRECT ÎN ACEST PROIECT:
+        </div>
+        <div class="input-row" style="margin-bottom:0;">
+          <input id="studioAddLink" class="input input-grow" value="${escAttr(ultimUrl)}" placeholder="Lipește link nou YouTube/TikTok/Twitch sau alege video de pe PC...">
+          <button class="btn btn-sm" onclick="alegeFisierPc('studioAddLink', false)">📂 PC</button>
+          <input id="studioAddNum" type="number" class="input" value="3" min="1" max="20" style="width:72px;" title="Câte clipuri noi">
+          <button class="btn btn-primary" onclick="adaugaSiGenereazaInStudio('${escAttr(p.id)}')">🚀 Generează Clipuri Noi</button>
+        </div>
       </div>
     </div>
   `;
+
   if (!p.clipuri.length) {
-    grid.innerHTML = '<div class="card" style="grid-column:1/-1;color:var(--muted);">Acest proiect nu are încă clipuri randate.</div>';
+    grid.innerHTML = '<div class="card" style="grid-column:1/-1;color:var(--muted);">Acest proiect nu are încă clipuri randate. Lipește un link în bara de mai sus și apasă <strong>Generează Clipuri Noi</strong>!</div>';
     return;
   }
+
   grid.innerHTML = p.clipuri.map(c => {
     const wow = c.scor_wow || Math.min(99, Math.round((c.scor || 12) * 5));
-    const desc = c.descriere || c.hook || c.text || '';
+    const descText = c.descriere_text || c.hook || '';
+    const tagsStr = (c.hashtaguri || []).join(' ');
+
     return `
       <div class="clip-card">
         <div class="video-wrap">
@@ -1073,11 +1072,28 @@ function randeazaClipuriProiectActiv() {
             <span>⏱ ${mmss(c.sursa_start)}–${mmss(c.sursa_end)}</span>
           </div>
           ${c.motiv_wow ? `<div class="wow-reason">✨ ${esc(c.motiv_wow)}</div>` : ''}
-          <div class="desc-box">${esc(desc)}</div>
+
+          <!-- SECTIUNE DEDICATA DESCRIERE + HASHTAGURI -->
+          <div class="post-section">
+            <div class="post-label">
+              <span>📝 DESCRIERE & HASHTAGURI POSTARE</span>
+              <div style="display:flex;gap:4px;">
+                <button class="btn btn-sm" style="padding:2px 7px;font-size:0.72rem;" onclick="salveazaMetaClip('${escAttr(p.id)}', ${c.numar}, false)" title="Salvează modificările de text">💾 Salvează</button>
+                <button class="btn btn-sm" style="padding:2px 7px;font-size:0.72rem;" onclick="salveazaMetaClip('${escAttr(p.id)}', ${c.numar}, true)" title="Regenerează automat descrierea și hashtagurile">🔄</button>
+              </div>
+            </div>
+            <textarea id="desc_${escAttr(p.id)}_${c.numar}" class="desc-edit" rows="2">${esc(descText)}</textarea>
+            <input id="tags_${escAttr(p.id)}_${c.numar}" class="tags-edit" value="${escAttr(tagsStr)}" placeholder="#hashtag1 #hashtag2">
+            <div class="copy-bar">
+              <button class="btn btn-sm btn-primary" style="flex:1;" onclick="copiazaPostareClip('${escAttr(p.id)}', ${c.numar}, 'tot')">📋 Copiază Tot (Descriere + #)</button>
+              <button class="btn btn-sm" onclick="copiazaPostareClip('${escAttr(p.id)}', ${c.numar}, 'desc')">Text</button>
+              <button class="btn btn-sm" onclick="copiazaPostareClip('${escAttr(p.id)}', ${c.numar}, 'tags')">#Tags</button>
+            </div>
+          </div>
+
           <div class="clip-actions">
-            <button class="btn btn-sm btn-primary" onclick="deschideEditor('${escAttr(p.id)}', ${c.numar}, '${escAttr(c.url_video)}', '${escAttr(c.url_download)}')">✏️ Editează / Trim</button>
+            <button class="btn btn-sm btn-primary" onclick="deschideEditor('${escAttr(p.id)}', ${c.numar}, '${escAttr(c.url_video)}', '${escAttr(c.url_download)}')">✏️ Subtitrare / Trim</button>
             <a class="btn btn-sm btn-green" href="${c.url_download}" download>⬇️ MP4 (${c.marime_mb} MB)</a>
-            <button class="btn btn-sm" onclick="copiazaText(${ JSON.stringify(desc).replace(/"/g, '&quot;') })">📋 Descriere</button>
             <button class="btn btn-sm btn-danger" onclick="stergeClip('${escAttr(p.id)}', ${c.numar})">🗑</button>
           </div>
         </div>
@@ -1086,47 +1102,222 @@ function randeazaClipuriProiectActiv() {
   }).join('');
 }
 
+async function adaugaSiGenereazaInStudio(mid) {
+  const link = document.getElementById('studioAddLink').value.trim();
+  if (!link) { alert('Lipește un link sau alege un fișier video!'); return; }
+  const numar = Number(document.getElementById('studioAddNum').value || 3);
+  await api('/api/farmos/run', 'POST', { mission_id: mid, link, numar });
+  verificaJoburi();
+}
+
+function copiazaPostareClip(mid, n, mod) {
+  const desc = document.getElementById(`desc_${mid}_${n}`).value.trim();
+  const tags = document.getElementById(`tags_${mid}_${n}`).value.trim();
+  if (mod === 'desc') copiazaText(desc, '✓ Descriere copiată!');
+  else if (mod === 'tags') copiazaText(tags, '✓ Hashtaguri copiate!');
+  else copiazaText((desc + '\n\n' + tags).trim(), '✓ Descriere + Hashtaguri copiate!');
+}
+
+async function salveazaMetaClip(mid, n, regenereaza = false) {
+  const desc = document.getElementById(`desc_${mid}_${n}`).value.trim();
+  const tags = document.getElementById(`tags_${mid}_${n}`).value.trim();
+  const d = await api(`/api/missions/${encodeURIComponent(mid)}/clips/${n}/meta`, 'POST', {
+    descriere_text: desc,
+    hashtaguri: tags,
+    regenereaza,
+  });
+  document.getElementById(`desc_${mid}_${n}`).value = d.descriere_text || '';
+  document.getElementById(`tags_${mid}_${n}`).value = (d.hashtaguri || []).join(' ');
+  arataToast(regenereaza ? '✓ Descriere & Hashtaguri regenerate!' : '✓ Salvate!');
+}
+
+async function stergeProiect(mid) {
+  if (!confirm(`Ștergi complet proiectul "${mid}" și clipurile din el?`)) return;
+  await api('/api/missions/' + encodeURIComponent(mid), 'DELETE');
+  PROIECT_ACTIV = null;
+  incarcaProiecte();
+}
+
+/* ==================== TAB 3: CAMPANII FARMOS ==================== */
+async function creeazaCampanieManual(pornesteImediat = false) {
+  const titlu = document.getElementById('fcTitlu').value.trim();
+  if (!titlu) { alert('Scrie numele campaniei (ex: Campania TonySaik)!'); return; }
+  const tags = document.getElementById('fcTags').value.trim();
+  const durata = document.getElementById('fcDurata').value.trim() || '20-60';
+  const eur = document.getElementById('fcEur').value;
+  const linkuri = document.getElementById('fcLinkuri').value.trim();
+
+  const rez = await api('/api/farmos/create', 'POST', {
+    titlu,
+    hashtaguri: tags,
+    durata,
+    eur_la_1000: eur || null,
+    linkuri,
+  });
+  document.getElementById('fcTitlu').value = '';
+  document.getElementById('fcTags').value = '';
+  document.getElementById('fcLinkuri').value = '';
+  PROIECT_ACTIV = rez.mission_id;
+  await incarcaProiecte();
+  arataToast('✓ Campanie creată: ' + rez.titlu);
+
+  if (pornesteImediat && linkuri) {
+    await api('/api/farmos/run', 'POST', {
+      mission_id: rez.mission_id,
+      toate_linkurile: true,
+      numar: 4,
+    });
+    verificaJoburi();
+  }
+}
+
+async function importaCampanieDinText() {
+  const txt = document.getElementById('fcTextLipit').value.trim();
+  if (!txt) { alert('Lipește mai întâi textul copiat de pe pagina campaniei!'); return; }
+  const extra = document.getElementById('fcTextLinkuriExtra').value.trim();
+  const rez = await api('/api/farmos/create', 'POST', {
+    text_pagina: txt,
+    linkuri: extra,
+  });
+  document.getElementById('fcTextLipit').value = '';
+  document.getElementById('fcTextLinkuriExtra').value = '';
+  PROIECT_ACTIV = rez.mission_id;
+  await incarcaProiecte();
+  arataToast('✓ Campanie importată: ' + rez.titlu);
+}
+
 function randeazaFarmos() {
   const el = document.getElementById('listaFarmos');
   const mList = PROIECTE.filter(p => p.platforma !== 'liber');
   if (!mList.length) {
-    el.innerHTML = '<div style="color:var(--muted);font-size:0.88rem;">Nicio campanie Farmos importată încă. Salvează pagina campaniei în <code>data/inbox</code> sau încarc-o din butonul de sus.</div>';
+    el.innerHTML = '<div class="card" style="color:var(--muted);">Nicio campanie creată încă. Folosește formularul de mai sus ca să adaugi prima campanie direct de pe site!</div>';
     return;
   }
   el.innerHTML = mList.map(m => {
-    const ultimLink = (m.materiale || []).slice().reverse().find(x => x.url)?.url || '';
+    const matHtml = (m.materiale || []).map((mat, idx) => {
+      const areSursa = mat.url || mat.fisier;
+      return `
+        <div class="mat-item">
+          <div style="flex:1;min-width:200px;">
+            <strong>${esc(mat.titlu || mat.url || mat.fisier)}</strong>
+            ${mat.url ? `<div style="font-size:0.75rem;color:var(--muted);word-break:break-all;">${esc(mat.url)}</div>` : ''}
+            ${mat.fisier ? `<div style="font-size:0.75rem;color:#34d399;">Fișier local: ${esc(mat.fisier)}</div>` : ''}
+          </div>
+          ${areSursa ? `
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button class="btn btn-sm btn-primary" onclick="ruleazaUnMaterialFarmos('${escAttr(m.id)}', '${escAttr(mat.url || '')}')">🎬 Fă Clipuri</button>
+              <button class="btn btn-sm btn-danger" onclick="stergeMaterial('${escAttr(m.id)}', ${idx})">✕</button>
+            </div>
+          ` : `
+            <div style="display:flex;gap:6px;align-items:center;flex:1;max-width:420px;">
+              <input id="matUrl_${escAttr(m.id)}_${idx}" class="input" style="padding:5px 9px;font-size:0.8rem;flex:1;" placeholder="Lipește linkul lipsă pt. acest material...">
+              <button class="btn btn-sm btn-green" onclick="completeazaUrlMaterial('${escAttr(m.id)}', ${idx})">Salvează Link</button>
+              <button class="btn btn-sm btn-danger" onclick="stergeMaterial('${escAttr(m.id)}', ${idx})">✕</button>
+            </div>
+          `}
+        </div>
+      `;
+    }).join('');
+
     return `
-      <div class="card" style="margin:0;background:var(--bg);">
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <div class="card" style="margin:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
           <div>
-            <strong>${esc(m.titlu)}</strong>
-            <div style="font-size:0.8rem;color:var(--muted);">
-              Tarif: <strong>${m.eur_la_1000 ?? '?'} €/1000</strong> · Buget rămas: <strong>${m.buget_ramas ?? '?'} €</strong> ·
-              Durată: ${m.durata_min || 20}–${m.durata_max || 60}s · Tags: ${(m.hashtaguri || []).join(' ')}
+            <strong style="font-size:1.05rem;">${esc(m.titlu)}</strong>
+            <div style="font-size:0.81rem;color:var(--muted);">
+              Tarif: <strong>${m.eur_la_1000 ?? '—'} €/1000</strong> · Buget rămas: <strong>${m.buget_ramas ?? '—'} €</strong> ·
+              Durată: <strong>${m.durata_min || 20}–${m.durata_max || 60}s</strong> ·
+              Hashtaguri: <span style="color:#38bdf8;font-weight:700;">${esc((m.hashtaguri || []).join(' '))}</span>
             </div>
           </div>
-          <span class="pill">${m.numar_clipuri} clipuri făcute</span>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-green" onclick="PROIECT_ACTIV='${escAttr(m.id)}';schimbaTab('studio');">🎬 Vezi Clipurile (${m.numar_clipuri})</button>
+            <button class="btn btn-sm btn-danger" onclick="stergeProiect('${escAttr(m.id)}')">🗑</button>
+          </div>
         </div>
-        <div class="input-row" style="margin-bottom:0;">
-          <input id="fLink_${escAttr(m.id)}" class="input input-grow" value="${escAttr(ultimLink)}" placeholder="Link YouTube/Drive din campanie sau cale fișier local de pe PC">
-          <button class="btn btn-sm" onclick="alegeFisierFarmos('${escAttr(m.id)}')">📂 PC</button>
-          <input id="fNum_${escAttr(m.id)}" type="number" class="input" value="5" min="1" max="20" style="width:78px;">
-          <button class="btn btn-primary" onclick="ruleazaFarmos('${escAttr(m.id)}')">🚀 Fă Clipurile</button>
+
+        <div class="mat-list">${matHtml || '<div style="color:var(--muted);font-size:0.82rem;">Niciun link adăugat încă în campanie. Adaugă mai jos!</div>'}</div>
+
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;margin-top:10px;">
+          <div style="font-size:0.76rem;font-weight:700;color:var(--muted);margin-bottom:6px;">
+            ➕ ADAUGĂ UNUL SAU MAI MULTE LINKURI / VIDEOURI NOI ÎN ACEASTĂ CAMPANIE:
+          </div>
+          <div class="input-row" style="margin-bottom:0;">
+            <textarea id="fLink_${escAttr(m.id)}" rows="2" class="input input-grow" placeholder="Lipește 1 sau mai multe linkuri (câte unul pe linie) sau alege video de pe PC..."></textarea>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-sm" onclick="alegeFisierPc('fLink_${escAttr(m.id)}', true)">📂 + PC</button>
+                <button class="btn btn-sm" onclick="adaugaLinkuriInCampanie('${escAttr(m.id)}')">➕ Doar Salvează Linkurile</button>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span style="font-size:0.78rem;color:var(--muted);">Clipuri/video:</span>
+                <input id="fNum_${escAttr(m.id)}" type="number" class="input" value="4" min="1" max="20" style="width:68px;padding:5px 8px;">
+                <button class="btn btn-sm btn-primary" onclick="ruleazaFarmos('${escAttr(m.id)}', false)">🚀 Adaugă & Fă Clipurile</button>
+                <button class="btn btn-sm btn-green" onclick="ruleazaFarmos('${escAttr(m.id)}', true)" title="Generează clipuri din toate linkurile salvate ale campaniei">🔥 Din Toate Linkurile</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     `;
   }).join('');
 }
 
-async function alegeFisierFarmos(mid) {
-  const d = await api('/api/pick-file', 'POST', {});
-  if (d.cale) document.getElementById('fLink_' + mid).value = d.cale;
+async function adaugaLinkuriInCampanie(mid) {
+  const el = document.getElementById('fLink_' + mid);
+  const txt = el.value.trim();
+  if (!txt) { alert('Lipește cel puțin un link sau alege un fișier!'); return; }
+  await api(`/api/missions/${encodeURIComponent(mid)}/materials`, 'POST', { actiune: 'add', linkuri: txt });
+  el.value = '';
+  arataToast('✓ Linkuri adăugate în campanie!');
+  incarcaProiecte();
+}
+
+async function completeazaUrlMaterial(mid, idx) {
+  const url = document.getElementById(`matUrl_${mid}_${idx}`).value.trim();
+  if (!url) return;
+  await api(`/api/missions/${encodeURIComponent(mid)}/materials`, 'POST', { actiune: 'update_url', index: idx, url });
+  arataToast('✓ Link salvat!');
+  incarcaProiecte();
+}
+
+async function stergeMaterial(mid, idx) {
+  await api(`/api/missions/${encodeURIComponent(mid)}/materials`, 'POST', { actiune: 'delete', index: idx });
+  incarcaProiecte();
+}
+
+async function ruleazaUnMaterialFarmos(mid, url) {
+  const numar = Number(document.getElementById('fNum_' + mid)?.value || 4);
+  PROIECT_ACTIV = mid;
+  await api('/api/farmos/run', 'POST', { mission_id: mid, link: url || null, numar });
+  verificaJoburi();
+}
+
+async function ruleazaFarmos(mid, toate = false) {
+  const el = document.getElementById('fLink_' + mid);
+  const txt = el.value.trim();
+  const numar = Number(document.getElementById('fNum_' + mid).value || 4);
+  PROIECT_ACTIV = mid;
+
+  if (txt) {
+    await api(`/api/missions/${encodeURIComponent(mid)}/materials`, 'POST', { actiune: 'add', linkuri: txt });
+    el.value = '';
+    const linii = txt.split('\n').map(x => x.trim()).filter(Boolean);
+    if (linii.length === 1 && !toate) {
+      await api('/api/farmos/run', 'POST', { mission_id: mid, link: linii[0], numar });
+      verificaJoburi();
+      return;
+    }
+    toate = true;
+  }
+  await api('/api/farmos/run', 'POST', { mission_id: mid, toate_linkurile: toate, numar });
+  verificaJoburi();
 }
 
 async function importaFarmosInbox() {
   const d = await api('/api/farmos/import', 'POST', {});
   await incarcaProiecte();
-  alert(d.importate.length ? 'Importate: ' + d.importate.join(', ') : 'Nu am găsit fișiere noi în data/inbox.');
+  arataToast(d.importate.length ? '✓ Importate: ' + d.importate.join(', ') : 'Niciun fișier nou în inbox.');
 }
 
 async function incarcaPaginaFarmos(inp) {
@@ -1137,14 +1328,7 @@ async function incarcaPaginaFarmos(inp) {
   await importaFarmosInbox();
 }
 
-async function ruleazaFarmos(mid) {
-  const link = document.getElementById('fLink_' + mid).value.trim();
-  const numar = Number(document.getElementById('fNum_' + mid).value || 5);
-  PROIECT_ACTIV = mid;
-  await api('/api/farmos/run', 'POST', { mission_id: mid, link, numar });
-  verificaJoburi();
-}
-
+/* ==================== EDITOR MODAL ==================== */
 async function deschideEditor(mid, n, urlVideo, urlDownload) {
   const d = await api(`/api/missions/${encodeURIComponent(mid)}/clips/${n}/words`);
   ED_STATE = { mid, n, cuvinte: d.cuvinte || [] };
@@ -1256,9 +1440,9 @@ async function verificaJoburi() {
   } catch (_) {}
 }
 
-function copiazaText(txt) {
+function copiazaText(txt, toastMsg = '✓ Copiat!') {
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(txt);
+    navigator.clipboard.writeText(txt).then(() => arataToast(toastMsg));
   } else {
     const ta = document.createElement('textarea');
     ta.value = txt;
@@ -1266,6 +1450,7 @@ function copiazaText(txt) {
     ta.select();
     document.execCommand('copy');
     ta.remove();
+    arataToast(toastMsg);
   }
 }
 
@@ -1278,9 +1463,9 @@ function escAttr(s) {
 
 (async function init() {
   await incarcaSistem();
-  await incarcaProfile();
   await incarcaProiecte();
-  setInterval(verificaJoburi, 1600);
+  await incarcaProfile();
+  setInterval(verificaJoburi, 1500);
 })();
 </script>
 </body>
