@@ -128,14 +128,30 @@ def sursa_scurta(titlu: str) -> str:
     return (g.group(1) if g else (titlu or "").split(":")[0]).strip()
 
 
-def descriere(cuvinte: list, misiune: dict, titlu_sursa: str = "") -> dict:
+def descriere(cuvinte: list, misiune: dict, titlu_sursa: str = "", meta_ai: dict = None) -> dict:
+    """meta_ai = {descriere, hashtaguri} scrise de LLM-ul local (llm.titlu_descriere): descrierea
+    AI inlocuieste citatul din clip, iar hashtagurile campaniei raman mereu primele."""
     limba = _limba(misiune)
     text = " ".join(w["t"] for w in cuvinte)
     hook = prima_fraza(cuvinte)
-    if misiune.get("cenzura", misiune.get("platforma") == "liber"):
+    cenzura = misiune.get("cenzura", misiune.get("platforma") == "liber")
+    if cenzura:
         hook = cenzureaza(hook, limba)
     tags = hashtaguri(text, misiune.get("hashtaguri") or [], misiune)
     citat = f"„{hook.rstrip('.')}”" if limba == "ro" else f"“{hook.rstrip('.')}”"
+    if meta_ai and (meta_ai.get("descriere") or "").strip():
+        ai = meta_ai["descriere"].strip()
+        citat = cenzureaza(ai, limba) if cenzura else ai
+        obligatorii = list(misiune.get("hashtaguri") or [])
+        amestec, vazute = [], set()
+        for t in obligatorii + list(meta_ai.get("hashtaguri") or []) + tags:
+            if t and t.lower() not in vazute:
+                vazute.add(t.lower())
+                amestec.append(t)
+        tags = amestec[:MAX_HASHTAGURI]
+        for t in obligatorii:                   # regula campaniei: hashtagul obligatoriu nu se pierde
+            if t.lower() not in {x.lower() for x in tags}:
+                tags = tags[:MAX_HASHTAGURI - 1] + [t]
     linii = [citat]
     if misiune.get("platforma") == "liber":
         sursa = misiune.get("canal") or sursa_scurta(titlu_sursa)

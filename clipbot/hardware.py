@@ -157,9 +157,10 @@ def flags_proces_fundal() -> int:
 
 
 def model_llm_recomandat() -> str:
-    """Alege Qwen 2.5 7B pe RTX 4050 (6GB+) si Qwen 2.5 3B pe GTX 1050 Ti (4GB)."""
+    """Qwen3 4B (~2,6 GB) pe placi de 6 GB+ (RTX 4050: ramane loc pentru context), Qwen3 1.7B
+    pe placi mai mici sau fara GPU. Se poate schimba din config/editor.toml, sectiunea [llm]."""
     vram = detecteaza_gpu().get("vram_mb", 0)
-    return "qwen2.5:7b" if vram >= 5500 else "qwen2.5:3b"
+    return "qwen3:4b" if vram >= 5000 else "qwen3:1.7b"
 
 
 def elibereaza_memorie() -> None:

@@ -231,29 +231,18 @@ def scor_narativ_local(cuvinte_seg: list, limba: str = "ro") -> dict:
 
 
 def ollama_activ() -> tuple:
-    """Verifica in 0.2s daca serverul local Ollama ruleaza si ce model Qwen/Llama are instalat."""
-    try:
-        req = urllib.request.Request(f"{OLLAMA_URL}/api/tags", method="GET")
-        with urllib.request.urlopen(req, timeout=0.35) as r:
-            date = json.loads(r.read().decode("utf-8"))
-        modele = [m.get("name", "") for m in date.get("models") or []]
-        if not modele:
-            return True, None
-        tinta = hardware.model_llm_recomandat()
-        for preferat in (tinta, "qwen2.5:7b", "qwen2.5:3b", "qwen2.5", "llama3.2", "llama3.1", "mistral"):
-            for m in modele:
-                if m.startswith(preferat):
-                    return True, m
-        return True, modele[0]
-    except Exception:  # noqa: BLE001
-        return False, None
+    """(pornit, model): Ollama ruleaza si ce model se foloseste (vezi llm.py)."""
+    from . import llm
+    model, _ = llm.stare(porneste=False)
+    return (llm._modele_instalate() is not None), model
 
 
 def rafineaza_cu_llm_local(candidati: list, limba: str = "ro") -> list:
     """Daca Ollama local are un model instalat, re-evalueaza semantic top candidati (100% offline)
     si descarca imediat modelul din VRAM la ultimul apel (keep_alive=0)."""
-    pornit, model = ollama_activ()
-    if not pornit or not model or not candidati:
+    from . import llm
+    model = llm.disponibil()
+    if not model or not candidati:
         return candidati
 
     top = candidati[:8]
@@ -270,24 +259,10 @@ def rafineaza_cu_llm_local(candidati: list, limba: str = "ro") -> list:
         '{"rezultate": [{"idx": 0, "hook": 85, "continut": 90, "motiv": "explicație scurtă în română"}]}\n\n'
         f"Fragmente ({limba}):\n" + json.dumps(fragmente, ensure_ascii=False)
     )
-    payload = json.dumps({
-        "model": model,
-        "prompt": prompt,
-        "format": "json",
-        "stream": False,
-        "keep_alive": 0,   # elibereaza 100% din placa video imediat dupa raspuns!
-        "options": {"temperature": 0.15, "num_predict": 700},
-    }).encode("utf-8")
-
+    from . import llm
+    date = llm.cheama_json(prompt, model, pastreaza=False, max_tokeni=700, timeout=60)
     try:
-        req = urllib.request.Request(
-            f"{OLLAMA_URL}/api/generate", data=payload,
-            headers={"Content-Type": "application/json"}, method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=45) as resp:
-            brut = json.loads(resp.read().decode("utf-8")).get("response", "{}")
-        date = json.loads(brut)
-        harta = {int(x["idx"]): x for x in (date.get("rezultate") or []) if "idx" in x}
+        harta = {int(x["idx"]): x for x in ((date or {}).get("rezultate") or []) if "idx" in x}
         for idx, c in enumerate(top):
             if idx in harta:
                 r = harta[idx]
@@ -300,7 +275,7 @@ def rafineaza_cu_llm_local(candidati: list, limba: str = "ro") -> list:
                 _recalculeaza_total(c)
         candidati[:8] = top
         candidati.sort(key=lambda x: -x.get("scor_wow", x.get("scor", 0)))
-    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, OSError):
+    except (ValueError, KeyError, TypeError):
         pass
     return candidati
 

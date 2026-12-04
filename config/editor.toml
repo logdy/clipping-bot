@@ -32,3 +32,13 @@ cuvinte_max = 3
 caractere_max = 18
 majuscule = true
 culoare_activa = "FFD700"    # galben (RRGGBB)
+cuvinte_cheie = true         # evidentiaza cuvintele-cheie (alese de AI) si cifrele
+culoare_cheie = "00E676"     # verde (RRGGBB)
+titlu_ecran = true           # titlu hook generat de AI in primele secunde (doar cu AI local activ)
+
+[llm]
+activ = true                 # false = mereu doar reguli (fara AI local)
+model = "auto"               # "auto" = qwen3:4b pe 6 GB VRAM; sau "qwen3.5:4b", "qwen3:8b"...
+ctx = 8192                   # context (mai mare = mai multa VRAM)
+minute_bucata = 7            # cate minute de transcript citeste LLM-ul dintr-o data
+temperatura = 0.2

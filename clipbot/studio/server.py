@@ -291,6 +291,7 @@ def lista_proiecte_cu_clipuri() -> list:
             "durata_min": m.get("durata_min"),
             "durata_max": m.get("durata_max"),
             "hashtaguri": m.get("hashtaguri") or [],
+            "cerinta": m.get("cerinta") or "",
             "glosar": m.get("glosar") or [],
             "cerinte": m.get("cerinte") or [],
             "materiale": m.get("materiale") or [],
@@ -327,6 +328,18 @@ def _adauga_sursa_in_misiune(mid: str, sursa: str) -> str:
         tmp.write_text(json.dumps(date, indent=2, ensure_ascii=False), encoding="utf-8")
         tmp.replace(cale_m)
     return sursa
+
+
+def _seteaza_cerinta(mid: str, cerinta: str) -> None:
+    """Salveaza in proiect ce momente cauta AI-ul (se aplica la urmatoarele clipuri)."""
+    cale = store.MISIUNI / mid / "mission.json"
+    if not cale.exists():
+        return
+    date = json.loads(cale.read_text(encoding="utf-8"))
+    date["cerinta"] = cerinta
+    tmp = cale.with_suffix(".tmp")
+    tmp.write_text(json.dumps(date, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(cale)
 
 
 def alege_fisier_windows() -> str:
@@ -584,6 +597,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             hashtaguri = [x.strip() for x in (date.get("hashtaguri") or []) if str(x).strip()]
             glosar = [x.strip() for x in (date.get("glosar") or []) if str(x).strip()]
             stil_sub = date.get("stil_subtitrari") or None
+            cerinta = (date.get("cerinta") or "").strip()
 
             def actiune_batch(cb):
                 ultim_mid = target_mid
@@ -599,7 +613,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                         durata_min=dmin, durata_max=dmax, hashtaguri=tags_fmt,
                         limba=limba, tema=tema, incadrare=incadrare_mod, cenzura=cenzura,
                         exclude=[] if fara_filtre else list(FILTRE_LIBER),
-                        glosar=glosar, stil_subtitrari=stil_sub,
+                        glosar=glosar, stil_subtitrari=stil_sub, cerinta=cerinta,
                     )
                     store.salveaza(m_gr)
 
@@ -612,6 +626,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                         cb(min(99, b + int(p * sc)), pref + msg)
 
                     if ultim_mid:
+                        if cerinta:
+                            _seteaza_cerinta(ultim_mid, cerinta)
                         sub_cb(5, f"Adaug sursa: {s_curenta[:55]}...")
                         lnk = _adauga_sursa_in_misiune(ultim_mid, s_curenta)
                         proces.fa_clipuri(ultim_mid, numar=numar, link=lnk, progres_cb=sub_cb)
@@ -621,7 +637,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                             s_curenta, limba=limba, tema=tema, durata=durata,
                             hashtaguri=hashtaguri, incadrare=incadrare_mod,
                             fara_filtre=fara_filtre, glosar=glosar,
-                            stil_subtitrari=stil_sub, cenzura=cenzura,
+                            stil_subtitrari=stil_sub, cenzura=cenzura, cerinta=cerinta,
                         )
                         ultim_mid = mid_nou
                         proces.fa_clipuri(mid_nou, numar=numar, link=lnk, progres_cb=sub_cb)
@@ -785,6 +801,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 return
             mat = materiale[idx]
             numar = max(1, min(int(date.get("numar") or 3), 20))
+            if "cerinta" in date:
+                _seteaza_cerinta(mid, (date.get("cerinta") or "").strip())
 
             def actiune_more(cb):
                 proces.fa_clipuri(mid, numar=numar, material=mat, progres_cb=cb)
@@ -854,8 +872,9 @@ class StudioHandler(BaseHTTPRequestHandler):
             m_dict = json.loads((folder / "mission.json").read_text(encoding="utf-8"))
 
             if date.get("regenereaza") and cale_w.exists():
-                cuv = json.loads(cale_w.read_text(encoding="utf-8-sig"))
-                gen = sablon.descriere(cuv, m_dict, rec.get("titlu_sursa", ""))
+                gen = proces.regenereaza_meta(mid, n)
+                recs = json.loads(cale_j.read_text(encoding="utf-8"))
+                rec = recs.get(str(n)) or rec
                 parti = gen["descriere"].rsplit("\n\n", 1)
                 desc_nou = parti[0].strip()
                 tags_noi = gen["hashtaguri"]
@@ -886,13 +905,15 @@ class StudioHandler(BaseHTTPRequestHandler):
             de = float(date.get("delta_end") or 0.0)
             stil = date.get("stil_subtitrari")
             mod_inc = date.get("mod_incadrare") or None
+            titlu_e = date.get("titlu_ecran")
+            titlu_e = None if titlu_e is None else str(titlu_e)
 
             def actiune_refa(cb):
                 cb(20, f"Re-randez rapid clip_{n:02}.mp4 (Single-Pass)...")
                 rec_nou = proces.editeaza_si_refa(
                     mid, n, cuvinte_noi=cuv_noi,
                     delta_start=ds, delta_end=de,
-                    stil_subtitrari=stil, mod_incadrare=mod_inc,
+                    stil_subtitrari=stil, mod_incadrare=mod_inc, titlu_ecran=titlu_e,
                 )
                 cb(100, "Clip actualizat!")
                 return {"mission_id": mid, "numar": n, "clip": rec_nou}

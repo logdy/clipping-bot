@@ -150,3 +150,29 @@ class TestCoadaNaturala(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDurataCeruta(unittest.TestCase):
+    def test_intervalul_de_pe_site_muta_tinta_la_mijloc(self):
+        from clipbot.comun import config
+        from clipbot.editor import proces
+        s = proces._cfg_selectie(config(), {"platforma": "liber", "durata_min": 40, "durata_max": 120})
+        self.assertEqual((s["durata_min"], s["durata_max"]), (40, 120))
+        self.assertEqual(s["durata_tinta"], 80)
+        self.assertTrue(s["interval_utilizator"])
+        gol = proces._cfg_selectie(config(), {"platforma": "liber"})
+        self.assertNotIn("interval_utilizator", gol)
+
+    def test_penalizarea_de_durata_are_zona_larga_fara_penalizare(self):
+        cuv = _cuvinte(["Nobody told me the truth about this business."] * 40, pauza=0.3)
+        fr = selectie.fraze(cuv)
+        cfg = {**CFG, "durata_min": 40, "durata_max": 120, "durata_tinta": 80,
+               "interval_utilizator": True}
+        scoruri = {}
+        for dur in (50, 80, 110):
+            # prima fereastra de fraze cu durata aproximativa `dur`
+            b = next(i for i in range(len(fr))
+                     if cuv[fr[i][1]]["e"] - cuv[0]["s"] >= dur)
+            scoruri[dur] = selectie.evalueaza(cuv, fr, 0, b, cfg)["scor"]
+        # in interiorul zonei de toleranta (80 +- 28) durata nu mai trage scorul in jos
+        self.assertAlmostEqual(scoruri[50], scoruri[80], delta=2.5)
