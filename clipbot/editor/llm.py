@@ -11,9 +11,11 @@ functiile intorc None/[] si botul merge mai departe pe reguli (selectie.py), ca 
 Placa video e partajata cu Whisper (6 GB), asa ca modelul se descarca din VRAM (keep_alive=0)
 imediat ce nu mai e nevoie de el."""
 import json
+import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -364,3 +366,100 @@ def titlu_descriere(text: str, limba: str = "ro", titlu_sursa: str = "", cerinta
         "hashtaguri": tags[:8],
         "cuvinte_cheie": [str(x).strip() for x in (r.get("cuvinte_cheie") or []) if str(x).strip()][:6],
     }
+
+
+# ----------------------------------------------------------------------------------------
+# 3. Instalare (Ollama + model), cu progres live in jurnalul din Studio
+# ----------------------------------------------------------------------------------------
+_UNITATI = {"B": 1, "KB": 1e3, "MB": 1e6, "GB": 1e9}
+
+
+def procent_din_linie(linie: str):
+    """Procentul dintr-o linie de progres: '45%' (ollama pull) sau '300 MB / 1.20 GB' (winget)."""
+    m = re.search(r"(\d{1,3})\s*%", linie)
+    if m and int(m.group(1)) <= 100:
+        return int(m.group(1))
+    m = re.search(r"([\d.]+)\s*(KB|MB|GB|B)\s*/\s*([\d.]+)\s*(KB|MB|GB|B)", linie)
+    if m:
+        try:
+            a = float(m.group(1)) * _UNITATI[m.group(2)]
+            b = float(m.group(3)) * _UNITATI[m.group(4)]
+            return int(min(a / b, 1.0) * 100) if b else None
+        except (ValueError, ZeroDivisionError):
+            return None
+    return None
+
+
+def ruleaza_cu_jurnal(comanda: list, progres=None, pct_min: int = 0, pct_max: int = 0,
+                      timeout: float = 3600.0) -> int:
+    """Ruleaza o comanda lunga si scrie in jurnalul jobului ce afiseaza (se vede live in Studio).
+    Liniile de progres se afiseaza cel mult o data pe secunda. Intoarce codul de iesire."""
+    kw = {"creationflags": 0x08000000} if os.name == "nt" else {}
+    p = subprocess.Popen(comanda, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         encoding="utf-8", errors="replace", **kw)
+    depasit = []
+    timer = threading.Timer(timeout, lambda: (depasit.append(1), p.kill()))
+    timer.start()
+    ultimul_t, ultima = 0.0, ""
+    try:
+        for linie in p.stdout:
+            linie = linie.strip()
+            if len(linie) < 3 or linie == ultima:
+                continue
+            ultima = linie
+            pct = procent_din_linie(linie)
+            if pct is not None and progres and pct_max > pct_min:
+                progres(pct_min + int((pct_max - pct_min) * pct / 100), linie[:90])
+            if time.time() - ultimul_t >= 1.0 or pct == 100:
+                print("   " + linie[:160], flush=True)
+                ultimul_t = time.time()
+        p.wait()
+    finally:
+        timer.cancel()
+    if depasit:
+        raise RuntimeError(f"Comanda a durat prea mult și a fost oprită: {' '.join(comanda[:3])}")
+    return p.returncode
+
+
+def _cauta_ollama() -> bool:
+    """Gaseste ollama.exe si il pune in PATH-ul acestui proces (dupa instalare nu e inca acolo)."""
+    if shutil.which("ollama"):
+        return True
+    candidate = [os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Ollama"),
+                 os.path.join(os.environ.get("ProgramFiles", ""), "Ollama")]
+    for d in candidate:
+        if os.path.isfile(os.path.join(d, "ollama.exe")):
+            os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
+            return True
+    return False
+
+
+def instaleaza(model: str, progres=None) -> dict:
+    """Instaleaza Ollama (winget) daca lipseste, porneste serverul si descarca modelul.
+    Totul apare live in jurnalul din Studio."""
+    cb = progres or (lambda p, m: None)
+    if not _cauta_ollama():
+        if not shutil.which("winget"):
+            raise RuntimeError("Nu găsesc winget pe acest calculator. Instalează manual Ollama de pe "
+                               "https://ollama.com/download, apoi apasă din nou «Activează».")
+        cb(8, "Instalez Ollama prin winget (~1 GB, poate dura câteva minute)...")
+        cod = ruleaza_cu_jurnal(
+            ["winget", "install", "--id", "Ollama.Ollama", "-e", "--silent",
+             "--disable-interactivity", "--accept-source-agreements", "--accept-package-agreements"],
+            cb, 8, 30, timeout=1800)
+        if not _cauta_ollama():
+            raise RuntimeError(f"Instalarea Ollama nu a reușit (cod {cod}). Instalează manual de pe "
+                               "https://ollama.com/download, apoi apasă din nou «Activează».")
+    cb(32, "Pornesc serverul Ollama...")
+    if not porneste_server(asteapta=25):
+        raise RuntimeError("Ollama e instalat, dar nu pornește. Repornește calculatorul sau deschide "
+                           "aplicația Ollama din meniul Start, apoi apasă din nou «Activează».")
+    if any(m == model or m.startswith(model) for m in (_modele_instalate(2.0) or [])):
+        cb(99, f"Modelul {model} e deja instalat.")
+        return {"model": model}
+    cb(35, f"Descarc modelul {model} (o singură dată, ~2.5 GB)...")
+    cod = ruleaza_cu_jurnal(["ollama", "pull", model], cb, 35, 98, timeout=3600)
+    if cod != 0 or not any(m.startswith(model) for m in (_modele_instalate(2.0) or [])):
+        raise RuntimeError(f"Nu am putut descărca modelul {model} (cod {cod}). Verifică internetul și "
+                           "încearcă din nou.")
+    return {"model": model}

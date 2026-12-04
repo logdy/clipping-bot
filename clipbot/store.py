@@ -6,7 +6,45 @@ from pathlib import Path
 from .models import Misiune
 
 RADACINA = Path(__file__).resolve().parent.parent
-MISIUNI = RADACINA / "data" / "missions"
+
+# Ce nu se sincronizeaza intre calculatoare (Syncthing, fisierul data/.stignore): sursele
+# descarcate sunt foarte mari si se pot descarca din nou; proiectele si clipurile gata raman.
+STIGNORE = """// AuraClipping Studio: se sincronizeaza proiectele si clipurile gata, NU sursele mari.
+// Sursele descarcate (raw), analizele temporare (scan) si videourile incarcate (uploads) raman
+// pe fiecare calculator.
+raw
+scan
+/uploads
+*.partial.mp4
+*.tmp
+"""
+
+
+def folder_date() -> Path:
+    """Unde sunt proiectele si clipurile: variabila CLIPBOT_DATA, sau calea scrisa in fisierul
+    .data_dir din folderul proiectului, sau implicit folderul `data`. Util ca sa pui datele intr-un
+    folder sincronizat intre PC si laptop."""
+    ales = os.environ.get("CLIPBOT_DATA", "").strip()
+    fisier = RADACINA / ".data_dir"
+    if not ales and fisier.is_file():
+        ales = fisier.read_text(encoding="utf-8").strip().strip('"')
+    return Path(ales).expanduser() if ales else RADACINA / "data"
+
+
+DATA = folder_date()
+MISIUNI = DATA / "missions"
+
+
+def asigura_stignore() -> None:
+    """Creeaza data/.stignore daca lipseste (Syncthing nu il sincronizeaza intre calculatoare,
+    deci fiecare calculator trebuie sa-l aiba)."""
+    try:
+        DATA.mkdir(parents=True, exist_ok=True)
+        cale = DATA / ".stignore"
+        if not cale.exists():
+            cale.write_text(STIGNORE, encoding="utf-8")
+    except OSError:
+        pass
 
 
 def _pastreaza_descarcari(nou: dict, vechi: dict) -> dict:

@@ -38,6 +38,12 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   în descrierea de postare scrisă de AI. „Trend” din OpusClip nu se poate offline.
 - Titlul hook pe ecran apare doar dacă AI-ul local e activ (`titlu_ecran` în config).
 
+## Sincronizare PC ↔ laptop
+Cod: GitHub (`3_PORNESTE_SITE.bat` face `git pull --ff-only` la pornire). Date (`data/`): Syncthing,
+fără `raw`/`scan`/`uploads` (vezi `store.STIGNORE`, scris automat în `data/.stignore`). Locul datelor:
+`CLIPBOT_DATA` sau fișierul `.data_dir` (`store.folder_date()`). Ghid pentru utilizator:
+`SINCRONIZARE_PC_LAPTOP.md`. Clipurile fără sursă locală au `sursa_ok=false` și editorul e dezactivat.
+
 ## Teste
 `python -m pytest -q`. Două teste de randare (`test_randare_scurta`, `test_randare_split2...`) cer
 **FFmpeg 7+** (`-/filter_complex`); pe FFmpeg 6.1 eșuează — nu e o regresie.

@@ -1130,7 +1130,9 @@ function randeazaClipuriProiectActiv() {
           </div>
 
           <div class="clip-actions">
-            <button class="btn btn-sm btn-primary" onclick="deschideEditor('${escAttr(p.id)}', ${c.numar}, '${escAttr(c.url_video)}', '${escAttr(c.url_download)}')">✏️ Subtitrare / Trim</button>
+            ${c.sursa_ok === false
+              ? `<button class="btn btn-sm" disabled title="Sursa acestui clip nu e pe acest calculator (sursele nu se sincronizează). Poți descărca MP4-ul, dar nu îl poți edita aici.">✏️ Sursă lipsă</button>`
+              : `<button class="btn btn-sm btn-primary" onclick="deschideEditor('${escAttr(p.id)}', ${c.numar}, '${escAttr(c.url_video)}', '${escAttr(c.url_download)}')">✏️ Subtitrare / Trim</button>`}
             <a class="btn btn-sm btn-green" href="${c.url_download}" download>⬇️ MP4 (${c.marime_mb} MB)</a>
             <button class="btn btn-sm btn-danger" onclick="stergeClip('${escAttr(p.id)}', ${c.numar})">🗑</button>
           </div>

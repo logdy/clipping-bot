@@ -93,7 +93,7 @@ def main() -> None:
             afiseaza(d)
         return
     if args.cmd == "import":
-        inbox = store.RADACINA / "data" / "inbox"
+        inbox = store.DATA / "inbox"
         fisiere = args.fisiere or sorted(
             p for p in inbox.glob("*") if p.suffix.lower() in {".html", ".htm", ".txt"})
         if not fisiere:
