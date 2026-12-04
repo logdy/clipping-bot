@@ -256,7 +256,7 @@
   <div class="sys-bar">
     <span class="pill" id="pillGpu">GPU: <strong>...</strong></span>
     <span class="pill" id="pillEnc">Randare: <strong>...</strong></span>
-    <span class="pill" id="pillAi">AI Semantic: <strong>...</strong></span>
+    <span class="pill" id="pillAi" style="cursor:pointer;" onclick="deschideModalWifi()" title="Apasă pentru a activa / verifica AI-ul local">AI Semantic: <strong>...</strong></span>
     <button class="btn btn-sm btn-green" onclick="deschideModalWifi()">📱 Deschide pe Telefon (Wi-Fi)</button>
   </div>
 </header>
@@ -330,6 +330,7 @@
         <div class="field" style="grid-column:1/-1;">
           <label>🎯 Ce momente caut? (opțional, AI local)</label>
           <input type="text" id="inpCerinta" class="input" placeholder="ex: momentele în care vorbește despre bani, povești emoționante, glume...">
+          <div id="bannerAi" style="margin-top:8px;"></div>
         </div>
         <div class="field">
           <label>Mod Încadrare 9:16</label>
@@ -705,6 +706,15 @@ async function incarcaSistem() {
   const selF = document.getElementById('selFontCreate');
   selF.innerHTML = (SYS.fonturi || ['Montserrat Black']).map(f => `<option value="${f}">${f}</option>`).join('');
 
+  const banner = document.getElementById('bannerAi');
+  if (banner) {
+    banner.innerHTML = SYS.ollama_model
+      ? `<span class="badge-local">🧠 AI local activ: ${SYS.ollama_model}</span>`
+      : `<div style="background:var(--bg);border:1px solid var(--accent);border-radius:9px;padding:9px 12px;font-size:0.84rem;">
+           🧠 <strong>AI-ul local nu e activ.</strong> Fără el botul alege momentele doar pe reguli, fără titlu hook și fără cerința de mai sus.
+           <button class="btn btn-primary btn-sm" style="margin-left:8px;" onclick="instaleazaAiLocal()">⚡ Instalează / Activează ${SYS.llm_recomandat}</button>
+         </div>`;
+  }
   const box = document.getElementById('statusOllamaBox');
   if (SYS.ollama_model) {
     const potrivit = SYS.ollama_model.startsWith(SYS.llm_recomandat.split(':')[0]);
