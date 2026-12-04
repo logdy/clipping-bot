@@ -156,7 +156,10 @@ def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
     scor_baza -= 25 * sum(_potrivire(t, lex["umplutura"]) for t in tokens) / max(n, 1)
     scor_baza -= 40 * sum(w.get("p", 1) < 0.45 for w in bucata) / max(n, 1)
     scor_baza += 3 if 5 <= len(prima) <= 22 else -3
-    scor_baza -= abs(durata - cfg["durata_tinta"]) / 6
+    # Preferinta de durata: in jurul tintei nu penalizam deloc (o zona larga cand intervalul e
+    # cerut de utilizator), ca lungimea sa fie data de idee, nu trasa spre o valoare fixa.
+    toleranta = (cfg["durata_max"] - cfg["durata_min"]) * (0.35 if cfg.get("interval_utilizator") else 0.1)
+    scor_baza -= max(abs(durata - cfg["durata_tinta"]) - toleranta, 0) / 6
     scor_baza += 2 * min(n / max(durata, 1) - 2.0, 1.0)
 
     cand = {
@@ -295,7 +298,7 @@ def _energie(energie: list, a: float, b: float):
     return analiza_wow.fereastra_medie(energie, a, b)
 
 
-def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margine: float = 24,
+def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margine: float = None,
                    sari_inceput: float = None, sari_final: float = None,
                    cfg: dict = None, cu_llm: bool = False) -> list:
     """Trece prin tot materialul si alege sectiunile cu cel mai mare scor WOW multimodal
@@ -304,7 +307,9 @@ def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margin
     # Fereastra de scor ~ durata dorita a clipului; marginile oferă context in plus de o parte
     # si de alta, ca selectia fina sa poata extinde clipul pana la o idee incheiata.
     if lungime is None:
-        lungime = min(max(cfg.get("durata_tinta", 40) + 10, 50), 90)
+        lungime = min(max(cfg.get("durata_tinta", 40) + 10, 50), 110)
+    if margine is None:
+        margine = max(24, 0.25 * cfg.get("durata_max", 75))
     limba, lex, tema = _lex({**cfg, "limba": cfg.get("limba") or scan.get("limba") or "ro"})
     pr = profil(cfg)
     exclude = cfg.get("exclude", TOATE_FILTRELE)

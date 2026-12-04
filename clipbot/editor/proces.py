@@ -51,6 +51,11 @@ def _cfg_selectie(cfg: dict, m: dict) -> dict:
         s["durata_min"] = m["durata_min"] if liber else max(s["durata_min"], m["durata_min"] + 2)
     if m.get("durata_max"):
         s["durata_max"] = m["durata_max"] if liber else min(s["durata_max"], m["durata_max"] - 3)
+    if m.get("durata_min") or m.get("durata_max"):
+        # Interval cerut de utilizator: tinta = mijlocul lui (nu valoarea implicita din config),
+        # iar lungimea o decide ideea, nu o tinta fixa.
+        s["durata_tinta"] = (s["durata_min"] + s["durata_max"]) / 2
+        s["interval_utilizator"] = True
     s["durata_tinta"] = min(max(s["durata_tinta"], s["durata_min"]), s["durata_max"])
     exclude = m.get("exclude")
     s["exclude"] = list(TOATE_FILTRELE if exclude is None else exclude)
