@@ -11,9 +11,9 @@ prompt = "Podcast în limba română despre imobiliare, antreprenoriat și bani.
 
 [selectie]
 clipuri = 3                  # cate clipuri face o rulare
-durata_min = 20              # secunde, dupa taierea pauzelor (regula campaniei)
-durata_max = 60
-durata_tinta = 40            # la gaming/streameri: 30
+durata_min = 25              # secunde, dupa taierea pauzelor (regula campaniei)
+durata_max = 75              # mai mult loc pentru context; ideea se termina, nu se taie
+durata_tinta = 45            # la gaming/streameri: 30
 pauza_max = 0.45             # pauzele mai lungi se taie
 pastreaza_pauza = 0.12
 

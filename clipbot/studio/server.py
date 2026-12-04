@@ -769,6 +769,31 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self._json({"ok": True})
                 return
 
+        # 3b. Inca clipuri din ACEEASI sursa (link sau fisier deja in proiect): momente noi,
+        # fara suprapunere cu clipurile deja facute (le evita proces.fa_clipuri prin "ocupate").
+        m_more = re.fullmatch(r"/api/missions/([^/]+)/more", cale_url)
+        if m_more:
+            mid = urllib.parse.unquote(m_more.group(1))
+            cale_m = store.MISIUNI / mid / "mission.json"
+            if not cale_m.exists():
+                self._json({"eroare": "Proiect inexistent."}, 404)
+                return
+            materiale = json.loads(cale_m.read_text(encoding="utf-8")).get("materiale", [])
+            idx = int(date.get("index", len(materiale) - 1))
+            if not 0 <= idx < len(materiale):
+                self._json({"eroare": "Proiectul nu are nicio sursă."}, 400)
+                return
+            mat = materiale[idx]
+            numar = max(1, min(int(date.get("numar") or 3), 20))
+
+            def actiune_more(cb):
+                proces.fa_clipuri(mid, numar=numar, material=mat, progres_cb=cb)
+                return {"mission_id": mid}
+
+            jid = porneste_job(f"Încă {numar} clipuri: {mat.get('titlu') or mid}"[:80], actiune_more)
+            self._json({"job_id": jid})
+            return
+
         if cale_url == "/api/farmos/run":
             mid = (date.get("mission_id") or "").strip()
             link = (date.get("link") or "").strip() or None

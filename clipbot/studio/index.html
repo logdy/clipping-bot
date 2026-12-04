@@ -331,7 +331,7 @@
           <label>Mod Încadrare 9:16</label>
           <select id="selIncadrare">
             <option value="auto">Auto (1 Om Crop / 2 Oameni Split 50-50)</option>
-            <option value="split2">Forțează Split-Screen 50/50 (Sus/Jos)</option>
+            <option value="split2">Forțează Split-Screen (2 sau 3 persoane, sus/jos)</option>
             <option value="fata">Doar 1 Persoană (Crop pe față)</option>
             <option value="stream">Stream Gaming (Facecam sus + Joc jos)</option>
             <option value="intreg">Imagine Întreagă (Fundal blurat)</option>
@@ -507,7 +507,7 @@
           <label>Încadrare Implicită</label>
           <select id="profIncadrare">
             <option value="auto">Auto (1 Om / Split 50-50 la 2 Oameni)</option>
-            <option value="split2">Mereu Split-Screen 50/50</option>
+            <option value="split2">Mereu Split-Screen (2 sau 3 persoane)</option>
             <option value="fata">Mereu 1 Persoană</option>
             <option value="stream">Stream Facecam + Joc</option>
             <option value="intreg">Imagine Întreagă</option>
@@ -593,7 +593,7 @@
             <select id="edIncadrare">
               <option value="">Păstrează încadrarea actuală</option>
               <option value="auto">Auto (1 Om / Split 2 Oameni)</option>
-              <option value="split2">Forțează Split-Screen 50/50</option>
+              <option value="split2">Forțează Split-Screen (2 sau 3 persoane)</option>
               <option value="fata">Doar 1 Persoană (Crop)</option>
               <option value="stream">Stream Facecam + Joc</option>
               <option value="intreg">Imagine Întreagă (Fit)</option>
@@ -996,6 +996,7 @@ function randeazaListaProiecte() {
 
 function etichetaMod(lista) {
   if (!lista || !lista.length) return '9:16';
+  if (lista.includes('split3')) return '👥 Split 3 persoane';
   if (lista.includes('split2')) return '👥 Split 50/50';
   if (lista.includes('stream')) return '🎮 Stream';
   if (lista.includes('crop')) return '👤 Crop Față';
@@ -1032,6 +1033,20 @@ function randeazaClipuriProiectActiv() {
         </div>
         <button class="btn btn-sm btn-danger" onclick="stergeProiect('${escAttr(p.id)}')">🗑 Șterge Proiectul</button>
       </div>
+      ${(p.materiale || []).length ? `
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;margin-bottom:10px;">
+        <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-bottom:6px;">
+          🔁 ÎNCĂ CLIPURI DIN ACEEAȘI SURSĂ (momente noi, fără suprapunere cu cele făcute):
+        </div>
+        ${(p.materiale || []).map((mat, i) => `
+          <div class="input-row" style="margin-bottom:6px;">
+            <span class="input-grow" style="font-size:0.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escAttr(mat.url || mat.fisier || '')}">
+              ${mat.url ? '🔗' : '🎞'} ${esc(mat.titlu || mat.url || mat.fisier || 'sursă')}
+            </span>
+            <input id="moreNum_${i}" type="number" class="input" value="3" min="1" max="20" style="width:72px;" title="Câte clipuri în plus">
+            <button class="btn btn-sm btn-primary" onclick="maiMulteClipuri('${escAttr(p.id)}', ${i})">➕ Încă clipuri</button>
+          </div>`).join('')}
+      </div>` : ''}
       <div style="background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;">
         <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-bottom:6px;">
           ➕ ADAUGĂ UN LINK NOU SAU MAI MULTE CLIPURI DIRECT ÎN ACEST PROIECT:
@@ -1100,6 +1115,12 @@ function randeazaClipuriProiectActiv() {
       </div>
     `;
   }).join('');
+}
+
+async function maiMulteClipuri(mid, index) {
+  const numar = Number(document.getElementById('moreNum_' + index).value || 3);
+  await api('/api/missions/' + encodeURIComponent(mid) + '/more', 'POST', { index, numar });
+  verificaJoburi();
 }
 
 async function adaugaSiGenereazaInStudio(mid) {
