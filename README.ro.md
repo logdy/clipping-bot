@@ -17,6 +17,7 @@ Dublu-clic pe **`3_PORNESTE_SITE.bat`**:
 - **AI local (Qwen3 prin Ollama) ca la OpusClip:** citește transcrierea, alege momentele cu început și final pe idei complete (scoruri Hook / Flux / Valoare), poate urma o cerință scrisă de tine („momentele despre bani”), scrie titlul hook de pe ecran, descrierea și hashtag-urile. Dacă AI-ul nu e instalat, botul merge ca înainte, pe reguli. Instalare: butonul **⚡ Instalează / Activează** din Studio.
 - **Subtitrări cu cuvinte-cheie evidențiate** (verde) și cifre; **titlu hook** editabil în editor.
 - **Durata:** intervalul scris în site (ex. `40-120`) decide lungimea clipurilor.
+- **PC și laptop la zi, automat:** vezi [`SINCRONIZARE_PC_LAPTOP.md`](SINCRONIZARE_PC_LAPTOP.md).
 - **Studio & Editor Rapid:** editezi orice cuvânt din subtitrare direct în pagină, ajustezi începutul/sfârșitul (`±0.2s` / `±0.5s`), schimbi culorile/poziția și re-randezi în câteva secunde (Single-Pass NVENC / x264 rapid).
 - **Campanii Farmos & Dicționare B2B:** taburi dedicate direct în interfața web.
 

@@ -254,3 +254,29 @@ class TestInstalare(unittest.TestCase):
             with self.assertRaises(RuntimeError) as c:
                 llm.instaleaza("qwen3:4b")
         self.assertIn("ollama.com/download", str(c.exception))
+
+
+class TestFolderDate(unittest.TestCase):
+    def test_folder_date_din_variabila_sau_fisier_sau_implicit(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from clipbot import store
+        with mock.patch.dict(os.environ, {"CLIPBOT_DATA": ""}):
+            self.assertEqual(store.folder_date().name, "data")
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, {"CLIPBOT_DATA": t}):
+            self.assertEqual(store.folder_date(), Path(t))
+
+    def test_stignore_exclude_sursele_si_nu_il_suprascrie(self):
+        import tempfile
+        from pathlib import Path
+        from clipbot import store
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(store, "DATA", Path(t) / "d"):
+            store.asigura_stignore()
+            f = Path(t) / "d" / ".stignore"
+            linii = f.read_text(encoding="utf-8").splitlines()
+            self.assertIn("raw", linii)
+            self.assertIn("scan", linii)
+            f.write_text("ale mele\n", encoding="utf-8")
+            store.asigura_stignore()
+            self.assertEqual(f.read_text(encoding="utf-8"), "ale mele\n")

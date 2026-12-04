@@ -2,6 +2,7 @@
 __pycache__/
 .profile/
 data/
+.data_dir
 jurnal.txt
 stare_instalare.json
 *.bak

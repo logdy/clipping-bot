@@ -38,7 +38,7 @@ def intreaba(text: str, implicit: str = "") -> str:
 
 
 def importa_inbox() -> None:
-    inbox = RADACINA / "data" / "inbox"
+    inbox = store.DATA / "inbox"
     for f in sorted(inbox.glob("*")):
         if f.suffix.lower() not in {".html", ".htm", ".txt"}:
             continue
@@ -132,8 +132,8 @@ def main() -> int:
     for flux in (sys.stdout, sys.stderr):
         if hasattr(flux, "reconfigure"):
             flux.reconfigure(encoding="utf-8", errors="replace")
-    sys.stdout = _Tee(sys.stdout, RADACINA / "data" / "jurnal_clipuri.txt")
-    sys.stderr = _Tee(sys.stderr, RADACINA / "data" / "jurnal_clipuri.txt")
+    sys.stdout = _Tee(sys.stdout, store.DATA / "jurnal_clipuri.txt")
+    sys.stderr = _Tee(sys.stderr, store.DATA / "jurnal_clipuri.txt")
     print(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} =====")
     print("== Clipping bot ==")
     if len(sys.argv) > 1:                      # fisier tras peste .bat

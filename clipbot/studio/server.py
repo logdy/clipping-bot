@@ -33,8 +33,8 @@ from ..scout.pagina import din_fisier
 from ..scout.parser import parseaza
 
 FOLDER_STUDIO = Path(__file__).resolve().parent
-FISIER_PROFILE = RADACINA / "data" / "profiles.json"
-FOLDER_UPLOADS = RADACINA / "data" / "uploads"
+FISIER_PROFILE = store.DATA / "profiles.json"
+FOLDER_UPLOADS = store.DATA / "uploads"
 
 _JOBS_LOCK = threading.Lock()
 _JOBS = {}
@@ -271,6 +271,8 @@ def lista_proiecte_cu_clipuri() -> list:
                 "url_download": f"/media/{m['id']}/clip_{n:02}.mp4?download=1",
                 "marime_mb": round(mp4.stat().st_size / (1024 * 1024), 2),
                 **r,
+                # sursa (raw) nu se sincronizeaza intre calculatoare: fara ea clipul nu se mai poate edita
+                "sursa_ok": proces._rezolva_sursa(folder, r.get("fisier_sursa") or "").is_file(),
                 "descriere_text": desc_text,
                 "hashtaguri": tags,
                 "descriere": postare_completa,
@@ -559,7 +561,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     out_f.write(bloc)
                     ramas -= len(bloc)
             if dest.suffix.lower() in {".html", ".htm", ".txt"}:
-                inbox = RADACINA / "data" / "inbox"
+                inbox = store.DATA / "inbox"
                 inbox.mkdir(parents=True, exist_ok=True)
                 tinta_in = inbox / nume_curat
                 shutil.move(str(dest), str(tinta_in))
@@ -727,7 +729,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
 
         if cale_url == "/api/farmos/import":
-            inbox = RADACINA / "data" / "inbox"
+            inbox = store.DATA / "inbox"
             inbox.mkdir(parents=True, exist_ok=True)
             importate, erori = [], []
             for f in sorted(inbox.glob("*")):
@@ -1001,6 +1003,7 @@ class StudioHandler(BaseHTTPRequestHandler):
 
 def porneste_server(port: int = 8765, deschide_browser: bool = True) -> None:
     instaleaza_captor()
+    store.asigura_stignore()
     srv = None
     for p in range(port, port + 15):
         try:
