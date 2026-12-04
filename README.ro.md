@@ -11,6 +11,9 @@ Dublu-clic pe **`3_PORNESTE_SITE.bat`**:
 - **Creează Clipuri:** lipești linkul sau apeși *„Alege de pe PC (Instant)”* pentru videouri locale de orice durată (mod Hibrid Rapid).
 - **Motor WOW Multimodal (0–100):** combină prosodia vocii (intonație, pauze dramatice, reacții), dinamica vizuală și analiza narativă/AI local (Qwen 2.5 prin Ollama, 100% offline), fără să mai depindă doar de `Most replayed`.
 - **Split-Screen 50/50 automat:** când apar 2 persoane în cadru (podcast/interviu), îi pune automat unul sus și unul jos (`1080×960` fiecare), cu subtitrarea pe linia de mijloc.
+- **Split-Screen cu 3 persoane:** la 3 oameni în cadru (vlog, podcast cu mai mulți invitați) folosește 3 panouri egale una sub alta (`1080×640`), deci nimeni nu mai rămâne pe dinafara clipului. Dacă o persoană intră sau iese din cadru în mijlocul unui plan, încadrarea se schimbă singură (netezit, fără sărituri).
+- **Clipuri cu context, nu tăiate brusc:** scorul urmărește acum arcul „hook → tensiune → rezolvare”, penalizează oprirea în mijlocul unui gând, pornirea din mijlocul unui gând și finalul pus exact pe climax, și premiază subiectele dezvoltate în profunzime. Coada clipului e măsurată pe sunet (nu se oprește în mijlocul respirației/reacției) și are fade-out scurt. Durata implicită este acum 25–75 s (țintă 45 s) și se poate schimba din `config/editor.toml` sau din câmpul „Durată” din site.
+- **Încă clipuri din aceeași sursă:** în Studio, în proiect, butonul **➕ Încă clipuri** de lângă fiecare sursă generează clipuri noi din momente diferite, fără suprapunere cu cele deja făcute. Îl poți apăsa de câte ori vrei.
 - **Studio & Editor Rapid:** editezi orice cuvânt din subtitrare direct în pagină, ajustezi începutul/sfârșitul (`±0.2s` / `±0.5s`), schimbi culorile/poziția și re-randezi în câteva secunde (Single-Pass NVENC / x264 rapid).
 - **Campanii Farmos & Dicționare B2B:** taburi dedicate direct în interfața web.
 

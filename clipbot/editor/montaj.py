@@ -1,6 +1,7 @@
 """Randarea clipului vertical intr-un SINGUR pas FFmpeg (Single-Pass Render cu GPU NVENC sau
 x264 rapid): fara fisiere .mkv intermediare si fara dubla encodare.
-Suporta modurile: "crop" (1 om), "split2" (Split-Screen 50/50 la 2 oameni), "stream" si "fit"."""
+Suporta modurile: "crop" (1 om), "split2" (50/50 la 2 oameni), "split3" (3 panouri la 3 oameni),
+"stream" si "fit"."""
 import shutil
 import tempfile
 from pathlib import Path
@@ -33,16 +34,23 @@ def _filtru(mod: str, x, w: int, h: int, W: int, H: int, fps: float,
     if mod == "crop":
         lc = min(int(h * 9 / 16) // 2 * 2, _par(w))
         return f"{intrare}crop={lc}:{h}:{x}:0,scale={W}:{H}:flags=lanczos,{final}"
-    if mod == "split2":
-        (x1, y1, w1, h1), (x2, y2, w2, h2) = x
-        Hs = _par(H // 2)
-        Hj = H - Hs
-        a, b, sus, jos = f"[sa{sufix}]", f"[sb{sufix}]", f"[ssus{sufix}]", f"[sjos{sufix}]"
-        return (f"{intrare}split{a}{b};"
-                f"{a}crop={w1}:{h1}:{x1}:{y1},scale={W}:{Hs}:flags=lanczos{sus};"
-                f"{b}crop={w2}:{h2}:{x2}:{y2},scale={W}:{Hj}:flags=lanczos{jos};"
-                f"{sus}{jos}vstack,drawbox=x=0:y={Hs - 2}:w={W}:h=4:color=black@0.85:t=fill,"
-                f"{final}")
+    if mod in ("split2", "split3"):
+        k = len(x)
+        inalt = [_par(H // k)] * (k - 1)
+        inalt.append(H - sum(inalt))
+        pads = [f"[sp{i}{sufix}]" for i in range(k)]
+        panouri = [f"[pn{i}{sufix}]" for i in range(k)]
+        linii = [f"{intrare}split={k}" + "".join(pads)]
+        for i, ((cx_, cy_, cw_, ch_), hp) in enumerate(zip(x, inalt)):
+            linii.append(f"{pads[i]}crop={cw_}:{ch_}:{cx_}:{cy_},"
+                         f"scale={W}:{hp}:flags=lanczos{panouri[i]}")
+        linie = "".join(panouri) + f"vstack=inputs={k}"
+        y = 0
+        for hp in inalt[:-1]:
+            y += hp
+            linie += f",drawbox=x=0:y={y - 2}:w={W}:h=4:color=black@0.85:t=fill"
+        linii.append(f"{linie},{final}")
+        return ";".join(linii)
     if mod == "stream":
         fx, fy, fw, fh = x
         Hs = round(H * SUS / 2) * 2
@@ -69,13 +77,16 @@ def _filtru(mod: str, x, w: int, h: int, W: int, H: int, fps: float,
 
 def pozitie_subtitrare(bucati: list, cfg: dict) -> int:
     """In 'stream' subtitrarea sta la 40% (intre facecam si joc); in 'split2' sta la 50%
-    (exact pe linia mediana dintre cei 2 vorbitori, fara sa le acopere fetele)."""
+    (exact pe linia mediana dintre cei 2 vorbitori); in 'split3' pe linia dintre panoul 2 si 3
+    (jos, sub bărbia persoanei din mijloc), ca sa nu acopere nicio fata."""
     durate = {}
     for a, b, mod, _ in bucati:
         durate[mod] = durate.get(mod, 0) + b - a
     total = sum(durate.values() or [1])
     H = cfg["video"]["inaltime"]
-    if durate.get("split2", 0) > 0.4 * total:
+    if durate.get("split3", 0) > 0.4 * total:
+        return _par(H * 2 // 3)
+    if durate.get("split2", 0) + durate.get("split3", 0) > 0.4 * total:
         return _par(H // 2)
     if durate.get("stream", 0) > 0.5 * total:
         return round(H * SUS / 2) * 2
@@ -124,6 +135,7 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
         concat_intrari = []
         for i, (ra, d, cadre, mod, x) in enumerate(segmente_norm):
             rb = ra + d + 0.05
+            fade = min(0.22, d / 3) if i == n_seg - 1 else 0.01    # final fara tăietură seacă
             vtrim = f"[vt{i}]"
             vout_seg = f"[vseg{i}]"
             aout_seg = f"[aseg{i}]"
@@ -137,7 +149,7 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
             linii_filtru.append(f"[vf{i}]trim=end_frame={cadre},setpts=PTS-STARTPTS{vout_seg}")
             linii_filtru.append(
                 f"{ain_pads[i]}atrim=start={ra:.4f}:end={ra + d:.4f},asetpts=N/SR/TB,"
-                f"afade=t=in:d=0.01,afade=t=out:st={max(d - 0.01, 0):.4f}:d=0.01,"
+                f"afade=t=in:d=0.01,afade=t=out:st={max(d - fade, 0):.4f}:d={fade:.4f},"
                 f"aresample=48000,apad,atrim=0:{d:.4f},asetpts=N/SR/TB{aout_seg}"
             )
             concat_intrari.append(f"{vout_seg}{aout_seg}")

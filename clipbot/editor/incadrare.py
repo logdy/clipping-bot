@@ -2,7 +2,8 @@
 - "crop": decupaj pe fata (1 persoana: podcast solo, vlog, IRL);
 - "split2": Split-Screen vertical 50/50 automat cand apar 2 persoane in cadru (sus persoana din
   stanga, jos persoana din dreapta);
-- "fit": imaginea intreaga pe fundal blurat (fara fata sau 3+ persoane departate);
+- "split3": 3 panouri egale una sub alta cand apar 3 persoane (nimeni nu mai ramane pe dinafara);
+- "fit": imaginea intreaga pe fundal blurat (fara fata sau 4+ persoane);
 - "stream": facecam-ul streamerului sus, jocul jos (fata mica si fixa intr-un colt)."""
 import re
 import subprocess
@@ -145,13 +146,14 @@ def facecam(detectii: list, w: int, h: int, W: int = 1080, H: int = 1920):
 
 
 def cutie_split(grup: list, w: int, h: int, distanta_x: float = None,
-                W: int = 1080, H: int = 1920) -> list:
-    """Calculeaza [x, y, cw, ch] pentru o jumatate (1080x960) din Split-Screen 50/50."""
-    raport = W / (H / 2)    # 1080 / 960 = 1.125
+                W: int = 1080, H: int = 1920, panouri: int = 2) -> list:
+    """Calculeaza [x, y, cw, ch] pentru un panou (1080 x H/panouri) din Split-Screen:
+    50/50 la 2 persoane (1080x960) sau 3 panouri egale la 3 persoane (1080x640)."""
+    raport = W / (H / panouri)    # 2 panouri: 1.125; 3 panouri: 1.6875
     cx = float(np.median([f[0] for f in grup]))
     cy = float(np.median([f[3] for f in grup]))
     fh = float(np.median([f[4] for f in grup]))
-    ch = min(max(fh * 3.6, h * 0.48), float(h))
+    ch = min(max(fh * 3.6, h * 0.48 * (2 / panouri) ** 0.5), float(h))
     cw = ch * raport
     if distanta_x is not None:
         cw_max = min(float(w), max(distanta_x * 1.25, w * 0.36))
@@ -166,19 +168,123 @@ def cutie_split(grup: list, w: int, h: int, distanta_x: float = None,
     return [_par(x), _par(max(y, 0)), max(_par(cw), 2), max(_par(ch), 2)]
 
 
+def persoane(aici: list, w: int, prezenta: float = 0.38, separare: float = 0.16) -> list:
+    """Persoanele persistente dintr-un plan, ordonate stanga -> dreapta.
+    aici = [[(cx, fw, scor, cy, fh), ...] pe fiecare cadru analizat]. O persoana trebuie sa
+    apara in >= 38% din cadrele cu fete (altfel e un fals pozitiv: poster, reflexie) si sa fie
+    la cel putin 16% din latime de vecina ei (altfel e aceeasi persoana)."""
+    toate = [f for lista in aici for f in lista]
+    if not toate:
+        return []
+    grupuri = []
+    for f in sorted(toate, key=lambda item: item[0]):
+        if grupuri and f[0] - grupuri[-1][-1][0] < w * 0.10:
+            grupuri[-1].append(f)
+        else:
+            grupuri.append([f])
+    n_fete = sum(1 for lista in aici if lista)
+    tari = [g for g in grupuri if len(g) >= max(2, prezenta * n_fete)]
+    if not tari:
+        tari = [max(grupuri, key=len)]
+
+    def cx(g):
+        return float(np.median([x[0] for x in g]))
+
+    def pondere(g):
+        return len(g) * float(np.median([x[1] for x in g]))
+
+    rezultat = []
+    for g in sorted(tari, key=cx):
+        if rezultat and cx(g) - cx(rezultat[-1]) < w * separare:
+            if pondere(g) > pondere(rezultat[-1]):
+                rezultat[-1] = g
+        else:
+            rezultat.append(g)
+    return rezultat
+
+
+def _decide(aici: list, w: int, h: int, mod: str, latime_crop: int) -> tuple:
+    """Alege incadrarea pentru un grup de cadre analizate: (tip, parametru)."""
+    permite_split = mod in ("auto", "split2") and w > h
+    doar_unul = mod in ("fata", "crop1")
+    toate = [f for lista in aici for f in lista]
+    cadre_cu_fata = sum(1 for lista in aici if lista)
+
+    if toate and cadre_cu_fata >= max(1, len(aici) // 3):
+        oameni = persoane(aici, w)
+        if doar_unul or len(oameni) == 1:
+            principal = max(oameni, key=lambda g: len(g) * float(np.median([x[1] for x in g])))
+            cx = float(np.median([x[0] for x in principal]))
+            if latime_crop < w:
+                return "crop", int(min(max(cx - latime_crop / 2, 0), w - latime_crop)) // 2 * 2
+        elif permite_split and len(oameni) in (2, 3):
+            k = len(oameni)
+            centre = [float(np.median([x[0] for x in g])) for g in oameni]
+            dist = min(b - a for a, b in zip(centre, centre[1:]))
+            return f"split{k}", [cutie_split(g, w, h, dist, panouri=k) for g in oameni]
+        # 4+ persoane sau split nepermis: imaginea intreaga, sa incapa toti
+        return "fit", 0
+    if mod == "split2" and w > h:
+        # Split-Screen cerut explicit pe un cadru larg fara fete clare
+        jum_h = _par(h * 0.75)
+        jum_w = min(_par(jum_h * (1080 / 960)), _par(w / 2))
+        y0 = _par((h - jum_h) / 2)
+        return "split2", [[_par(w * 0.25 - jum_w / 2), y0, jum_w, jum_h],
+                          [_par(w * 0.75 - jum_w / 2), y0, jum_w, jum_h]]
+    return "fit", 0
+
+
+FEREASTRA = 3.0     # s: la planurile lungi se re-evalueaza cine e in cadru, din 3 in 3 secunde
+
+
+def _tronsoane(aici_t: list, a: float, b: float, w: int, h: int, mod: str,
+               latime_crop: int) -> list:
+    """Imparte un plan [a, b) in tronsoane cand numarul de persoane se schimba in timpul lui
+    (cineva intra / iese din cadru fara taietura). Netezit: o schimbare de o singura fereastra
+    se ignora (clipire a detectorului), ca imaginea sa nu sara. [(a, b, tip, parametru)]"""
+    def cadre(x, y):
+        return [lista for t, lista in aici_t if x <= t < y]
+
+    if b - a < 2 * FEREASTRA:
+        aici = cadre(a, b) or [min(aici_t, key=lambda d: abs(d[0] - (a + b) / 2))[1]] \
+            if aici_t else []
+        tip, param = _decide(aici, w, h, mod, latime_crop)
+        return [(a, b, tip, param)]
+    n = max(int((b - a) // FEREASTRA), 1)
+    lim = [a + i * (b - a) / n for i in range(n + 1)]
+    etichete = []
+    for x, y in zip(lim, lim[1:]):
+        aici = cadre(x, y)
+        etichete.append(_decide(aici, w, h, mod, latime_crop)[0] if aici else None)
+    for i in range(1, n - 1):
+        if etichete[i] != etichete[i - 1] and etichete[i - 1] == etichete[i + 1]:
+            etichete[i] = etichete[i - 1]
+    rezultat, i = [], 0
+    while i < n:
+        j = i
+        while j + 1 < n and etichete[j + 1] == etichete[i]:
+            j += 1
+        aici = cadre(lim[i], lim[j + 1])
+        tip, param = _decide(aici, w, h, mod, latime_crop) if aici else ("fit", 0)
+        rezultat.append((lim[i], lim[j + 1], tip, param))
+        i = j + 1
+    return rezultat
+
+
 def _acelasi_parametru(mod: str, p1, p2, w: int) -> bool:
     if mod == "crop":
         return abs(p1 - p2) < w * 0.03
-    if mod == "split2":
-        return abs(p1[0][0] - p2[0][0]) < w * 0.03 and abs(p1[1][0] - p2[1][0]) < w * 0.03
+    if mod in ("split2", "split3"):
+        return len(p1) == len(p2) and all(abs(c1[0] - c2[0]) < w * 0.03 for c1, c2 in zip(p1, p2))
     return p1 == p2
 
 
 def plan(sursa: Path, start: float, durata: float, w: int, h: int, mod: str = "auto") -> list:
     """Imparte fereastra in cadre: [(inceput, sfarsit, mod, parametru)], relative la start.
     mod:
-      - "auto": 1 persoana -> crop 9:16; 2 persoane -> Split-Screen 50/50 ("split2"); altfel "fit"
-      - "split2": forteaza Split-Screen 50/50 cand exista 2 persoane (sau stanga/dreapta)
+      - "auto": 1 persoana -> crop 9:16; 2 -> Split-Screen 50/50 ("split2"); 3 -> "split3";
+        4+ sau fara fete -> "fit"
+      - "split2": forteaza Split-Screen (50/50 la 2 persoane, 3 panouri la 3 persoane)
       - "fata" / "crop1": urmareste doar persoana principala (fara split-screen)
       - "stream": facecam sus + joc jos
       - "intreg": mereu imaginea intreaga pe fundal blurat."""
@@ -192,62 +298,15 @@ def plan(sursa: Path, start: float, durata: float, w: int, h: int, mod: str = "a
         if cam:
             return [(0.0, round(durata, 3), "stream", cam)]
 
-    permite_split2 = mod in ("auto", "split2") and w > h
-    doar_unul = mod in ("fata", "crop1")
-
+    # fetele prea mici (public, fundal) nu conteaza ca persoane
+    detectii = [(t, [f for f in lista if f[1] >= w * 0.035]) for t, lista in detectii]
     limite = [0.0] + taieturi + [durata]
     rezultat = []
     for a, b in zip(limite, limite[1:]):
         if b - a < 0.05:
             continue
-        aici = [[f for f in lista if f[1] >= w * 0.035]
-                for t, lista in detectii if a <= t < b]
-        if not aici and detectii:
-            aici = [[f for f in min(detectii, key=lambda d: abs(d[0] - (a + b) / 2))[1]
-                     if f[1] >= w * 0.035]]
-        toate = [f for lista in aici for f in lista]
-        cadre_cu_fata = sum(1 for lista in aici if lista)
-        tip_cadru, param = "fit", 0
-
-        if toate and cadre_cu_fata >= max(1, len(aici) // 3):
-            # Grupeaza fetele dupa pozitia orizontala (cx, fw, sc, cy, fh)
-            grupuri = []
-            for f in sorted(toate, key=lambda item: item[0]):
-                if grupuri and f[0] - grupuri[-1][-1][0] < w * 0.12:
-                    grupuri[-1].append(f)
-                else:
-                    grupuri.append([f])
-            grupuri.sort(key=lambda g: -len(g) * float(np.median([x[1] for x in g])))
-            principal = grupuri[0]
-            cx = float(np.median([x[0] for x in principal]))
-
-            are_doi = (
-                len(grupuri) >= 2
-                and len(grupuri[1]) >= 0.45 * len(principal)
-                and abs(float(np.median([x[0] for x in grupuri[1]])) - cx) > w * 0.18
-            )
-
-            if are_doi and permite_split2 and len(grupuri) == 2:
-                # 2 persoane in cadru -> Split-Screen vertical 50/50 (stanga sus, dreapta jos)
-                stanga, dreapta = sorted(grupuri[:2],
-                                         key=lambda g: float(np.median([x[0] for x in g])))
-                dist = abs(float(np.median([x[0] for x in dreapta]))
-                           - float(np.median([x[0] for x in stanga])))
-                tip_cadru = "split2"
-                param = [cutie_split(stanga, w, h, dist), cutie_split(dreapta, w, h, dist)]
-            elif (not are_doi or doar_unul) and latime_crop < w:
-                tip_cadru = "crop"
-                param = int(min(max(cx - latime_crop / 2, 0), w - latime_crop)) // 2 * 2
-        elif mod == "split2" and w > h:
-            # Daca utilizatorul a cerut explicit Split-Screen pe un cadru larg fara fete clare
-            jum_h = _par(h * 0.75)
-            jum_w = min(_par(jum_h * (1080 / 960)), _par(w / 2))
-            y0 = _par((h - jum_h) / 2)
-            tip_cadru = "split2"
-            param = [[_par(w * 0.25 - jum_w / 2), y0, jum_w, jum_h],
-                     [_par(w * 0.75 - jum_w / 2), y0, jum_w, jum_h]]
-
-        rezultat.append((round(a, 3), round(b, 3), tip_cadru, param))
+        for ta, tb, tip_cadru, param in _tronsoane(detectii, a, b, w, h, mod, latime_crop):
+            rezultat.append((round(ta, 3), round(tb, 3), tip_cadru, param))
 
     unite = []
     for c in rezultat:

@@ -103,7 +103,7 @@ class TestScanare(unittest.TestCase):
         self.assertEqual(len(r), 2)
         self.assertTrue(any(s["start"] <= 1500 and s["end"] >= 1530 for s in r))
         for s in r:
-            self.assertLessEqual(s["end"] - s["start"], 80)
+            self.assertLessEqual(s["end"] - s["start"], 100)   # 50 s de scor + 2 x 24 s context
 
     def test_sectiuni_fara_politica(self):
         cuv = [{"s": t * 0.4, "e": t * 0.4 + 0.3, "t": "partidul"} for t in range(7500)]

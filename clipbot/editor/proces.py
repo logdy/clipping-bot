@@ -121,6 +121,7 @@ def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict) -> dict:
 NUME_MOD = {
     "crop": "decupaj pe față (1 persoană)",
     "split2": "Split-Screen 50/50 (2 persoane)",
+    "split3": "Split-Screen 3 panouri (3 persoane)",
     "fit": "imagine întreagă",
     "stream": "facecam + joc",
 }
@@ -215,7 +216,8 @@ class _Lucru:
         n = max([int(k) for k in self.recs] + [0]) + 1
         info = info_video(sursa)
         fps = round(info["fps"])
-        intervale = selectie.intervale(cuvinte, c["i"], c["j"], self.scfg, fps)
+        coada = inceput.coada_curata(sursa, cuvinte, c["j"], fps)
+        intervale = selectie.intervale(cuvinte, c["i"], c["j"], self.scfg, fps, coada=coada)
         start, afisare = inceput.inceput_curat(sursa, cuvinte, c["i"], fps)
         intervale[0] = (start, intervale[0][1])
         if afisare is not None:
@@ -231,7 +233,7 @@ class _Lucru:
 
         meta_wow = {
             k: c.get(k) for k in ("scor_wow", "scor_hook", "scor_continut",
-                                  "scor_audio", "scor_vizual", "motiv_wow")
+                                  "scor_audio", "scor_vizual", "scor_context", "motiv_wow")
             if c.get(k) is not None
         }
         rec = {
@@ -267,7 +269,9 @@ def _material(m: dict, link: str = None) -> dict:
 
 
 def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
-                  cheie: str) -> int:
+                  cheie: str, serii: tuple = None) -> int:
+    """serii = (audio, vizual) deja calculate pe TOT fisierul (mod local); altfel se calculeaza
+    pe fiecare sectiune descarcata."""
     facute, rezerve, esecuri = 0, [], 0
     sortate = sorted(sectiuni, key=lambda x: -x["scor"])
     for idx, s in enumerate(sortate, 1):
@@ -280,8 +284,11 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
             print(f"   sar peste: {e}", flush=True)
             esecuri += 1
             continue
-        ser_aud = analiza_wow.analizeaza_audio_prosodic(sursa)
-        ser_viz = analiza_wow.analizeaza_vizual_rapid(sursa, s["end"] - s["start"])
+        if serii:
+            ser_aud, ser_viz = serii
+        else:
+            ser_aud = analiza_wow.analizeaza_audio_prosodic(sursa)
+            ser_viz = analiza_wow.analizeaza_vizual_rapid(sursa, s["end"] - s["start"])
         alese = selectie.alege(cuvinte, L.scfg, 1, sari_inceput=0, sari_final=0,
                                fara_margini=True, serie_audio=ser_aud,
                                serie_vizual=ser_viz, cu_llm=True)
@@ -442,13 +449,19 @@ def mod_local(L: _Lucru, mat: dict, numar: int) -> int:
         return sursa, [{**w, "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)}
                        for w in cuvinte], 0.0
 
-    return _din_sectiuni(L, sectiuni, numar, pregateste, titlu, cheie_ocupat)
+    return _din_sectiuni(L, sectiuni, numar, pregateste, titlu, cheie_ocupat,
+                         serii=(ser_aud, ser_viz))
 
 
-def fa_clipuri(mid: str, numar: int = None, link: str = None, progres_cb=None) -> Path:
+def fa_clipuri(mid: str, numar: int = None, link: str = None, progres_cb=None,
+               material: dict = None) -> Path:
+    """Face `numar` clipuri noi dintr-o sursa. Se poate apela de oricate ori pe aceeasi sursa:
+    momentele deja folosite (L.ocupate) sunt excluse, deci fiecare rulare aduce clipuri noi.
+    `material` = {"url": ...} sau {"fisier": ...} alege exact sursa din proiect."""
     L = _Lucru(mid, progres_cb=progres_cb)
     numar = numar or L.scfg["clipuri"]
-    mat = _material(L.m, link)
+    mat = material if material and (material.get("url") or material.get("fisier")) \
+        else _material(L.m, link)
     facute = mod_rapid(L, mat["url"], mat.get("titlu", ""), numar) if mat.get("url") else -1
     if facute == -1:
         if not mat.get("fisier"):

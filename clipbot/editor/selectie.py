@@ -51,6 +51,77 @@ def durata_efectiva(cuvinte: list, i: int, j: int, cfg: dict) -> float:
     return total
 
 
+def _gap(cuvinte: list, fr: list, x: int, y: int) -> float:
+    """Pauza (s) intre sfarsitul frazei x si inceputul frazei y."""
+    return cuvinte[fr[y][0]]["s"] - cuvinte[fr[x][1]]["e"]
+
+
+def calitate_margini(cuvinte: list, fr: list, a: int, b: int, lex: dict,
+                     serie_audio: list = None) -> tuple:
+    """Cat de 'curat' incepe si se termina fereastra de fraze fr[a..b]: (puncte, motive).
+    Penalizeaza taierea in mijlocul unui gand (urmatoarea fraza continua ideea), pornirea
+    din mijlocul unui gand si finalul pus exact pe varful emotional (fara rezolvare/reactie).
+    Recompenseaza inchiderea naturala (punct + pauza) si arcul tensiune -> rezolvare."""
+    puncte, motive = 0.0, []
+    ultim = " ".join(w["t"] for w in cuvinte[fr[b][0]:fr[b][1] + 1]).rstrip()
+    inchis = bool(FINAL_FRAZA.search(ultim))
+
+    if b + 1 < len(fr):
+        gap = _gap(cuvinte, fr, b, b + 1)
+        urm = _curat(cuvinte[fr[b + 1][0]]["t"])
+        continua = _potrivire(urm, lex["conectori"]) and gap < 1.2
+        urm_minuscula = cuvinte[fr[b + 1][0]]["t"][:1].islower()
+        if not inchis and (gap < 0.9 or (urm_minuscula and gap < 2.5)):
+            puncte -= 14                      # gandul continua: taiere in mijloc de idee
+        elif continua:
+            puncte -= 7                       # "... Dar / Si / But" dupa final = ideea nu s-a incheiat
+        elif inchis and gap >= 0.7:
+            puncte += 4
+            motive.append("final natural, idee încheiată")
+        elif inchis:
+            puncte += 1.5
+
+    if a > 0:
+        gap = _gap(cuvinte, fr, a - 1, a)
+        precedent = " ".join(w["t"] for w in cuvinte[fr[a - 1][0]:fr[a - 1][1] + 1]).rstrip()
+        prima_minuscula = cuvinte[fr[a][0]]["t"][:1].islower()
+        if not FINAL_FRAZA.search(precedent) and (gap < 0.9 or (prima_minuscula and gap < 2.5)):
+            puncte -= 10                      # incepe din mijlocul unui gand
+
+    if serie_audio:
+        t0, t1 = cuvinte[fr[a][0]]["s"], cuvinte[fr[b][1]]["e"]
+        ia, ib = max(int(t0), 0), min(int(t1) + 1, len(serie_audio))
+        seg = serie_audio[ia:ib]
+        if len(seg) >= 6:
+            varf = max(range(len(seg)), key=lambda k: seg[k])
+            pozitie = varf / (len(seg) - 1)
+            ultimele = len(seg) - 1 - varf
+            if ultimele <= 1 and seg[varf] > 0.55 and b + 1 < len(fr):
+                puncte -= 10                  # clipul se opreste exact pe climax
+            elif 0.3 <= pozitie <= 0.88 and seg[varf] > 0.5:
+                prim = seg[:max(len(seg) // 3, 1)]
+                ridicat = sum(prim) / len(prim) < 0.8 * seg[varf]
+                puncte += 6 if ridicat else 3
+                motive.append("tensiune care crește spre un punct culminant, cu rezolvare")
+    return puncte, motive
+
+
+def profunzime(tokens: list, lex: dict) -> float:
+    """0..1: cat de mult 'sta' fereastra pe un subiect (cuvinte de continut repetate) in loc
+    sa sara de la una la alta. Ideile dezvoltate sunt mai interesante decat replicile izolate."""
+    continut = [t for t in tokens if len(t) >= 5 and not _potrivire(t, lex["umplutura"])
+                and not _potrivire(t, lex["conectori"])]
+    if len(continut) < 8:
+        return 0.0
+    freq = {}
+    for t in continut:
+        cheie = t[:6]
+        freq[cheie] = freq.get(cheie, 0) + 1
+    repetate = sum(c for c in freq.values() if c >= 2)
+    diversitate = len(freq) / len(continut)
+    return min(1.0, repetate / (0.45 * len(continut))) * (0.6 + 0.4 * min(diversitate * 1.6, 1.0))
+
+
 def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
               serie_audio: list = None, serie_vizual: list = None,
               caldura: float = None):
@@ -102,6 +173,20 @@ def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
     # Combina scorul structural de fraza cu scorul WOW multimodal
     cand["scor"] = round(0.45 * scor_baza + 0.55 * cand["scor"], 2)
     cand["scor_wow"] = int(round(min(max(cand["scor_wow"] + scor_baza * 0.6, 10), 99)))
+
+    # Context si profunzime: clipul trebuie sa inceapa si sa se termine pe o idee completa
+    q, motive_q = calitate_margini(cuvinte, fr, a, b, lex, serie_audio)
+    adanc = profunzime(tokens, lex)
+    if adanc >= 0.55:
+        q += 5 * adanc
+        motive_q.append("subiect dezvoltat în profunzime")
+    cand["scor"] = round(cand["scor"] + 0.5 * q, 2)
+    cand["scor_wow"] = int(round(min(max(cand["scor_wow"] + 0.6 * q, 10), 99)))
+    cand["scor_context"] = int(round(min(max(60 + 2.5 * q, 5), 99)))
+    if motive_q:
+        cand["motiv_wow"] = " + ".join(
+            [cand.get("motiv_wow", "")] + [m for m in motive_q if m not in cand.get("motiv_wow", "")]
+        ).strip(" +")
     return cand
 
 
@@ -151,7 +236,7 @@ def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=90, sari_fi
     return sorted(alese, key=lambda c: c["start"])
 
 
-def intervale(cuvinte: list, i: int, j: int, cfg: dict, fps: float) -> list:
+def intervale(cuvinte: list, i: int, j: int, cfg: dict, fps: float, coada: float = None) -> list:
     """Intervalele pastrate (in secunde, aliniate la cadre), fara pauzele lungi."""
     def cadru(t):
         return round(t * fps) / fps
@@ -163,7 +248,7 @@ def intervale(cuvinte: list, i: int, j: int, cfg: dict, fps: float) -> list:
             jum = cfg["pastreaza_pauza"] / 2
             bucati.append((inceput, cuvinte[k]["e"] + jum))
             inceput = cuvinte[k + 1]["s"] - jum
-    bucati.append((inceput, cuvinte[j]["e"] + 0.3))
+    bucati.append((inceput, cuvinte[j]["e"] + (coada if coada is not None else 0.3)))
     rezultat = []
     for a, b in bucati:
         a, b = cadru(max(a, 0)), cadru(b)
@@ -210,12 +295,16 @@ def _energie(energie: list, a: float, b: float):
     return analiza_wow.fereastra_medie(energie, a, b)
 
 
-def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = 60, margine: float = 10,
+def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margine: float = 24,
                    sari_inceput: float = None, sari_final: float = None,
                    cfg: dict = None, cu_llm: bool = False) -> list:
     """Trece prin tot materialul si alege sectiunile cu cel mai mare scor WOW multimodal
     (continut narativ + prosodie audio + dinamica vizuala, cu Most replayed doar ca mic tie-break)."""
     cfg = cfg or {}
+    # Fereastra de scor ~ durata dorita a clipului; marginile oferă context in plus de o parte
+    # si de alta, ca selectia fina sa poata extinde clipul pana la o idee incheiata.
+    if lungime is None:
+        lungime = min(max(cfg.get("durata_tinta", 40) + 10, 50), 90)
     limba, lex, tema = _lex({**cfg, "limba": cfg.get("limba") or scan.get("limba") or "ro"})
     pr = profil(cfg)
     exclude = cfg.get("exclude", TOATE_FILTRELE)

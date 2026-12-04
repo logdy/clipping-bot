@@ -73,3 +73,37 @@ def inceput_curat(sursa: Path, cuvinte: list, i: int, fps: float):
     b = max(min(int(round((s1 - 0.01 - lo) / CADRU)), len(db) - 1), a)
     t = lo + (a + int(np.argmin(db[a:b + 1]))) * CADRU
     return max(round(t * fps) / fps, 0.0), None
+
+
+def coada_curata(sursa: Path, cuvinte: list, j: int, fps: float, maxim: float = 1.1) -> float:
+    """Cat dureaza coada clipului dupa ultimul cuvant (secunde), masurata pe sunet.
+    Clipul nu se opreste brusc: pastram respiratia / reactia / ecoul de dupa ultima vorba si
+    ne oprim in prima liniste reala (>= 90 ms) sau cand urmeaza un cuvant nou. Daca nu se
+    poate citi sunetul, intoarce 0,45 s."""
+    import numpy as np
+    e = cuvinte[j]["e"]
+    limita = e + maxim
+    if j + 1 < len(cuvinte):
+        limita = min(limita, cuvinte[j + 1]["s"] - 0.05)
+    if limita - e < 0.15:
+        return max(limita - e, 0.1)
+    db = _plic(sursa, e - 0.1, limita)
+    if db is None:
+        return min(0.45, limita - e)
+    vorbire = float(np.percentile(db, 90))
+    if vorbire < -50:
+        return min(0.45, limita - e)
+    liniste = db < vorbire - 18
+    pas = int(round(0.1 / CADRU))
+    start = pas                                   # primele 100 ms sunt cuvantul insusi
+    k = start
+    while k < len(db):
+        if liniste[k]:
+            r = k
+            while r < len(db) and liniste[r]:
+                r += 1
+            if r - k >= 9 or r >= len(db):
+                return float(min(max((k - pas) * CADRU + 0.22, 0.25), limita - e))
+            k = r
+        k += 1
+    return float(min(0.6, limita - e))
