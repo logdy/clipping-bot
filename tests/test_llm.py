@@ -280,3 +280,76 @@ class TestFolderDate(unittest.TestCase):
             f.write_text("ale mele\n", encoding="utf-8")
             store.asigura_stignore()
             self.assertEqual(f.read_text(encoding="utf-8"), "ale mele\n")
+
+
+class TestTranscriereMaiBuna(unittest.TestCase):
+    def test_model_large_v3_pentru_romana_turbo_pentru_engleza(self):
+        from clipbot.editor import transcriere
+        t = {"model": "large-v3-turbo", "model_alt": "large-v3"}
+        self.assertEqual(transcriere.alege_model_whisper(t, "ro"), "large-v3")
+        self.assertEqual(transcriere.alege_model_whisper(t, None), "large-v3")
+        self.assertEqual(transcriere.alege_model_whisper(t, "en"), "large-v3-turbo")
+        self.assertEqual(transcriere.alege_model_whisper(t, "ro", rapid=True), "large-v3-turbo")
+        self.assertEqual(transcriere.alege_model_whisper({"model": "small"}, "ro"), "small")
+
+    def test_large_v3_pe_6gb_foloseste_int8_float16(self):
+        from clipbot import hardware
+        with mock.patch.object(hardware, "detecteaza_gpu", return_value={"nume": "RTX", "vram_mb": 6144}), \
+                mock.patch.object(hardware, "cuda_disponibil", return_value=(True, {"float16", "int8_float16", "int8"})):
+            p = hardware.profil_whisper({"model": "large-v3"})
+            turbo = hardware.profil_whisper({"model": "large-v3-turbo"})
+        self.assertEqual((p["model"], p["tip"]), ("large-v3", "int8_float16"))
+        self.assertEqual(turbo["tip"], "float16")
+
+    def test_textul_whisper_ramane_cand_cuvintele_youtube_sunt_oprite(self):
+        from clipbot.editor import aliniere
+        w = [{"s": i * 0.4, "e": i * 0.4 + 0.3, "t": t, "p": 0.5} for i, t in enumerate(
+            "Păi, vreau să vă spun că ați omorât-o pe Maia, dacă ați zis asta.".split())]
+        yt = [{"s": 100 + i * 0.4, "e": 100 + i * 0.4 + 0.3, "t": t} for i, t in enumerate(
+            "Păi, greu să vă spun că ati omorat-o pe Maia, daca ati zis asta.".split())]
+        cu, _ = aliniere.aliniaza(w, yt, 100, cuvinte_youtube=True)
+        fara, _ = aliniere.aliniaza(w, yt, 100, cuvinte_youtube=False)
+        self.assertNotEqual([x["t"] for x in cu], [x["t"] for x in w])      # YouTube a stricat textul
+        self.assertEqual([x["t"] for x in fara], [x["t"] for x in w])       # Whisper ramane intact
+
+    def test_remapeaza_pastreaza_increderea(self):
+        from clipbot.editor import selectie
+        cuv = [{"s": 0.0, "e": 0.3, "t": "a", "p": 0.4}, {"s": 0.4, "e": 0.7, "t": "b"}]
+        r = selectie.remapeaza(cuv, 0, 1, [(0.0, 1.0, "fit", 0)])
+        self.assertEqual(r[0]["p"], 0.4)
+        self.assertNotIn("p", r[1])
+
+    def test_retranscrie_inlocuieste_textul_si_pastreaza_taieturile(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from clipbot.editor import proces, transcriere
+        with tempfile.TemporaryDirectory() as t:
+            folder = Path(t)
+            (folder / "output").mkdir()
+            src = folder / "raw.mp4"
+            src.write_bytes(b"x")
+            rec = {"fisier_sursa": "raw.mp4", "bucati": [[10.0, 12.0, "fit", 0], [13.0, 15.0, "fit", 0]]}
+            L = mock.MagicMock()
+            L.recs, L.folder, L.out, L.limba, L.m, L.cfg, L.glosar, L.prompt = (
+                {"1": rec}, folder, folder / "output", "ro", {}, {}, [], "")
+            L.jurnal = folder / "output" / "clipuri.json"
+            vazute = {}
+
+            def fals(sursa, cfg, limba, **kw):
+                vazute.update(kw)
+                return [{"s": 1.1, "e": 1.5, "t": "vreau", "p": 0.9},      # la 10.1-10.5 in sursa
+                        {"s": 3.2, "e": 3.6, "t": "pai", "p": 0.8}], "ro"  # la 12.2: pauza taiata
+
+            with mock.patch.object(proces, "_Lucru", return_value=L), \
+                    mock.patch.object(proces, "info_video", return_value={"durata": 100.0}), \
+                    mock.patch.object(proces.transcriere, "transcrie", side_effect=fals), \
+                    mock.patch.object(proces.transcriere, "descarca_model"), \
+                    mock.patch.object(proces, "_finalizeaza", side_effect=lambda f, n, r, m, c: r), \
+                    mock.patch.object(proces, "_raport"):
+                proces.retranscrie("m", 1)
+            cuv = json.loads((folder / "output" / "clip_01.words.json").read_text(encoding="utf-8"))
+        self.assertTrue(vazute["forteaza"])
+        self.assertEqual([w["t"] for w in cuv], ["vreau"])        # cuvantul din pauza taiata dispare
+        self.assertAlmostEqual(cuv[0]["s"], 0.1, places=2)        # pe linia de timp a clipului
+        self.assertEqual(cuv[0]["p"], 0.9)

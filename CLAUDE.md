@@ -38,6 +38,17 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   în descrierea de postare scrisă de AI. „Trend” din OpusClip nu se poate offline.
 - Titlul hook pe ecran apare doar dacă AI-ul local e activ (`titlu_ecran` în config).
 
+## Transcriere (calitatea subtitrărilor)
+- Fin: `large-v3` (`model_alt`) pentru ORICE limbă în afară de engleză; `large-v3-turbo` doar la engleză.
+  Pe 6 GB rulează `int8_float16` (`hardware.profil_whisper`). Pre-scanarea rapidă rămâne pe model mic.
+- Textul rămâne cel Whisper (cu diacritice). Cuvintele din subtitrarea YouTube NU se mai folosesc
+  (`[transcriere] cuvinte_youtube = false`): erau fără diacritice și greșite în română. De la YouTube
+  se iau doar timpii și schimbările de vorbitor.
+- `.words.json` păstrează `p` (încrederea); editorul colorează cuvintele cu p < 0.6.
+- `proces.retranscrie()` + buton „Retranscrie” în editor refac textul unui clip existent (cere sursa).
+- Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
+  (`botii -> booty`) sau manual în editor.
+
 ## Sincronizare PC ↔ laptop
 Cod: GitHub (`3_PORNESTE_SITE.bat` face `git pull --ff-only` la pornire). Date (`data/`): Syncthing,
 fără `raw`/`scan`/`uploads` (vezi `store.STIGNORE`, scris automat în `data/.stignore`). Locul datelor:

@@ -65,7 +65,7 @@ def are_punctuatie(cuvinte: list) -> bool:
 
 
 def aliniaza(whisper: list, youtube: list, offset: float, marja: float = 10.0,
-             limba: str = "ro"):
+             limba: str = "ro", cuvinte_youtube: bool = True):
     """whisper: timpi relativi la fisierul sectiunii; youtube: timpi absoluti in material;
     offset: unde incepe (aproximativ) sectiunea in material.
     Intoarce (cuvinte corectate, decalajul real al sectiunii) sau (whisper, None)."""
@@ -88,7 +88,7 @@ def aliniaza(whisper: list, youtube: list, offset: float, marja: float = 10.0,
     if len(dif) < max(8, 0.35 * len(whisper)):
         return whisper, None
     delta = statistics.median(dif)
-    if not are_punctuatie(yt):
+    if not cuvinte_youtube or not are_punctuatie(yt):
         # pastram textul Whisper; de la YouTube luam doar schimbarile de vorbitor
         rezultat = []
         for tag, i1, i2, j1, j2 in sm.get_opcodes():

@@ -898,6 +898,20 @@ class StudioHandler(BaseHTTPRequestHandler):
                         "descriere": postare_finala})
             return
 
+        m_retr = re.fullmatch(r"/api/missions/([^/]+)/clips/(\d+)/retranscribe", cale_url)
+        if m_retr:
+            mid = urllib.parse.unquote(m_retr.group(1))
+            n = int(m_retr.group(2))
+
+            def actiune_retr(cb):
+                rec_nou = proces.retranscrie(mid, n, progres_cb=cb)
+                cb(100, "Text refăcut!")
+                return {"mission_id": mid, "numar": n, "clip": rec_nou}
+
+            jid = porneste_job(f"Retranscriere clip_{n:02} ({mid})", actiune_retr)
+            self._json({"job_id": jid})
+            return
+
         m_edit = re.fullmatch(r"/api/missions/([^/]+)/clips/(\d+)/rerender", cale_url)
         if m_edit:
             mid = urllib.parse.unquote(m_edit.group(1))
