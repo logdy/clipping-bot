@@ -14,7 +14,8 @@ from .. import store
 from ..comun import EroareClip, config, info_video
 from ..copywriter import sablon
 from ..fetcher import download, scan as scanare
-from . import aliniere, analiza_wow, incadrare, inceput, montaj, selectie, subtitrari, transcriere
+from . import (aliniere, analiza_wow, incadrare, inceput, llm, montaj, selectie, subtitrari,
+               transcriere)
 from .lexicon import TOATE_FILTRELE, detecteaza_tema
 
 PRAG = 3.0          # sub acest scor, un moment se pastreaza doar ca rezerva
@@ -61,6 +62,7 @@ def _cfg_selectie(cfg: dict, m: dict) -> dict:
     s["exclude"] = list(TOATE_FILTRELE if exclude is None else exclude)
     s["tema"] = m.get("tema") if m.get("tema") not in (None, "auto") else "general"
     s["limba"] = _limba(m) or "ro"
+    s["cerinta"] = (m.get("cerinta") or "").strip()
     return s
 
 
@@ -238,7 +240,8 @@ class _Lucru:
 
         meta_wow = {
             k: c.get(k) for k in ("scor_wow", "scor_hook", "scor_continut",
-                                  "scor_audio", "scor_vizual", "scor_context", "motiv_wow")
+                                  "scor_audio", "scor_vizual", "scor_context", "scor_flux",
+                                  "motiv_wow")
             if c.get(k) is not None
         }
         rec = {
@@ -294,15 +297,23 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
         else:
             ser_aud = analiza_wow.analizeaza_audio_prosodic(sursa)
             ser_viz = analiza_wow.analizeaza_vizual_rapid(sursa, s["end"] - s["start"])
+        pref = s.get("preferat")
+        pref_rel = (pref[0] - offset, pref[1] - offset) if pref else None
         alese = selectie.alege(cuvinte, L.scfg, 1, sari_inceput=0, sari_final=0,
-                               fara_margini=True, serie_audio=ser_aud,
-                               serie_vizual=ser_viz, cu_llm=True)
+                               fara_margini=not pref, serie_audio=ser_aud,
+                               serie_vizual=ser_viz, cu_llm=not pref, preferat=pref_rel)
         if not alese:
             print(f"   nicio frază completă de {L.scfg['durata_min']}-{L.scfg['durata_max']} s "
                   "aici, trec mai departe", flush=True)
             continue
         c = alese[0]
         extra = {"caldura": s.get("caldura"), "energie": s.get("energie")}
+        if pref and c.get("iou_llm", 0) >= 0.4:
+            # clipul urmeaza momentul ales de AI: pastram titlul, cuvintele-cheie si motivul lui
+            extra.update({k: s[k] for k in ("titlu_llm", "cuvinte_cheie") if s.get(k)})
+            for k in ("scor_hook", "scor_continut", "scor_flux", "motiv_wow"):
+                if s.get(k) is not None:
+                    c[k] = s[k]
         lucru = (c["scor"], sursa, cuvinte, c, offset, extra)
         if c["scor"] < PRAG:
             print(f"   moment slab (scor {c['scor']}), îl țin ca rezervă", flush=True)
@@ -323,6 +334,16 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
     if facute == 0 and esecuri and esecuri == len(sectiuni):
         return -1
     return facute
+
+
+def _momente_llm(L: _Lucru, cuvinte: list, numar: int, ocupate, serie_audio: list,
+                 pct: int) -> list:
+    """Momentele alese de AI-ul local (Qwen3) pentru aceasta sursa; [] daca nu e disponibil."""
+    if not cuvinte:
+        return []
+    return llm.momente(cuvinte, L.scfg, numar + 3, ocupate, cerinta=L.scfg.get("cerinta", ""),
+                       serie_audio=serie_audio, limba=L.scfg.get("limba") or "ro",
+                       progres=lambda msg: L.progres(pct, msg))
 
 
 def _afiseaza_sectiuni(sectiuni: list) -> None:
@@ -375,8 +396,10 @@ def mod_rapid(L: _Lucru, url: str, titlu: str, numar: int) -> int:
         print("   Nu am subtitrări sau pistă audio separată: îl descarc întreg.", flush=True)
         return -1
 
-    L.progres(30, "2/4 Calculez Scorul WOW (Hook + Conținut + Intonație Audio)...")
-    sectiuni = selectie.alege_sectiuni(sc, numar + 3, L.ocupate(sc["id"]), cfg=L.scfg, cu_llm=True)
+    L.progres(30, "2/4 Calculez Scorul WOW (Hook + Conținut + Intonație Audio + AI local)...")
+    momente = _momente_llm(L, sc["cuvinte"], numar, L.ocupate(sc["id"]), sc.get("energie"), 30)
+    sectiuni = selectie.alege_sectiuni(sc, numar + 3, L.ocupate(sc["id"]), cfg=L.scfg,
+                                       cu_llm=not momente, momente_llm=momente)
     if not sectiuni:
         raise EroareClip("Nu mai găsesc momente noi în acest material.")
     _afiseaza_sectiuni(sectiuni)
@@ -413,15 +436,34 @@ def mod_local(L: _Lucru, mat: dict, numar: int) -> int:
         transcriere.descarca_model()
         L.actualizeaza(limba_detectata=lb)
         L.progres(55, "3/4 Evaluez cele mai tari momente WOW (Audio + Vizual + Semantic)...")
-        alese = selectie.alege(cuvinte, L.scfg, numar, L.ocupate(cheie_ocupat),
-                               sari_inceput=min(60, durata * 0.04),
-                               sari_final=min(45, durata * 0.03),
-                               serie_audio=ser_aud, serie_vizual=ser_viz, cu_llm=True)
+        ocup = L.ocupate(cheie_ocupat)
+        momente = _momente_llm(L, cuvinte, numar, ocup, ser_aud, 55)
+        alese = []
+        for m in momente:
+            gasit = selectie.alege(cuvinte, L.scfg, 1, ocup + [(c["start"], c["end"]) for c in alese],
+                                   sari_inceput=0, sari_final=0, serie_audio=ser_aud,
+                                   serie_vizual=ser_viz, preferat=(m["start"], m["end"]))
+            if gasit and gasit[0].get("iou_llm", 0) >= 0.4:
+                c = gasit[0]
+                c.update({"scor_hook": m["hook"], "scor_continut": m["valoare"],
+                          "scor_flux": m["flux"], "motiv_wow": m["motiv"] or c.get("motiv_wow"),
+                          "titlu_llm": m["titlu"], "cuvinte_cheie": m["cuvinte_cheie"]})
+                alese.append(c)
+            if len(alese) == numar:
+                break
+        if len(alese) < numar:
+            rest = selectie.alege(cuvinte, L.scfg, numar - len(alese),
+                                  ocup + [(c["start"], c["end"]) for c in alese],
+                                  sari_inceput=min(60, durata * 0.04),
+                                  sari_final=min(45, durata * 0.03),
+                                  serie_audio=ser_aud, serie_vizual=ser_viz, cu_llm=not momente)
+            alese = sorted(alese + rest, key=lambda c: c["start"])
         for idx, c in enumerate(alese, 1):
             pct = 60 + int(35 * idx / max(len(alese), 1))
             L.progres(pct, f"4/4 Randez clipul {idx}/{len(alese)} din {_mmss(c['start'])} "
                            f"(WOW {c.get('scor_wow', '?')}/100)...")
-            L.clip(sursa, cuvinte, c, 0.0, titlu, cheie_ocupat)
+            extra = {k: c[k] for k in ("titlu_llm", "cuvinte_cheie") if c.get(k)}
+            L.clip(sursa, cuvinte, c, 0.0, titlu, cheie_ocupat, extra)
         return len(alese)
 
     # MOD HIBRID RAPID pentru fisiere locale lungi (ex. 1-3 ore):
@@ -436,8 +478,9 @@ def mod_local(L: _Lucru, mat: dict, numar: int) -> int:
     L.progres(42, "3/4 Caut momentele WOW (intonație, dinamică vizuală și conținut)...")
     sc = {"durata": durata, "cuvinte": cuv_rapid, "heatmap": [],
           "energie": ser_aud, "vizual": ser_viz, "limba": L.limba or lb}
+    momente = _momente_llm(L, cuv_rapid, numar, L.ocupate(cheie_ocupat), ser_aud, 42)
     sectiuni = selectie.alege_sectiuni(sc, numar + 3, L.ocupate(cheie_ocupat),
-                                       cfg=L.scfg, cu_llm=True)
+                                       cfg=L.scfg, cu_llm=not momente, momente_llm=momente)
     if not sectiuni:
         raise EroareClip("Nu găsesc momente noi în acest fișier.")
     _afiseaza_sectiuni(sectiuni)

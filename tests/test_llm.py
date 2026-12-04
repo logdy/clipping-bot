@@ -1,0 +1,174 @@
+"""Teste pentru AI-ul local (llm.py) fara Ollama real: raspunsurile modelului sunt simulate."""
+import unittest
+from unittest import mock
+
+from clipbot.editor import llm, selectie
+
+CFG = {"pauza_max": 0.45, "pastreaza_pauza": 0.12, "durata_min": 20, "durata_max": 60,
+       "durata_tinta": 40, "limba": "en", "tema": "general", "exclude": []}
+
+
+def transcript(n_fraze=60, pas=0.3, cuv=8):
+    """n_fraze fraze de cate `cuv` cuvinte, ~2.7 s fiecare, cu punct la final."""
+    out, t = [], 0.0
+    for f in range(n_fraze):
+        for k in range(cuv):
+            out.append({"s": round(t, 3), "e": round(t + pas - 0.04, 3),
+                        "t": f"cuvant{f}x{k}" + ("." if k == cuv - 1 else "")})
+            t += pas
+        t += 0.2
+    return out
+
+
+class TestJson(unittest.TestCase):
+    def test_json_cu_gandire_qwen3(self):
+        brut = '<think>hmm...</think>\n{"momente": [{"start_id": 1}]}'
+        self.assertEqual(llm._json_din(brut), {"momente": [{"start_id": 1}]})
+
+    def test_json_cu_text_in_jur_si_gunoi(self):
+        self.assertEqual(llm._json_din('Iata: {"a": 1} gata'), {"a": 1})
+        self.assertIsNone(llm._json_din("nimic de aici"))
+
+
+class TestStareFallback(unittest.TestCase):
+    def test_fara_ollama_nu_crapa(self):
+        with mock.patch.object(llm, "_modele_instalate", return_value=None), \
+                mock.patch.object(llm.shutil, "which", return_value=None):
+            model, motiv = llm.stare()
+        self.assertIsNone(model)
+        self.assertIn("Ollama", motiv)
+        with mock.patch.object(llm, "stare", return_value=(None, "x")):
+            self.assertEqual(llm.momente(transcript(), CFG, 3), [])
+            self.assertIsNone(llm.titlu_descriere("text"))
+
+    def test_alege_modelul_din_config_sau_recomandat(self):
+        instalate = ["llama3.2:3b", "qwen3:4b", "qwen2.5:7b"]
+        self.assertEqual(llm.alege_model(instalate), "qwen3:4b")
+        self.assertEqual(llm.alege_model(instalate, "llama3.2"), "llama3.2:3b")
+        self.assertIsNone(llm.alege_model([]))
+
+
+class TestBucati(unittest.TestCase):
+    def test_bucati_se_suprapun_si_acopera_tot(self):
+        cuv = transcript(200)
+        fr = selectie.fraze(cuv)
+        b = llm.bucati_transcript(cuv, fr, minute=2, suprapunere=30, maxim=99)
+        self.assertGreater(len(b), 3)
+        self.assertEqual(b[0][0], 0)
+        self.assertEqual(b[-1][1], len(fr) - 1)
+        for (a1, b1), (a2, b2) in zip(b, b[1:]):
+            self.assertLessEqual(a2, b1)           # suprapunere
+            self.assertGreater(a2, a1)             # dar avansam mereu
+
+    def test_materiale_foarte_lungi_se_limiteaza(self):
+        cuv = transcript(600)
+        fr = selectie.fraze(cuv)
+        b = llm.bucati_transcript(cuv, fr, minute=1, suprapunere=10, maxim=5)
+        self.assertLessEqual(len(b), 5)
+
+
+class TestMomente(unittest.TestCase):
+    def _ruleaza(self, raspuns, cerinta="", ocupate=(), n=3):
+        cuv = transcript(60)
+        with mock.patch.object(llm, "disponibil", return_value="qwen3:4b"), \
+                mock.patch.object(llm, "cheama_json", return_value=raspuns), \
+                mock.patch.object(llm, "descarca") as desc:
+            r = llm.momente(cuv, CFG, n, ocupate, cerinta=cerinta, limba="en")
+        desc.assert_called()                       # modelul e mereu eliberat din VRAM
+        return cuv, r
+
+    def test_momentele_primesc_timpi_din_fraze_si_scor_hook_flux_valoare(self):
+        resp = {"momente": [{"start_id": 2, "end_id": 14, "hook": 90, "flux": 80, "valoare": 70,
+                             "titlu": "  Un titlu  bun ", "motiv": "ok", "cuvinte_cheie": ["a", "b"]}]}
+        cuv, r = self._ruleaza(resp)
+        self.assertEqual(len(r), 1)
+        m = r[0]
+        self.assertAlmostEqual(m["scor"], 0.35 * 90 + 0.30 * 80 + 0.35 * 70, places=1)
+        self.assertEqual(m["titlu"], "Un titlu bun")
+        self.assertTrue(CFG["durata_min"] <= m["end"] - m["start"] <= CFG["durata_max"])
+        fr = selectie.fraze(cuv)
+        self.assertAlmostEqual(m["start"], cuv[fr[2][0]]["s"])
+
+    def test_moment_prea_scurt_se_extinde_prea_lung_se_retrage(self):
+        cuv = transcript(60)
+        fr = selectie.fraze(cuv)
+        a, b = llm._ajusteaza(cuv, fr, 5, 6, 20, 60)         # 2 fraze ~ 5 s -> extins
+        self.assertGreaterEqual(cuv[fr[b][1]]["e"] - cuv[fr[a][0]]["s"], 20)
+        a, b = llm._ajusteaza(cuv, fr, 0, 50, 20, 60)        # ~140 s -> retras
+        self.assertLessEqual(cuv[fr[b][1]]["e"] - cuv[fr[a][0]]["s"], 60)
+
+    def test_id_invalid_si_suprapunerile_sunt_ignorate(self):
+        resp = {"momente": [
+            {"start_id": 999, "end_id": 1000, "hook": 99, "flux": 99, "valoare": 99},
+            {"start_id": 2, "end_id": 14, "hook": 80, "flux": 80, "valoare": 80},
+            {"start_id": 4, "end_id": 16, "hook": 70, "flux": 70, "valoare": 70},
+        ]}
+        _, r = self._ruleaza(resp)
+        self.assertEqual(len(r), 1)
+
+    def test_cerinta_filtreaza_dupa_relevanta(self):
+        resp = {"momente": [
+            {"start_id": 2, "end_id": 14, "hook": 50, "flux": 50, "valoare": 50, "relevanta": 90},
+            {"start_id": 30, "end_id": 42, "hook": 99, "flux": 99, "valoare": 99, "relevanta": 10},
+        ]}
+        _, r = self._ruleaza(resp, cerinta="momente despre bani")
+        self.assertEqual(len(r), 1)
+        self.assertGreater(r[0]["scor"], 60)                 # dominat de relevanta (0.7*90)
+
+    def test_momentele_deja_folosite_se_evita(self):
+        cuv = transcript(60)
+        fr = selectie.fraze(cuv)
+        folosit = (cuv[fr[2][0]]["s"], cuv[fr[14][1]]["e"])
+        resp = {"momente": [{"start_id": 2, "end_id": 14, "hook": 80, "flux": 80, "valoare": 80}]}
+        _, r = self._ruleaza(resp, ocupate=[folosit])
+        self.assertEqual(r, [])
+
+
+class TestIntegrareSelectie(unittest.TestCase):
+    def _scan(self):
+        cuv = transcript(120)
+        return {"cuvinte": cuv, "heatmap": [], "durata": cuv[-1]["e"] + 5, "energie": [], "vizual": []}
+
+    def test_sectiuni_din_llm_au_prioritate_si_pastreaza_titlul(self):
+        sc = self._scan()
+        mom = [{"start": 100.0, "end": 140.0, "scor": 90, "hook": 90, "flux": 85, "valoare": 88,
+                "titlu": "Titlu AI", "motiv": "Motiv AI", "cuvinte_cheie": ["x"]}]
+        r = selectie.alege_sectiuni(sc, 1, cfg=CFG, momente_llm=mom)
+        self.assertEqual(len(r), 1)
+        self.assertEqual(r[0]["titlu_llm"], "Titlu AI")
+        self.assertEqual(r[0]["preferat"], (100.0, 140.0))
+        self.assertLessEqual(r[0]["start"], 100 - 24 + 1e-6)      # margine de context
+        self.assertGreaterEqual(r[0]["end"], 140 + 24 - 1e-6)
+
+    def test_daca_llm_da_mai_putine_se_completeaza_cu_reguli(self):
+        sc = self._scan()
+        mom = [{"start": 100.0, "end": 140.0, "scor": 90, "hook": 90, "flux": 85, "valoare": 88,
+                "titlu": "T", "motiv": "M", "cuvinte_cheie": []}]
+        r = selectie.alege_sectiuni(sc, 3, cfg=CFG, momente_llm=mom)
+        self.assertGreaterEqual(len(r), 2)
+        self.assertTrue(any(s.get("preferat") for s in r))
+
+    def test_alege_cu_preferat_ramane_langa_momentul_ales_de_ai(self):
+        cuv = transcript(120)
+        pref = (200.0, 240.0)
+        alese = selectie.alege(cuv, CFG, 1, sari_inceput=0, sari_final=0, preferat=pref)
+        self.assertEqual(len(alese), 1)
+        self.assertGreaterEqual(alese[0]["iou_llm"], 0.4)
+        self.assertGreaterEqual(selectie._iou((alese[0]["start"], alese[0]["end"]), pref), 0.4)
+
+
+class TestTitluDescriere(unittest.TestCase):
+    def test_curata_titlul_hashtagurile_si_linkurile(self):
+        r = {"titlu": "“Ce a învățat”", "descriere": "Vezi https://x.ro acum 🔥",
+             "hashtaguri": ["bani", "#bani", "mind set", "#"], "cuvinte_cheie": ["bani", " "]}
+        with mock.patch.object(llm, "disponibil", return_value="m"), \
+                mock.patch.object(llm, "cheama_json", return_value=r):
+            d = llm.titlu_descriere("text clip", "ro")
+        self.assertEqual(d["titlu"], "Ce a învățat")
+        self.assertNotIn("http", d["descriere"])
+        self.assertEqual(d["hashtaguri"], ["#bani", "#mindset"])
+        self.assertEqual(d["cuvinte_cheie"], ["bani"])
+
+
+if __name__ == "__main__":
+    unittest.main()

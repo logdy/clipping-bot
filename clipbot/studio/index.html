@@ -327,10 +327,14 @@
           <label>Durată clipuri (secunde)</label>
           <input type="text" id="inpDurata" class="input" value="20-55" placeholder="ex: 20-55">
         </div>
+        <div class="field" style="grid-column:1/-1;">
+          <label>🎯 Ce momente caut? (opțional, AI local)</label>
+          <input type="text" id="inpCerinta" class="input" placeholder="ex: momentele în care vorbește despre bani, povești emoționante, glume...">
+        </div>
         <div class="field">
           <label>Mod Încadrare 9:16</label>
           <select id="selIncadrare">
-            <option value="auto">Auto (1 Om Crop / 2 Oameni Split 50-50)</option>
+            <option value="auto">Auto (1 om crop / 2-3 oameni split-screen)</option>
             <option value="split2">Forțează Split-Screen (2 sau 3 persoane, sus/jos)</option>
             <option value="fata">Doar 1 Persoană (Crop pe față)</option>
             <option value="stream">Stream Gaming (Facecam sus + Joc jos)</option>
@@ -798,6 +802,7 @@ async function pornesteCreare() {
       nume_proiect: numeProiect,
       numar: Number(document.getElementById('inpNumar').value || 5),
       durata: document.getElementById('inpDurata').value.trim(),
+      cerinta: document.getElementById('inpCerinta').value.trim(),
       incadrare: document.getElementById('selIncadrare').value,
       limba: document.getElementById('selLimba').value,
       tema: document.getElementById('selTema').value,
@@ -878,7 +883,8 @@ async function ruleazaDinProfil(pid) {
     target_mission_id: exista ? projId : null,
     nume_proiect: exista ? null : p.nume,
     numar,
-    durata: '20-55',
+    durata: document.getElementById('inpDurata').value.trim() || '20-55',
+    cerinta: document.getElementById('inpCerinta').value.trim(),
     incadrare: p.incadrare || 'auto',
     hashtaguri: p.hashtaguri || [],
     glosar: p.glosar || [],
@@ -1043,6 +1049,7 @@ function randeazaClipuriProiectActiv() {
             <span class="input-grow" style="font-size:0.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escAttr(mat.url || mat.fisier || '')}">
               ${mat.url ? '🔗' : '🎞'} ${esc(mat.titlu || mat.url || mat.fisier || 'sursă')}
             </span>
+            <input id="moreCer_${i}" class="input" style="width:210px;" value="${escAttr(p.cerinta || '')}" placeholder="🎯 ce momente caut? (opțional)">
             <input id="moreNum_${i}" type="number" class="input" value="3" min="1" max="20" style="width:72px;" title="Câte clipuri în plus">
             <button class="btn btn-sm btn-primary" onclick="maiMulteClipuri('${escAttr(p.id)}', ${i})">➕ Încă clipuri</button>
           </div>`).join('')}
@@ -1119,7 +1126,8 @@ function randeazaClipuriProiectActiv() {
 
 async function maiMulteClipuri(mid, index) {
   const numar = Number(document.getElementById('moreNum_' + index).value || 3);
-  await api('/api/missions/' + encodeURIComponent(mid) + '/more', 'POST', { index, numar });
+  const cerinta = document.getElementById('moreCer_' + index).value.trim();
+  await api('/api/missions/' + encodeURIComponent(mid) + '/more', 'POST', { index, numar, cerinta });
   verificaJoburi();
 }
 

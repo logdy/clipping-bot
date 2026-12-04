@@ -39,6 +39,7 @@ class Misiune:
     taguri: List[str] = field(default_factory=list)
     glosar: List[str] = field(default_factory=list)
     stil_subtitrari: Optional[dict] = None
+    cerinta: str = ""                    # ce momente cauta AI-ul ("momentele despre bani")
 
     @property
     def buget_ramas(self) -> Optional[float]:

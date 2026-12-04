@@ -195,8 +195,10 @@ def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
 
 def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=90, sari_final=60,
           fara_margini: bool = False, serie_audio: list = None,
-          serie_vizual: list = None, cu_llm: bool = False) -> list:
-    """Alege cele mai captivante n momente complete din cuvinte."""
+          serie_vizual: list = None, cu_llm: bool = False, preferat: tuple = None) -> list:
+    """Alege cele mai captivante n momente complete din cuvinte.
+    preferat = (start, end) in secunde: momentul ales de LLM; ferestrele care il acopera
+    primesc un bonus mare (granitele se rafineaza pe transcrierea fina, pe fraze intregi)."""
     if not cuvinte:
         return []
     fr = fraze(cuvinte)
@@ -215,7 +217,15 @@ def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=90, sari_fi
                 c = evalueaza(cuvinte, fr, a, b, cfg,
                               serie_audio=serie_audio, serie_vizual=serie_vizual)
                 if c:
+                    if preferat:
+                        iou = _iou((c["start"], c["end"]), preferat)
+                        c["scor"] = round(c["scor"] + 16 * iou, 2)
+                        c["scor_wow"] = int(min(c["scor_wow"] + 12 * iou, 99))
+                        c["iou_llm"] = round(iou, 2)
                     candidati.append(c)
+    if preferat:
+        langa = [c for c in candidati if c.get("iou_llm", 0) >= 0.25]
+        candidati = langa or candidati
     candidati.sort(key=lambda c: -c["scor"])
     if cu_llm and candidati:
         # Pre-selectam candidatii ne-suprapusi inainte de a-i trimite la LLM-ul local
@@ -237,6 +247,13 @@ def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=90, sari_fi
             if len(alese) == n:
                 break
     return sorted(alese, key=lambda c: c["start"])
+
+
+def _iou(a: tuple, b: tuple) -> float:
+    """Cat se suprapun doua intervale de timp (0..1)."""
+    inter = max(0.0, min(a[1], b[1]) - max(a[0], b[0]))
+    uniune = max(a[1], b[1]) - min(a[0], b[0])
+    return inter / uniune if uniune > 0 else 0.0
 
 
 def intervale(cuvinte: list, i: int, j: int, cfg: dict, fps: float, coada: float = None) -> list:
@@ -300,10 +317,21 @@ def _energie(energie: list, a: float, b: float):
 
 def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margine: float = None,
                    sari_inceput: float = None, sari_final: float = None,
-                   cfg: dict = None, cu_llm: bool = False) -> list:
-    """Trece prin tot materialul si alege sectiunile cu cel mai mare scor WOW multimodal
+                   cfg: dict = None, cu_llm: bool = False, momente_llm: list = None) -> list:
+    """momente_llm (din llm.momente) au prioritate; daca sunt mai putine decat `n`, restul se
+    completeaza cu analiza pe reguli. Fara ele: analiza pe reguli ca inainte.
+
+    Trece prin tot materialul si alege sectiunile cu cel mai mare scor WOW multimodal
     (continut narativ + prosodie audio + dinamica vizuala, cu Most replayed doar ca mic tie-break)."""
     cfg = cfg or {}
+    if momente_llm:
+        din_llm = _sectiuni_din_llm(scan, momente_llm, n, ocupate, cfg, margine)
+        if len(din_llm) >= n:
+            return din_llm
+        ocup = list(ocupate) + [s["preferat"] for s in din_llm]
+        rest = alege_sectiuni(scan, n - len(din_llm), ocup, lungime, margine, sari_inceput,
+                              sari_final, cfg, cu_llm)
+        return sorted(din_llm + rest, key=lambda s: s["start"])
     # Fereastra de scor ~ durata dorita a clipului; marginile oferă context in plus de o parte
     # si de alta, ca selectia fina sa poata extinde clipul pana la o idee incheiata.
     if lungime is None:
@@ -388,3 +416,44 @@ def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margin
                 break
     return [{**c, "start": max(c["start"] - margine, 0), "end": min(c["end"] + margine, durata)}
             for c in sorted(alese, key=lambda c: c["start"])]
+
+
+def _sectiuni_din_llm(scan: dict, momente: list, n: int, ocupate, cfg: dict,
+                      margine: float = None) -> list:
+    """Transforma momentele alese de LLM in sectiuni (cu margine de context), combinand scorul
+    LLM (Hook/Flux/Valoare) cu prosodia vocii si dinamica vizuala masurate pe sunet si imagine."""
+    durata = scan["durata"]
+    if margine is None:
+        margine = max(24, 0.25 * cfg.get("durata_max", 75))
+    energie, vizual = scan.get("energie") or [], scan.get("vizual") or []
+    heat = scan.get("heatmap") or []
+    sectiuni = []
+    for m in sorted(momente, key=lambda x: -x["scor"]):
+        if not all(m["end"] + 15 < o[0] or m["start"] > o[1] + 15
+                   for o in list(ocupate) + [s["preferat"] for s in sectiuni]):
+            continue
+        a_val = _energie(energie, m["start"], m["end"])
+        v_val = _energie(vizual, m["start"], m["end"])
+        caldura = _caldura(heat, m["start"], m["end"])
+        a_sc = 35 + 64 * a_val if a_val is not None else 58
+        v_sc = 35 + 64 * v_val if v_val is not None else 58
+        wow = 0.68 * m["scor"] + 0.20 * a_sc + 0.12 * v_sc
+        if caldura is not None:
+            wow = 0.94 * wow + 6 * caldura
+        wow = int(round(min(max(wow, 15), 99)))
+        sectiuni.append({
+            "start": max(m["start"] - margine, 0), "end": min(m["end"] + margine, durata),
+            "preferat": (m["start"], m["end"]),
+            "scor": round(wow / 5.0, 2), "scor_wow": wow,
+            "scor_hook": m["hook"], "scor_continut": m["valoare"], "scor_flux": m["flux"],
+            "scor_audio": int(round(a_sc)), "scor_vizual": int(round(v_sc)),
+            "motiv_wow": m["motiv"] or "Moment ales de AI-ul local",
+            "titlu_llm": m["titlu"], "cuvinte_cheie": m["cuvinte_cheie"],
+            "caldura": None if caldura is None else round(caldura, 2),
+            "energie": None if a_val is None else round(a_val, 2),
+            "vizual": None if v_val is None else round(v_val, 2),
+            "text": "",
+        })
+        if len(sectiuni) == n:
+            break
+    return sorted(sectiuni, key=lambda s: s["start"])
