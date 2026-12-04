@@ -652,8 +652,8 @@
       <button class="btn btn-sm" style="margin-top:10px;" onclick="copiazaText(SYS.lan_url)">📋 Copiază Linkul Wi-Fi</button>
     </div>
     <div style="border-top:1px solid var(--border);padding-top:14px;">
-      <h3 style="font-size:0.95rem;margin-bottom:6px;">🧠 Motor AI Semantic Local (Qwen 2.5 — 100% Offline)</h3>
-      <p class="sub" style="margin-bottom:10px;">Pe RTX 4050 folosește automat <strong>Qwen 2.5 7B</strong>, iar pe GTX 1050 Ti folosește <strong>Qwen 2.5 3B</strong>.</p>
+      <h3 style="font-size:0.95rem;margin-bottom:6px;">🧠 Motor AI Local (Qwen3 — 100% Offline)</h3>
+      <p class="sub" style="margin-bottom:10px;">AI-ul citește transcrierea, alege momentele cu început și final complet, scrie titlul și descrierea. Pe placa ta de 6 GB folosește automat <strong>Qwen3 4B</strong>; fără AI, botul alege doar pe reguli.</p>
       <div id="statusOllamaBox"></div>
     </div>
   </div>
@@ -707,7 +707,9 @@ async function incarcaSistem() {
 
   const box = document.getElementById('statusOllamaBox');
   if (SYS.ollama_model) {
-    box.innerHTML = `<span class="badge-local">Activ: ${SYS.ollama_model}</span>`;
+    const potrivit = SYS.ollama_model.startsWith(SYS.llm_recomandat.split(':')[0]);
+    box.innerHTML = `<span class="badge-local">Activ: ${SYS.ollama_model}</span>` + (potrivit ? '' :
+      ` <button class="btn btn-sm" onclick="instaleazaAiLocal()">⚡ Instalează și ${SYS.llm_recomandat} (recomandat)</button>`);
   } else {
     box.innerHTML = `<button class="btn btn-primary btn-sm" onclick="instaleazaAiLocal()">⚡ Instalează / Activează ${SYS.llm_recomandat} (1-Click)</button>`;
   }
