@@ -951,26 +951,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             model_dor = date.get("model") or hardware.model_llm_recomandat()
 
             def actiune_ai(cb):
-                if not shutil.which("ollama"):
-                    cb(10, "Instalez Ollama local prin winget (fără cont, 100% offline)...")
-                    p = subprocess.run(
-                        ["winget", "install", "--id", "Ollama.Ollama", "-e",
-                         "--accept-source-agreements", "--accept-package-agreements"],
-                        capture_output=True, text=True, encoding="utf-8", errors="replace"
-                    )
-                    cale_implicita = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama"
-                    if cale_implicita.is_dir():
-                        os.environ["PATH"] = str(cale_implicita) + ";" + os.environ.get("PATH", "")
-                    if not shutil.which("ollama") and p.returncode != 0:
-                        raise RuntimeError("Nu am putut instala automat Ollama. Îl poți lua de pe ollama.com.")
-                cb(35, f"Descarc modelul local {model_dor} (o singură dată)...")
-                subprocess.Popen(["ollama", "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                time.sleep(1.5)
-                p2 = subprocess.run(["ollama", "pull", model_dor], capture_output=True,
-                                    text=True, encoding="utf-8", errors="replace")
-                if p2.returncode != 0:
-                    raise RuntimeError(p2.stderr[-500:] or "Eroare la ollama pull")
-                return {"model": model_dor}
+                from ..editor import llm
+                return llm.instaleaza(model_dor, cb)
 
             jid = porneste_job(f"Activare AI Local ({model_dor})", actiune_ai)
             self._json({"job_id": jid})

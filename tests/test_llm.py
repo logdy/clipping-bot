@@ -224,3 +224,33 @@ class TestDescriereAi(unittest.TestCase):
         self.assertEqual(d["hashtaguri"][0], "#campanie")
         self.assertIn("#bani", d["hashtaguri"])
         self.assertLessEqual(len(d["hashtaguri"]), sablon.MAX_HASHTAGURI)
+
+
+class TestInstalare(unittest.TestCase):
+    def test_procent_din_ollama_si_winget(self):
+        self.assertEqual(llm.procent_din_linie("pulling 6e4c: 45% ▕████ ▏ 1.2 GB/2.6 GB"), 45)
+        self.assertEqual(llm.procent_din_linie("  ██████░░░░  300 MB / 1.20 GB"), 25)
+        self.assertIsNone(llm.procent_din_linie("Se caută pachetul..."))
+
+    def test_comanda_lunga_ajunge_in_jurnal_si_raporteaza_progres(self):
+        import sys
+        cod = ("import sys,time\n"
+               "for p in (10,50,100):\n"
+               "    sys.stdout.write('pulling x: %d%%\\r' % p); sys.stdout.flush(); time.sleep(0.05)\n"
+               "print('gata')\n")
+        vazute = []
+        rc = llm.ruleaza_cu_jurnal([sys.executable, "-c", cod], lambda p, m: vazute.append(p), 35, 98)
+        self.assertEqual(rc, 0)
+        self.assertEqual(vazute, [35 + 6, 35 + 31, 98])
+
+    def test_timeout_opreste_comanda(self):
+        import sys
+        with self.assertRaises(RuntimeError):
+            llm.ruleaza_cu_jurnal([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
+
+    def test_fara_winget_mesaj_clar(self):
+        with mock.patch.object(llm, "_cauta_ollama", return_value=False), \
+                mock.patch.object(llm.shutil, "which", return_value=None):
+            with self.assertRaises(RuntimeError) as c:
+                llm.instaleaza("qwen3:4b")
+        self.assertIn("ollama.com/download", str(c.exception))
