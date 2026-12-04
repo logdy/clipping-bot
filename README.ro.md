@@ -18,6 +18,7 @@ Dublu-clic pe **`3_PORNESTE_SITE.bat`**:
 - **Subtitrări cu cuvinte-cheie evidențiate** (verde) și cifre; **titlu hook** editabil în editor.
 - **Durata:** intervalul scris în site (ex. `40-120`) decide lungimea clipurilor.
 - **PC și laptop la zi, automat:** vezi [`SINCRONIZARE_PC_LAPTOP.md`](SINCRONIZARE_PC_LAPTOP.md).
+- **Subtitrări mai exacte:** transcrierea fină folosește `large-v3` pentru română și alte limbi non-engleze; textul nu mai e amestecat cu subtitrarea automată YouTube. În editor, cuvintele nesigure au contur portocaliu, iar butonul **🔁 Retranscrie** refă textul unui clip deja făcut.
 - **Studio & Editor Rapid:** editezi orice cuvânt din subtitrare direct în pagină, ajustezi începutul/sfârșitul (`±0.2s` / `±0.5s`), schimbi culorile/poziția și re-randezi în câteva secunde (Single-Pass NVENC / x264 rapid).
 - **Campanii Farmos & Dicționare B2B:** taburi dedicate direct în interfața web.
 

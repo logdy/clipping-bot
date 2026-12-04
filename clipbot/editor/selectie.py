@@ -291,7 +291,8 @@ def remapeaza(cuvinte: list, i: int, j: int, bucati: list) -> list:
             if a - 0.01 <= w["s"] <= b:
                 s = w["s"] - a + o
                 e = min(w["e"], b) - a + o
-                rezultat.append({"s": round(s, 3), "e": round(max(e, s + 0.05), 3), "t": w["t"]})
+                rezultat.append({"s": round(s, 3), "e": round(max(e, s + 0.05), 3), "t": w["t"],
+                                 **({"p": w["p"]} if "p" in w else {})})
                 break
     return rezultat
 

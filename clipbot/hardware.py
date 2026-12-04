@@ -94,6 +94,8 @@ def profil_whisper(cfg_t: dict = None, rapid: bool = False) -> dict:
             # GTX 1050 Ti 4GB (Pascal): int8 pe CUDA
             tip = "int8" if "int8" in tipuri else "float32"
             model = "base" if rapid else (cfg_t.get("model") or "large-v3-turbo")
+        if "large-v3" in model and "turbo" not in model and vram < 8000 and "int8_float16" in tipuri:
+            tip = "int8_float16"      # large-v3 in float16 abia incape in 6 GB; int8_float16 = aceeasi calitate, ~2 GB
         return {
             "model": model,
             "dispozitiv": "cuda",

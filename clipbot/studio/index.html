@@ -224,6 +224,7 @@
   }
   .word-chip.speaking { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
   .word-chip.edited { border-color: var(--cyan); }
+  .word-chip.incert { border-color: #f59e0b; background: rgba(245,158,11,0.13); }
   .word-chip input { background: transparent; border: none; outline: none; font-size: 0.86rem; font-weight: 600; min-width: 26px; }
   .word-del { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 0.78rem; padding: 0 2px; }
   .word-del:hover { color: var(--red); }
@@ -565,6 +566,7 @@
         <div>
           <label style="font-size:0.82rem;font-weight:700;color:var(--muted);display:block;margin-bottom:6px;">
             1. CUVINTE SUBTITRARE (modifică textul direct în căsuțe sau șterge cu ×)
+            <span style="color:#f59e0b;font-weight:600;"> · contur portocaliu = cuvânt nesigur, verifică-l</span>
           </label>
           <div class="words-box" id="edWordsBox"></div>
         </div>
@@ -634,6 +636,7 @@
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
           <button class="btn btn-primary" style="padding:11px 20px;" onclick="salveazaSiRerandeaza()">⚡ Salvează & Re-randează Clipul (~3–5s)</button>
           <a id="edBtnDownload" class="btn btn-green" href="#" download>⬇️ Salvează MP4</a>
+          <button class="btn" title="Refă tot textul cu modelul Whisper bun (large-v3). Corecțiile manuale se pierd." onclick="retranscrieClip()">🔁 Retranscrie textul (model mai bun)</button>
         </div>
       </div>
     </div>
@@ -1408,7 +1411,8 @@ function inchideEditor() {
 function randeazaCuvinteEditor() {
   const box = document.getElementById('edWordsBox');
   box.innerHTML = ED_STATE.cuvinte.map((w, idx) => `
-    <span class="word-chip" id="wchip_${idx}">
+    <span class="word-chip${(w.p !== undefined && w.p < 0.6) ? ' incert' : ''}" id="wchip_${idx}"
+          ${(w.p !== undefined && w.p < 0.6) ? `title="Cuvânt nesigur (${Math.round(w.p * 100)}%): verifică-l"` : ''}>
       <input value="${escAttr(w.t)}" size="${Math.max((w.t || '').length, 2)}"
         onclick="document.getElementById('edVideo').currentTime = Math.max(0, ${w.s} - 0.04)"
         oninput="ED_STATE.cuvinte[${idx}].t = this.value; this.size = Math.max(this.value.length, 2); document.getElementById('wchip_${idx}').classList.add('edited');">
@@ -1429,6 +1433,15 @@ function ajustaTrim(capat, val) {
   const id = capat === 'start' ? 'edDeltaStart' : 'edDeltaEnd';
   const el = document.getElementById(id);
   el.value = (Number(el.value || 0) + val).toFixed(1);
+}
+
+async function retranscrieClip() {
+  const { mid, n } = ED_STATE;
+  if (!mid) return;
+  if (!confirm('Refac tot textul acestui clip cu modelul mai bun și re-randez clipul.\nCorecțiile pe care le-ai făcut manual pe cuvinte se pierd. Continui?')) return;
+  await api(`/api/missions/${encodeURIComponent(mid)}/clips/${n}/retranscribe`, 'POST', {});
+  inchideEditor();
+  verificaJoburi();
 }
 
 async function salveazaSiRerandeaza() {

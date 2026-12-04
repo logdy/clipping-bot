@@ -147,7 +147,17 @@ def _obtine_model(profil: dict):
         raise
 
 
-PROMPT = {"ro": "Transcriere în limba română, cu diacritice și punctuație corectă."}
+PROMPT = {"ro": "Conversație informală în limba română, vorbire rapidă, cu diacritice și "
+                "punctuație corectă. Apar și cuvinte englezești."}
+
+
+def alege_model_whisper(t: dict, limba, rapid: bool = False) -> str:
+    """Modelul Whisper pentru transcrierea fina: `model` (turbo, rapid) doar pentru engleza;
+    pentru romana si orice alta limba `model_alt` (large-v3), mult mai exact la vorbire rapida,
+    accente si cuvinte rare. Pre-scanarea rapida isi alege singura un model mic."""
+    if rapid or (limba or "") == "en":
+        return t.get("model") or "large-v3-turbo"
+    return t.get("model_alt") or t.get("model") or "large-v3-turbo"
 
 
 def _cache(sursa: Path, start, durata, rapid: bool = False) -> Path:
@@ -168,11 +178,11 @@ def citeste(cache: Path):
 
 def transcrie(sursa: Path, cfg: dict, limba: str = None, start: float = None,
               durata: float = None, prompt: str = None, rapid: bool = False,
-              glosar=None):
+              glosar=None, forteaza: bool = False):
     """(cuvinte, limba). Cu rapid=True face o pre-scanare rapida a intregului fisier pentru
     detectia momentelor WOW, fara aliniere costisitoare la nivel de cuvant."""
     cache = _cache(sursa, start, durata, rapid=rapid)
-    if cache.exists():
+    if cache.exists() and not forteaza:
         cuv, lb = citeste(cache)
         return aplica_glosar(cuv, glosar), lb
 
@@ -181,7 +191,8 @@ def transcrie(sursa: Path, cfg: dict, limba: str = None, start: float = None,
     if limba is None and t.get("limba") not in (None, "", "auto"):
         limba = t["limba"]
 
-    profil = hardware.profil_whisper(t, rapid=rapid)
+    profil = hardware.profil_whisper({**t, "model": alege_model_whisper(t, limba, rapid)},
+                                     rapid=rapid)
     model, profil = _obtine_model(profil)
     audio = _audio(sursa, start, durata)
     if len(audio) < 1600:

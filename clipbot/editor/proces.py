@@ -437,8 +437,9 @@ def mod_rapid(L: _Lucru, url: str, titlu: str, numar: int) -> int:
                                             glosar=L.glosar)
         if not L.limba and lb:
             L.actualizeaza(limba_detectata=lb)
-        cuvinte, decalaj = aliniere.aliniaza(cuvinte, sc["cuvinte"], int(s["start"]),
-                                             limba=L.limba)
+        cuvinte, decalaj = aliniere.aliniaza(
+            cuvinte, sc["cuvinte"], int(s["start"]), limba=L.limba,
+            cuvinte_youtube=bool(L.cfg["transcriere"].get("cuvinte_youtube", False)))
         cuvinte = transcriere.aplica_glosar(cuvinte, L.glosar)
         return sursa, cuvinte, decalaj if decalaj is not None else int(s["start"])
 
@@ -657,3 +658,38 @@ def regenereaza_meta(mid: str, n: int) -> dict:
     L.recs[str(n)] = rec
     _scrie_json(L.jurnal, L.recs)
     return {**d, "titlu_ecran": rec.get("titlu_ecran", ""), "ai": bool(rec.get("meta_ai"))}
+
+
+def retranscrie(mid: str, n: int, progres_cb=None) -> dict:
+    """Refa textul clipului n cu modelul Whisper bun (large-v3 pentru romana), pe aceeasi sursa si
+    aceleasi taieturi, apoi il re-randeaza. Corectiile manuale facute pana acum se pierd.
+    Util pentru clipurile facute inainte de modelul mai bun sau cu cuvinte gresite."""
+    L = _Lucru(mid, progres_cb=progres_cb)
+    cheie = str(n)
+    if cheie not in L.recs:
+        raise EroareClip(f"Nu există clip_{n:02} în proiectul {mid}.")
+    rec = dict(L.recs[cheie])
+    sursa = _rezolva_sursa(L.folder, rec["fisier_sursa"])
+    if not sursa.is_file():
+        raise EroareClip("Sursa acestui clip nu e pe acest calculator (sursele nu se sincronizează), "
+                         "deci nu pot retranscrie. Refă clipul din link pe calculatorul unde e sursa.")
+    bucati = [list(b) for b in rec["bucati"]]
+    a = max(bucati[0][0] - 1.0, 0.0)
+    b = min(bucati[-1][1] + 1.0, info_video(sursa)["durata"])
+    L.progres(15, f"Retranscriu clip_{n:02} cu modelul bun (poate dura 1-2 minute)...")
+    cuv, lb = transcriere.transcrie(sursa, L.cfg, L.limba, start=a, durata=b - a,
+                                    prompt=L.prompt, glosar=L.glosar, forteaza=True)
+    transcriere.descarca_model()
+    if not L.limba and lb:
+        L.actualizeaza(limba_detectata=lb)
+    absolut = [{**w, "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in cuv]
+    noi = selectie.remapeaza(absolut, 0, len(absolut) - 1, bucati) if absolut else []
+    if not noi:
+        raise EroareClip("Nu am găsit vorbire în clip la retranscriere.")
+    _scrie_json((L.out / f"clip_{n:02}").with_suffix(".words.json"), noi)
+    rec["meta_ai"] = None            # descrierea se rescrie pe textul corect; titlul ramane
+    L.progres(70, "Re-randez clipul cu textul nou...")
+    L.recs[cheie] = _finalizeaza(L.folder, n, rec, L.m, L.cfg)
+    _scrie_json(L.jurnal, L.recs)
+    _raport(L.folder, L.recs)
+    return L.recs[cheie]
