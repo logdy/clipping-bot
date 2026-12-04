@@ -872,8 +872,9 @@ class StudioHandler(BaseHTTPRequestHandler):
             m_dict = json.loads((folder / "mission.json").read_text(encoding="utf-8"))
 
             if date.get("regenereaza") and cale_w.exists():
-                cuv = json.loads(cale_w.read_text(encoding="utf-8-sig"))
-                gen = sablon.descriere(cuv, m_dict, rec.get("titlu_sursa", ""))
+                gen = proces.regenereaza_meta(mid, n)
+                recs = json.loads(cale_j.read_text(encoding="utf-8"))
+                rec = recs.get(str(n)) or rec
                 parti = gen["descriere"].rsplit("\n\n", 1)
                 desc_nou = parti[0].strip()
                 tags_noi = gen["hashtaguri"]
@@ -904,13 +905,15 @@ class StudioHandler(BaseHTTPRequestHandler):
             de = float(date.get("delta_end") or 0.0)
             stil = date.get("stil_subtitrari")
             mod_inc = date.get("mod_incadrare") or None
+            titlu_e = date.get("titlu_ecran")
+            titlu_e = None if titlu_e is None else str(titlu_e)
 
             def actiune_refa(cb):
                 cb(20, f"Re-randez rapid clip_{n:02}.mp4 (Single-Pass)...")
                 rec_nou = proces.editeaza_si_refa(
                     mid, n, cuvinte_noi=cuv_noi,
                     delta_start=ds, delta_end=de,
-                    stil_subtitrari=stil, mod_incadrare=mod_inc,
+                    stil_subtitrari=stil, mod_incadrare=mod_inc, titlu_ecran=titlu_e,
                 )
                 cb(100, "Clip actualizat!")
                 return {"mission_id": mid, "numar": n, "clip": rec_nou}

@@ -591,12 +591,16 @@
           </div>
         </div>
 
+        <div class="field" style="margin-bottom:10px;">
+          <label>🏷 Titlu pe ecran (gol = fără titlu)</label>
+          <input type="text" id="edTitluEcran" class="input" maxlength="80" placeholder="titlu hook, în primele secunde">
+        </div>
         <div class="grid-4" style="margin-bottom:0;">
           <div class="field">
             <label>3. Mod Încadrare</label>
             <select id="edIncadrare">
               <option value="">Păstrează încadrarea actuală</option>
-              <option value="auto">Auto (1 Om / Split 2 Oameni)</option>
+              <option value="auto">Auto (1 om / split 2-3 oameni)</option>
               <option value="split2">Forțează Split-Screen (2 sau 3 persoane)</option>
               <option value="fata">Doar 1 Persoană (Crop)</option>
               <option value="stream">Stream Facecam + Joc</option>
@@ -1374,6 +1378,7 @@ async function deschideEditor(mid, n, urlVideo, urlDownload) {
   document.getElementById('edMarime').value = st.marime || 82;
   document.getElementById('edY').value = st.y || 1380;
   document.getElementById('edMajuscule').checked = st.majuscule !== false;
+  document.getElementById('edTitluEcran').value = (d.clip && d.clip.titlu_ecran) || '';
   document.getElementById('edYManual').checked = Boolean(st.y_manual);
 
   randeazaCuvinteEditor();
@@ -1420,6 +1425,7 @@ async function salveazaSiRerandeaza() {
     delta_start: Number(document.getElementById('edDeltaStart').value || 0),
     delta_end: Number(document.getElementById('edDeltaEnd').value || 0),
     mod_incadrare: document.getElementById('edIncadrare').value || null,
+    titlu_ecran: document.getElementById('edTitluEcran').value,
     stil_subtitrari: {
       culoare_activa: document.getElementById('edCuloare').value.replace('#', '').toUpperCase(),
       marime: Number(document.getElementById('edMarime').value || 82),

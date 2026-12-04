@@ -16,6 +16,7 @@ from ..copywriter import sablon
 from ..fetcher import download, scan as scanare
 from . import (aliniere, analiza_wow, incadrare, inceput, llm, montaj, selectie, subtitrari,
                transcriere)
+from . import lexicon
 from .lexicon import TOATE_FILTRELE, detecteaza_tema
 
 PRAG = 3.0          # sub acest scor, un moment se pastreaza doar ca rezerva
@@ -95,7 +96,28 @@ def _cfg_randare(cfg: dict, m: dict, rec: dict = None) -> dict:
     return {**cfg, "subtitrari": sub}
 
 
-def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict) -> dict:
+def _meta_ai(rec: dict, cuvinte: list, m: dict, forteaza: bool = False) -> None:
+    """Titlu pe ecran + descriere + hashtaguri scrise de AI-ul local. Se cere O SINGURA data per
+    clip (re-randarea din Studio nu mai apeleaza AI-ul); `forteaza` = regenerare la cerere.
+    Fara AI local, clipul ramane cu descrierea din sablon si fara titlu pe ecran."""
+    if rec.get("meta_ai") and not forteaza:
+        return
+    text = " ".join(w["t"] for w in cuvinte)
+    r = llm.titlu_descriere(text, _limba(m) or "ro", rec.get("titlu_sursa", ""),
+                            m.get("cerinta", ""), m.get("hashtaguri") or [])
+    rec["meta_ai"] = r or {}
+    if r:
+        titlu = (rec.get("titlu_llm") or r["titlu"]).strip()
+        if m.get("cenzura", m.get("platforma") == "liber"):
+            titlu = lexicon.cenzureaza(titlu, _limba(m) or "ro")
+        if forteaza or "titlu_ecran" not in rec:
+            rec["titlu_ecran"] = titlu
+        if not rec.get("cuvinte_cheie"):
+            rec["cuvinte_cheie"] = r.get("cuvinte_cheie") or []
+
+
+def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict,
+                 regenereaza_meta: bool = False) -> dict:
     """Randeaza clipul n din inregistrarea salvata (folosita si la refacere / Studio Web)."""
     out = folder / "output"
     sursa = _rezolva_sursa(folder, rec["fisier_sursa"])
@@ -106,6 +128,10 @@ def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict) -> dict:
     for b in rec["bucati"]:
         bucati.append((b[0], b[1], b[2], b[3]))
     cfg_r = _cfg_randare(cfg, m, rec)
+    llm_cfg = bool((cfg.get("subtitrari") or {}).get("titlu_ecran", True))
+    _meta_ai(rec, cuvinte, m, forteaza=regenereaza_meta)
+    cfg_r = {**cfg_r, "titlu_ecran": (rec.get("titlu_ecran") or "") if llm_cfg else "",
+             "cuvinte_cheie": rec.get("cuvinte_cheie") or []}
     # Daca utilizatorul a setat explicit pozitia Y pe acest clip, o respectam chiar si in split2
     are_y_manual = bool((rec.get("stil_subtitrari") or {}).get("y_manual"))
     if are_y_manual:
@@ -114,7 +140,7 @@ def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict) -> dict:
     print(f"   randez clip_{n:02}.mp4 (Single-Pass)...", flush=True)
     rec["durata"] = montaj.randeaza(sursa, bucati, cuvinte, baza.with_suffix(".mp4"), cfg_r, info)
     subtitrari.srt(baza.with_suffix(".srt"), cuvinte, cfg_r)
-    d = sablon.descriere(cuvinte, m, rec.get("titlu_sursa", ""))
+    d = sablon.descriere(cuvinte, m, rec.get("titlu_sursa", ""), meta_ai=rec.get("meta_ai"))
     baza.with_suffix(".txt").write_text(d["descriere"] + "\n", encoding="utf-8")
     rec.update(hook=d["hook"], descriere=d["descriere"], hashtaguri=d["hashtaguri"],
                probleme=list(d["probleme"]),
@@ -541,7 +567,8 @@ def refa(mid: str, n: int) -> Path:
 
 def editeaza_si_refa(mid: str, n: int, cuvinte_noi: list = None,
                      delta_start: float = 0.0, delta_end: float = 0.0,
-                     stil_subtitrari: dict = None, mod_incadrare: str = None) -> dict:
+                     stil_subtitrari: dict = None, mod_incadrare: str = None,
+                     titlu_ecran: str = None) -> dict:
     """Editeaza rapid din Studio Web cuvintele, capetele clipului (trim start/end), stilul
     subtitrarii sau modul de incadrare si re-randeaza in cateva secunde."""
     L = _Lucru(mid)
@@ -600,6 +627,8 @@ def editeaza_si_refa(mid: str, n: int, cuvinte_noi: list = None,
         bucati = [list(x) for x in montaj.bucati_cu_cadre(iv_unite, plan_nou, origine)]
 
     rec["bucati"] = bucati
+    if titlu_ecran is not None:
+        rec["titlu_ecran"] = titlu_ecran.strip()      # gol = fara titlu pe ecran
     if stil_subtitrari is not None:
         stil_vechi = dict(rec.get("stil_subtitrari") or {})
         stil_vechi.update(stil_subtitrari)
@@ -612,3 +641,19 @@ def editeaza_si_refa(mid: str, n: int, cuvinte_noi: list = None,
     _scrie_json(L.jurnal, L.recs)
     _raport(L.folder, L.recs)
     return L.recs[cheie]
+
+
+def regenereaza_meta(mid: str, n: int) -> dict:
+    """Cere AI-ului local un titlu, o descriere si hashtaguri noi pentru clip_n (cu sablonul ca
+    rezerva). Titlul nou apare in video la urmatoarea re-randare."""
+    L = _Lucru(mid)
+    rec = dict(L.recs[str(n)])
+    cuvinte = json.loads((L.out / f"clip_{n:02}.words.json").read_text(encoding="utf-8-sig"))
+    _meta_ai(rec, cuvinte, L.m, forteaza=True)
+    d = sablon.descriere(cuvinte, L.m, rec.get("titlu_sursa", ""), meta_ai=rec.get("meta_ai"))
+    rec.update(hook=d["hook"], descriere=d["descriere"], hashtaguri=d["hashtaguri"],
+               probleme=list(d["probleme"]))
+    (L.out / f"clip_{n:02}.txt").write_text(d["descriere"] + "\n", encoding="utf-8")
+    L.recs[str(n)] = rec
+    _scrie_json(L.jurnal, L.recs)
+    return {**d, "titlu_ecran": rec.get("titlu_ecran", ""), "ai": bool(rec.get("meta_ai"))}

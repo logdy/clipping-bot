@@ -172,3 +172,55 @@ class TestTitluDescriere(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTitluSiSubtitrari(unittest.TestCase):
+    def test_titlu_pe_2_randuri_echilibrate(self):
+        from clipbot.editor import subtitrari
+        t = subtitrari.imparte_titlu("Cum a pierdut totul de două ori")
+        self.assertEqual(t.count("\\N"), 1)
+        a, b = t.split("\\N")
+        self.assertLess(abs(len(a) - len(b)), 8)
+        self.assertEqual(subtitrari.imparte_titlu("Scurt titlu"), "Scurt titlu")
+
+    def test_cuvinte_cheie_si_cifre_se_evidentiaza(self):
+        from clipbot.editor import subtitrari
+        chei = subtitrari.taguri_cheie(["adevărul", "Bani!"])
+        self.assertTrue(subtitrari.e_cheie("adevarul,", chei))
+        self.assertTrue(subtitrari.e_cheie("BANI", chei))
+        self.assertTrue(subtitrari.e_cheie("180", chei))
+        self.assertFalse(subtitrari.e_cheie("180", chei, cifre=False))
+        self.assertFalse(subtitrari.e_cheie("despre", chei))
+
+    def test_ass_are_titlu_si_culoare_cheie(self):
+        import tempfile
+        from pathlib import Path
+        from clipbot.comun import config
+        from clipbot.editor import subtitrari
+        cfg = {**config(), "titlu_ecran": "Un titlu bun", "cuvinte_cheie": ["bani"]}
+        cuv = [{"s": i * 0.4, "e": i * 0.4 + 0.35, "t": t} for i, t in enumerate("vorbim despre bani acum".split())]
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "s.ass"
+            subtitrari.scrie(f, cuv, 5.0, cfg)
+            ass = f.read_text(encoding="utf-8")
+        self.assertIn(",Titlu,,", ass)
+        self.assertIn("Un titlu bun", ass)
+        self.assertIn("&H76E600&", ass)                       # verde (BGR) pe cuvantul-cheie
+        cfg2 = {**cfg, "titlu_ecran": ""}
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "s.ass"
+            subtitrari.scrie(f, cuv, 5.0, cfg2)
+            self.assertNotIn(",Titlu,,", f.read_text(encoding="utf-8"))
+
+
+class TestDescriereAi(unittest.TestCase):
+    def test_hashtagul_campaniei_ramane_si_descrierea_ai_inlocuieste_citatul(self):
+        from clipbot.copywriter import sablon
+        cuv = [{"s": 0, "e": 0.3, "t": "Salut."}] * 3
+        m = {"platforma": "liber", "limba": "ro", "hashtaguri": ["#campanie"], "cenzura": True}
+        d = sablon.descriere(cuv, m, "Titlu sursa", meta_ai={
+            "descriere": "O poveste despre bani 💸", "hashtaguri": ["#bani", "#poveste"]})
+        self.assertIn("O poveste despre bani", d["descriere"])
+        self.assertEqual(d["hashtaguri"][0], "#campanie")
+        self.assertIn("#bani", d["hashtaguri"])
+        self.assertLessEqual(len(d["hashtaguri"]), sablon.MAX_HASHTAGURI)
