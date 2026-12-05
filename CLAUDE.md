@@ -85,6 +85,31 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   `opencv-python-headless`). Pe un video de test găsește exact tăieturile PySceneDetect; regula veche
   (prag fix) tăia de 12 ori într-o panoramare. Planurile < 1,5 s iau modul vecinilor dacă fețele permit
   (`_netezeste_scurte`), ca la montajul rapid să nu sară crop → split → fit.
+- **Acoperire + clasament final** (5 dec 2026, după o recenzie a utilizatorului):
+  - AI-ul citește TOATE părțile materialului (`llm.bucati_transcript`): înainte, peste 20 de părți le
+    păstra doar pe cele cu vocea cea mai „aprinsă”. Acum părțile se lungesc până la 14 min, iar dacă
+    tot sunt prea multe se citesc toate. Regulile nu mai sar primele 90 s / ultimele 45 s.
+  - `proces._clasament_final`: TOATE variantele din lista scurtă (numar+3) se descarcă și se transcriu
+    fin, se compară (hook, conținut, reținere, final, voce, imagine + o trecere AI pe textul fin) și
+    abia apoi se randează cele mai bune. Înainte se randa în ordinea preselecției și se oprea la
+    `numar`. Scorurile AI copiate pe clip intră acum în WOW (`_recalculeaza_total`, cu
+    `ajustare_wow` = bonusul selecției pentru început/final pe idee întreagă).
+  - `retentie.evalueaza_final`: finalul se judecă separat de cuvinte — întrebarea/promisiunea din
+    primele ~4 s primește răspuns? se termină cu poantă/reacție? sau rămâne în aer? Numele proprii
+    sunt doar indiciu pentru căutare (`nume`), nu mai dau puncte de bârfă.
+  - **Comparația AI finală = clasament, nu note.** qwen3:4b copia nota din exemplul promptului
+    („0-100” → 0 la toate, „55” → 55), iar amestecat 50/50 trăgea toate clipurile la ~50.
+    Acum `rafineaza_cu_llm_local` cere doar ordinea literelor (`note_din_clasament`: locul 1 = 95 …
+    ultimul = 40). Fragmentele se arată amestecat (seed fix); literele = poziția în lista arătată,
+    traduse prin `prezentare`. Dacă AI-ul întoarce A, B, C… (ordinea primită — testat: o face
+    aproape mereu) răspunsul se ignoră și rămân doar regulile. `scoruri_ai_valide` filtrează forma
+    veche („rezultate”).
+  - Notele AI din prima trecere (hook/valoare pe ~10 min de text) erau ~95/92 la aproape tot și
+    ÎNLOCUIAU notele regulilor de pe transcrierea fină: toate variantele ieșeau WOW 99 și clasamentul
+    final păstra ordinea preselecției. Acum `proces._amesteca_ai` le amestecă 50/50, iar clasamentul
+    sortează după `wow_brut` (fără plafonul de 99).
+  - **Bug reparat** (introdus în PR #12): `if chei:` pus între `if bucata:` și `else:` în
+    `alege_sectiuni` făcea ca, fără cerință, regulile să noteze doar după voce (scor 0 fără semnal).
 
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).

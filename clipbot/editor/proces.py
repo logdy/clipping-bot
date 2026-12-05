@@ -278,7 +278,7 @@ class _Lucru:
         meta_wow = {
             k: c.get(k) for k in ("scor_wow", "scor_hook", "scor_continut",
                                   "scor_audio", "scor_vizual", "scor_context", "scor_flux",
-                                  "motiv_wow", "scor_retentie", "etichete_wow")
+                                  "motiv_wow", "scor_retentie", "scor_final", "etichete_wow")
             if c.get(k) is not None
         }
         rec = {
@@ -317,16 +317,74 @@ def _material(m: dict, link: str = None) -> dict:
                      "Dă-i un link din lista campaniei.")
 
 
+def _amesteca_ai(c: dict, hook, continut) -> None:
+    """Notele AI din prima trecere (pe text brut, ~10 min odata) se AMESTECA 50/50 cu regulile de
+    pe transcrierea fina. Inainte le inlocuiau: qwen3:4b dadea 95/92 aproape la toate, deci toate
+    variantele ieseau WOW 99 si clasamentul final nu mai alegea nimic."""
+    for cheie, ai in (("scor_hook", hook), ("scor_continut", continut)):
+        if ai is not None:
+            c[cheie] = round(0.5 * c.get(cheie, ai) + 0.5 * ai)
+
+
+def _clasament_final(L: _Lucru, variante: list, numar: int, cheie: str) -> list:
+    """Compara TOATE variantele finale (transcriere fina, cu hook, continut, retentie, voce si
+    imagine) si abia apoi alege cele `numar` care se randeaza. Inainte se randa in ordinea
+    preselectiei si se oprea la `numar`: un moment mai bun aflat mai jos in lista nu mai conta.
+    variante = [{"sursa", "cuvinte", "c", "offset", "extra"}]."""
+    if not variante:
+        return []
+    for v in variante:
+        analiza_wow._recalculeaza_total(v["c"])     # include scorurile AI copiate pe candidat
+    transcriere.descarca_model()                    # Whisper si AI-ul nu incap deodata in VRAM
+    if len(variante) > 1:
+        L.progres(78, f"Compar {len(variante)} variante finale cu AI-ul local...")
+        analiza_wow.rafineaza_cu_llm_local([v["c"] for v in variante],
+                                          limba=L.scfg.get("limba") or "ro")
+    chei = selectie.chei_cerinta(L.scfg.get("cerinta", ""))
+
+    def cheie_sort(v):
+        c = v["c"]
+        relevant = selectie.potriviri_cerinta(v["cuvinte"][c["i"]:c["j"] + 1], chei) > 0 if chei else True
+        # wow_brut = fara plafonul de 99, ca doua variante "99" sa se poata departaja
+        return (relevant, c.get("scor", 0) >= PRAG, c.get("wow_brut", c.get("scor_wow", 0)))
+
+    ordonate = sorted(variante, key=cheie_sort, reverse=True)
+    print(f"   Clasament final ({len(ordonate)} variante):", flush=True)
+    alese, ocupat = [], list(L.ocupate(cheie))
+    for v in ordonate:
+        c = v["c"]
+        a, b = v["offset"] + c["start"], v["offset"] + c["end"]
+        ok = len(alese) < numar and selectie.liber(a, b, ocupat)
+        print(f"   {'✔' if ok else ' '} {_mmss(a)}-{_mmss(b)}  WOW {c.get('scor_wow', '?')} (brut {c.get('wow_brut', '?')})  "
+              f"(hook {c.get('scor_hook', '?')}, conținut {c.get('scor_continut', '?')}, "
+              f"reținere {c.get('scor_retentie', '?')}, final {c.get('scor_final', '?')}, "
+              f"voce {c.get('scor_audio', '?')}, imagine {c.get('scor_vizual', '?')})", flush=True)
+        if ok:
+            alese.append(v)
+            ocupat.append((a, b))
+    return alese
+
+
+def _randeaza_alese(L: _Lucru, alese: list, titlu: str, cheie: str) -> int:
+    for k, v in enumerate(sorted(alese, key=lambda v: -v["c"].get("scor_wow", 0)), 1):
+        c = v["c"]
+        L.progres(80 + int(15 * (k - 1) / max(len(alese), 1)),
+                  f"Randare clip {k}/{len(alese)} din {_mmss(v['offset'] + c['start'])} "
+                  f"(WOW {c.get('scor_wow', '?')}/100)...")
+        L.clip(v["sursa"], v["cuvinte"], c, v["offset"], titlu, cheie, v["extra"])
+    return len(alese)
+
+
 def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
                   cheie: str, serii: tuple = None) -> int:
-    """serii = (audio, vizual) deja calculate pe TOT fisierul (mod local); altfel se calculeaza
+    """Pregateste (descarca + transcrie fin) TOATE sectiunile din lista scurta, alege in fiecare
+    cel mai bun clip, le compara pe toate (_clasament_final) si abia apoi randeaza.
+    serii = (audio, vizual) deja calculate pe TOT fisierul (mod local); altfel se calculeaza
     pe fiecare sectiune descarcata."""
-    facute, rezerve, esecuri = 0, [], 0
+    variante, esecuri = [], 0
     sortate = sorted(sectiuni, key=lambda x: -x["scor"])
-    for idx, s in enumerate(sortate, 1):
-        if facute == numar:
-            break
-        pct = min(40 + int(50 * facute / max(numar, 1)), 92)
+    for idx, s in enumerate(sortate):
+        pct = 40 + int(36 * idx / max(len(sortate), 1))
         try:
             sursa, cuvinte, offset = pregateste(s, pct)
         except download.EroareFetch as e:
@@ -340,11 +398,13 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
             ser_viz = analiza_wow.analizeaza_vizual_rapid(sursa, s["end"] - s["start"])
         pref = s.get("preferat")
         pref_rel = (pref[0] - offset, pref[1] - offset) if pref else None
-        # clipurile deja facute (si cele din aceasta rulare), in timpul sectiunii descarcate
-        ocup_rel = [(a - offset, b - offset) for a, b in L.ocupate(cheie)]
+        # clipurile deja facute si variantele gasite deja (in timpul sectiunii descarcate)
+        ocup_rel = ([(a - offset, b - offset) for a, b in L.ocupate(cheie)]
+                    + [(v["offset"] + v["c"]["start"] - offset, v["offset"] + v["c"]["end"] - offset)
+                       for v in variante])
         alese = selectie.alege(cuvinte, L.scfg, 1, ocupate=ocup_rel, sari_inceput=0, sari_final=0,
                                fara_margini=not pref, serie_audio=ser_aud,
-                               serie_vizual=ser_viz, cu_llm=not pref, preferat=pref_rel)
+                               serie_vizual=ser_viz, cu_llm=False, preferat=pref_rel)
         if not alese:
             print(f"   nicio frază completă de {L.scfg['durata_min']}-{L.scfg['durata_max']} s "
                   "aici, trec mai departe", flush=True)
@@ -354,29 +414,16 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
         if pref and c.get("iou_llm", 0) >= 0.4:
             # clipul urmeaza momentul ales de AI: pastram titlul, cuvintele-cheie si motivul lui
             extra.update({k: s[k] for k in ("titlu_llm", "cuvinte_cheie") if s.get(k)})
-            for k in ("scor_hook", "scor_continut", "scor_flux", "motiv_wow"):
+            _amesteca_ai(c, s.get("scor_hook"), s.get("scor_continut"))
+            for k in ("scor_flux", "motiv_wow"):
                 if s.get(k) is not None:
                     c[k] = s[k]
-        lucru = (c["scor"], sursa, cuvinte, c, offset, extra)
-        if c["scor"] < PRAG:
-            print(f"   moment slab (scor {c['scor']}), îl țin ca rezervă", flush=True)
-            rezerve.append(lucru)
-            continue
-        L.progres(pct + 5, f"Randare clip {facute + 1}/{numar} din {_mmss(offset + c['start'])} "
-                           f"(WOW {c.get('scor_wow', '?')}/100)...")
-        L.clip(sursa, cuvinte, c, offset, titlu, cheie, extra)
-        facute += 1
-
-    transcriere.descarca_model()
-    for scor, sursa, cuvinte, c, offset, extra in sorted(rezerve, key=lambda x: -x[0]):
-        if facute == numar:
-            break
-        L.progres(90, f"Folosesc o rezervă (WOW {c.get('scor_wow', '?')}/100)...")
-        L.clip(sursa, cuvinte, c, offset, titlu, cheie, extra)
-        facute += 1
-    if facute == 0 and esecuri and esecuri == len(sectiuni):
-        return -1
-    return facute
+        variante.append({"sursa": sursa, "cuvinte": cuvinte, "c": c, "offset": offset,
+                         "extra": extra})
+    if not variante:
+        return -1 if esecuri and esecuri == len(sectiuni) else 0
+    alese = _clasament_final(L, variante, numar, cheie)
+    return _randeaza_alese(L, alese, titlu, cheie)
 
 
 def _momente_llm(L: _Lucru, cuvinte: list, numar: int, ocupate, serie_audio: list,
@@ -500,33 +547,30 @@ def mod_local(L: _Lucru, mat: dict, numar: int) -> int:
         L.progres(55, "3/4 Evaluez cele mai tari momente WOW (Audio + Vizual + Semantic)...")
         ocup = L.ocupate(cheie_ocupat)
         momente = _momente_llm(L, cuvinte, numar, ocup, ser_aud, 55)
-        alese = []
+        lista_scurta = numar + 3          # se compara toate inainte de randare
+        cand = []
         for m in momente:
-            gasit = selectie.alege(cuvinte, L.scfg, 1, ocup + [(c["start"], c["end"]) for c in alese],
+            gasit = selectie.alege(cuvinte, L.scfg, 1, ocup + [(c["start"], c["end"]) for c in cand],
                                    sari_inceput=0, sari_final=0, serie_audio=ser_aud,
                                    serie_vizual=ser_viz, preferat=(m["start"], m["end"]))
             if gasit and gasit[0].get("iou_llm", 0) >= 0.4:
                 c = gasit[0]
-                c.update({"scor_hook": m["hook"], "scor_continut": m["valoare"],
-                          "scor_flux": m["flux"], "motiv_wow": m["motiv"] or c.get("motiv_wow"),
+                _amesteca_ai(c, m["hook"], m["valoare"])
+                c.update({"scor_flux": m["flux"], "motiv_wow": m["motiv"] or c.get("motiv_wow"),
                           "titlu_llm": m["titlu"], "cuvinte_cheie": m["cuvinte_cheie"]})
-                alese.append(c)
-            if len(alese) == numar:
+                cand.append(c)
+            if len(cand) == lista_scurta:
                 break
-        if len(alese) < numar:
-            rest = selectie.alege(cuvinte, L.scfg, numar - len(alese),
-                                  ocup + [(c["start"], c["end"]) for c in alese],
-                                  sari_inceput=min(60, durata * 0.04),
-                                  sari_final=min(45, durata * 0.03),
-                                  serie_audio=ser_aud, serie_vizual=ser_viz, cu_llm=not momente)
-            alese = sorted(alese + rest, key=lambda c: c["start"])
-        for idx, c in enumerate(alese, 1):
-            pct = 60 + int(35 * idx / max(len(alese), 1))
-            L.progres(pct, f"4/4 Randez clipul {idx}/{len(alese)} din {_mmss(c['start'])} "
-                           f"(WOW {c.get('scor_wow', '?')}/100)...")
-            extra = {k: c[k] for k in ("titlu_llm", "cuvinte_cheie") if c.get(k)}
-            L.clip(sursa, cuvinte, c, 0.0, titlu, cheie_ocupat, extra)
-        return len(alese)
+        if len(cand) < lista_scurta:
+            cand += selectie.alege(cuvinte, L.scfg, lista_scurta - len(cand),
+                                   ocup + [(c["start"], c["end"]) for c in cand],
+                                   sari_inceput=0, sari_final=0,
+                                   serie_audio=ser_aud, serie_vizual=ser_viz, cu_llm=False)
+        variante = [{"sursa": sursa, "cuvinte": cuvinte, "c": c, "offset": 0.0,
+                     "extra": {k: c[k] for k in ("titlu_llm", "cuvinte_cheie") if c.get(k)}}
+                    for c in cand]
+        alese = _clasament_final(L, variante, numar, cheie_ocupat)
+        return _randeaza_alese(L, alese, titlu, cheie_ocupat)
 
     # MOD HIBRID RAPID pentru fisiere locale lungi (ex. 1-3 ore):
     # Pre-transcriere rapida pe tot videoul + scor audio/vizual -> LLM/WOW -> transcriere fina doar pe castigatori!

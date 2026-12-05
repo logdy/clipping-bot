@@ -166,6 +166,12 @@ SCHEMA_WOW = _obiect({"rezultate": {"type": "array", "items": _obiect({
 _schema_merge = True   # False dupa ce un Ollama vechi a refuzat o schema (nu mai incercam)
 
 
+
+def schema_clasament(litere: str) -> dict:
+    """Raspunsul comparatiei finale: ordinea literelor (cel mai bun primul) + cate un motiv."""
+    return _obiect({"clasament": {"type": "array", "items": {"type": "string", "enum": list(litere)}},
+                    "motive": {"type": "object"}}, ["clasament"])
+
 def cheama_json(prompt: str, model: str, pastreaza: bool = False, max_tokeni: int = 1400,
                 timeout: float = 150.0, schema: dict = None):
     """Un apel catre LLM care trebuie sa raspunda in JSON. None la orice eroare.
@@ -207,12 +213,18 @@ def _mmss(t: float) -> str:
 
 
 def bucati_transcript(cuvinte: list, fr: list, minute: float = 7.0, suprapunere: float = 75.0,
-                      maxim: int = 20, serie_audio: list = None) -> list:
+                      maxim: int = 20, serie_audio: list = None, minute_max: float = 14.0) -> list:
     """Imparte transcrierea in bucati de ~`minute` minute (fraze intregi), cu suprapunere ca
-    un moment lung sa nu fie rupt intre doua bucati. Pe materiale foarte lungi pastreaza doar
-    cele mai 'aprinse' `maxim` bucati (dupa energia vocii, daca exista)."""
+    un moment lung sa nu fie rupt intre doua bucati. TOATE partile materialului ajung la AI:
+    pe materiale foarte lungi bucatile se lungesc (pana la `minute_max`) ca sa ramana ~`maxim`;
+    daca tot sunt mai multe, se citesc toate (dureaza mai mult, dar nu se sare nimic).
+    Inainte se pastrau doar cele mai "aprinse" 20 dupa energia vocii, iar restul se pierdea.
+    `serie_audio` se foloseste abia la evaluarea candidatilor, nu la alegerea partilor."""
     if not fr:
         return []
+    total = cuvinte[fr[-1][1]]["e"] - cuvinte[fr[0][0]]["s"]
+    pas_min = total / max(maxim, 1) / 60 + suprapunere / 60
+    minute = min(max(minute, pas_min), max(minute, minute_max))
     pas = minute * 60
     bucati, a = [], 0
     while a < len(fr):
@@ -226,15 +238,6 @@ def bucati_transcript(cuvinte: list, fr: list, minute: float = 7.0, suprapunere:
         t_urm = cuvinte[fr[b][1]]["e"] - suprapunere
         a = max(next((i for i in range(a + 1, b + 1) if cuvinte[fr[i][0]]["s"] >= t_urm), b + 1),
                 a + 1)
-    if len(bucati) > maxim:
-        def cald(bk):
-            if not serie_audio:
-                return 0.0
-            x, y = int(cuvinte[fr[bk[0]][0]]["s"]), int(cuvinte[fr[bk[1]][1]]["e"]) + 1
-            seg = serie_audio[x:y]
-            return sum(seg) / len(seg) if seg else 0.0
-        pastrate = sorted(sorted(bucati, key=cald, reverse=True)[:maxim])
-        bucati = pastrate if serie_audio else bucati[::max(len(bucati) // maxim, 1)][:maxim]
     return bucati
 
 
@@ -393,6 +396,8 @@ def momente(cuvinte: list, cfg: dict, n: int, ocupate=(), cerinta: str = "",
                     continue
                 i0, i1 = aj
                 hook, flux, val = (_int(m.get("hook")), _int(m.get("flux")), _int(m.get("valoare")))
+                if not (hook or flux or val):
+                    hook = flux = val = 60      # a copiat "0-100" din exemplu: nota neutra
                 scor = 0.35 * hook + 0.30 * flux + 0.35 * val
                 if cerinta and cerinta.strip():
                     rel = _int(m.get("relevanta"), 0)
