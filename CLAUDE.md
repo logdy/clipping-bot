@@ -37,6 +37,12 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
 - **Emoji pe ecran în subtitrări: NU** (randarea emoji în libass/Windows nu e sigură). Emoji apar doar
   în descrierea de postare scrisă de AI. „Trend” din OpusClip nu se poate offline.
 - Titlul hook pe ecran apare doar dacă AI-ul local e activ (`titlu_ecran` în config).
+- **Clipurile noi ies FĂRĂ subtitrări și fără titlul hook arse pe video** (5 dec 2026): utilizatorul
+  le dublează cu ElevenLabs, care pune propriile subtitrări. `[subtitrari] pe_video = false`; fiecare
+  clip nou are `subtitrari_pe_video` în `clipuri.json`. Butonul „➕ Adaugă subtitrări / ➖ Scoate
+  subtitrările” de pe card (`/api/missions/<id>/clips/<n>/subtitrari` → `proces.seteaza_subtitrari`)
+  re-randează clipul. Clipurile vechi fără cheie rămân cu subtitrări. `.srt` și `.words.json` se scriu
+  oricum (transcrierea contează în continuare pentru alegerea momentelor WOW).
 
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).

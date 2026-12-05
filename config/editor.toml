@@ -29,6 +29,7 @@ preset = "veryfast"
 lufs = -14
 
 [subtitrari]
+pe_video = false             # clipurile noi ies FARA subtitrari/titlu arse pe video; se pun cu butonul din Studio
 font = "Montserrat Black"
 marime = 82
 y = 1380                     # pozitia pe verticala (din 1920)

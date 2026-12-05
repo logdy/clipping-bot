@@ -133,6 +133,9 @@ def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict,
     _meta_ai(rec, cuvinte, m, forteaza=regenereaza_meta)
     cfg_r = {**cfg_r, "titlu_ecran": (rec.get("titlu_ecran") or "") if llm_cfg else "",
              "cuvinte_cheie": rec.get("cuvinte_cheie") or []}
+    # clipurile vechi (fara cheie) au fost facute cu subtitrari: le pastram asa la re-randare
+    pe_video = bool(rec.get("subtitrari_pe_video", True))
+    cfg_r = {**cfg_r, "subtitrari": {**cfg_r["subtitrari"], "pe_video": pe_video}}
     # Daca utilizatorul a setat explicit pozitia Y pe acest clip, o respectam chiar si in split2
     are_y_manual = bool((rec.get("stil_subtitrari") or {}).get("y_manual"))
     if are_y_manual:
@@ -290,6 +293,8 @@ class _Lucru:
             "text": c["text"],
             "creat": int(time.time()),     # data si ora crearii; re-randarea nu o schimba
             "lot": self.lot,
+            # subtitrari + titlu arse pe video: implicit NU (dublaj ElevenLabs); buton in Studio
+            "subtitrari_pe_video": bool((self.cfg.get("subtitrari") or {}).get("pe_video", False)),
             **meta_wow,
             **(extra or {}),
         }
@@ -576,6 +581,21 @@ def refa(mid: str, n: int) -> Path:
     L.recs[str(n)] = _finalizeaza(L.folder, n, L.recs[str(n)], L.m, L.cfg)
     _scrie_json(L.jurnal, L.recs)
     return _raport(L.folder, L.recs)
+
+
+def seteaza_subtitrari(mid: str, n: int, pe_video: bool) -> dict:
+    """Pune sau scoate subtitrarile (si titlul hook) arse pe video si re-randeaza clipul.
+    Fisierul .srt se scrie oricum, ca sa poata fi folosit separat."""
+    L = _Lucru(mid)
+    cheie = str(n)
+    if cheie not in L.recs:
+        raise EroareClip(f"Nu există clip_{n:02} în misiunea {mid}.")
+    rec = dict(L.recs[cheie])
+    rec["subtitrari_pe_video"] = bool(pe_video)
+    L.recs[cheie] = _finalizeaza(L.folder, n, rec, L.m, L.cfg)
+    _scrie_json(L.jurnal, L.recs)
+    _raport(L.folder, L.recs)
+    return L.recs[cheie]
 
 
 def editeaza_si_refa(mid: str, n: int, cuvinte_noi: list = None,

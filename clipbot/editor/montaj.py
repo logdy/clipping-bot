@@ -162,7 +162,10 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
                 "".join(concat_intrari) + f"concat=n={n_seg}:v=1:a=1{vcat}{acat}"
             )
 
-        linii_filtru.append(f"{vcat}ass=subs.ass:fontsdir=fonts[vfinal]")
+        if cfg["subtitrari"].get("pe_video", True):
+            linii_filtru.append(f"{vcat}ass=subs.ass:fontsdir=fonts[vfinal]")
+        else:   # fara subtitrari/titlu arse (ex. dublaj ElevenLabs, care pune propriile subtitrari)
+            linii_filtru.append(f"{vcat}null[vfinal]")
         linii_filtru.append(
             f"{acat}loudnorm=I={v['lufs']}:TP=-1.5:LRA=11,aresample=48000,asetpts=N/SR/TB[afinal]"
         )

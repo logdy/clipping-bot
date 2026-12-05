@@ -969,6 +969,24 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._json({"job_id": jid})
             return
 
+        m_sub = re.fullmatch(r"/api/missions/([^/]+)/clips/(\d+)/subtitrari", cale_url)
+        if m_sub:
+            mid = urllib.parse.unquote(m_sub.group(1))
+            n = int(m_sub.group(2))
+            pe_video = bool(date.get("pe_video"))
+
+            def actiune_subtitrari(cb):
+                cb(20, (f"Adaug subtitrările pe clip_{n:02}.mp4..." if pe_video
+                        else f"Scot subtitrările de pe clip_{n:02}.mp4..."))
+                rec_nou = proces.seteaza_subtitrari(mid, n, pe_video)
+                cb(100, "Clip actualizat!")
+                return {"mission_id": mid, "numar": n, "clip": rec_nou}
+
+            eticheta = "Adaug subtitrări" if pe_video else "Scot subtitrările"
+            jid = porneste_job(f"{eticheta} clip_{n:02} ({mid})", actiune_subtitrari)
+            self._json({"job_id": jid})
+            return
+
         m_edit = re.fullmatch(r"/api/missions/([^/]+)/clips/(\d+)/rerender", cale_url)
         if m_edit:
             mid = urllib.parse.unquote(m_edit.group(1))
