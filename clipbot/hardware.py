@@ -118,6 +118,19 @@ def profil_whisper(cfg_t: dict = None, rapid: bool = False) -> dict:
     }
 
 
+_NVENC_MOTIV = {"text": ""}
+
+
+def motiv_fara_nvenc(stderr: str) -> str:
+    """De ce nu merge encoderul placii, in cuvinte simple (gol daca nu stim)."""
+    import re
+    m = re.search(r"minimum required Nvidia driver for nvenc is ([\d.]+)", stderr or "")
+    if m:
+        return (f"driverul plăcii video e prea vechi pentru FFmpeg (trebuie {m.group(1)}+). "
+                "Actualizează-l din NVIDIA App → Drivers, apoi repornește laptopul.")
+    return ""
+
+
 @lru_cache(maxsize=1)
 def suporta_nvenc() -> bool:
     """Testeaza real in 0.1s daca driverul NVIDIA actual accepta h264_nvenc in FFmpeg."""
@@ -128,8 +141,10 @@ def suporta_nvenc() -> bool:
             ["ffmpeg", "-v", "error", "-nostdin", "-f", "lavfi",
              "-i", "color=c=black:s=256x256:d=0.1:r=30",
              "-c:v", "h264_nvenc", "-f", "null", "-"],
-            capture_output=True, timeout=5
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5
         )
+        if p.returncode:
+            _NVENC_MOTIV["text"] = motiv_fara_nvenc(p.stderr)
         return p.returncode == 0
     except Exception:  # noqa: BLE001
         return False
@@ -182,4 +197,5 @@ def rezumat() -> dict:
         "whisper_cuda_gata": are_cuda,
         "video_encoder": "NVIDIA NVENC (GPU)" if nvenc else "Single-Pass x264 (Rapid)",
         "llm_recomandat": model_llm_recomandat(),
+        "nvenc_motiv": "" if nvenc else _NVENC_MOTIV["text"],
     }

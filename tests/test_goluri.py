@@ -74,3 +74,12 @@ def test_umple_goluri_fara_goluri_nu_cheama_modelul(monkeypatch):
     cuv = [_cuv("da", 0.1, 0.9)]
     assert transcriere.umple_goluri(model, np.zeros(SR, np.float32), cuv, 0.0, "ro", 5) == cuv
     assert model.apel is None
+
+
+def test_motiv_fara_nvenc_driver_vechi():
+    from clipbot import hardware
+    err = ("[h264_nvenc @ 0x1] Driver does not support the required nvenc API version. "
+           "Required: 13.1 Found: 13.0\n[h264_nvenc @ 0x1] The minimum required Nvidia driver "
+           "for nvenc is 610.00 or newer")
+    assert "610.00" in hardware.motiv_fara_nvenc(err)
+    assert hardware.motiv_fara_nvenc("altceva") == ""

@@ -1052,6 +1052,8 @@ def porneste_server(port: int = 8765, deschide_browser: bool = True) -> None:
     print(f"  -> Pe Telefon (Wi-Fi):  {url_lan}", flush=True)
     print(f"  -> Placă video:         {hw['gpu']} ({hw['vram_mb']} MB VRAM)", flush=True)
     print(f"  -> Whisper / Randare:   {hw['whisper_mod']}  |  {hw['video_encoder']}", flush=True)
+    if hw.get("nvenc_motiv"):
+        print(f"  !! Randarea merge LENT pe procesor: {hw['nvenc_motiv']}", flush=True)
     print("=" * 62, flush=True)
     print("  Lasă această fereastră deschisă cât timp folosești site-ul.", flush=True)
 
