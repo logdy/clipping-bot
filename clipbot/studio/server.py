@@ -38,6 +38,9 @@ FOLDER_UPLOADS = store.DATA / "uploads"
 
 _JOBS_LOCK = threading.Lock()
 _JOBS = {}
+# O singura lucrare grea odata: Whisper si AI-ul local nu incap de doua ori in 6 GB VRAM, iar doua
+# lucrari pe aceeasi misiune ar scrie deodata in clipuri.json. Celelalte asteapta la coada.
+_LUCRU_GREU = threading.Lock()
 
 
 class _CaptorJurnal(io.TextIOBase):
@@ -177,6 +180,11 @@ def porneste_job(titlu: str, functie) -> str:
     def worker():
         if _CAPTOR:
             _CAPTOR.leaga_job(jid)
+        if not _LUCRU_GREU.acquire(blocking=False):
+            with _JOBS_LOCK:
+                _JOBS[jid]["mesaj"] = "În așteptare: termin întâi lucrarea pornită înainte..."
+            _LUCRU_GREU.acquire()
+            actualizeaza_progres(3, "Pornesc procesarea...")
         try:
             rez = functie(actualizeaza_progres)
             with _JOBS_LOCK:
@@ -195,6 +203,7 @@ def porneste_job(titlu: str, functie) -> str:
             if _CAPTOR:
                 _CAPTOR.dezleaga_job()
             hardware.elibereaza_memorie()
+            _LUCRU_GREU.release()
 
     threading.Thread(target=worker, daemon=True).start()
     return jid

@@ -39,8 +39,21 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
 - Titlul hook pe ecran apare doar dacă AI-ul local e activ (`titlu_ecran` în config).
 
 ## Transcriere (calitatea subtitrărilor)
-- Fin: `large-v3` (`model_alt`) pentru ORICE limbă în afară de engleză; `large-v3-turbo` doar la engleză.
-  Pe 6 GB rulează `int8_float16` (`hardware.profil_whisper`). Pre-scanarea rapidă rămâne pe model mic.
+- Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).
+  Transcrierea fină rulează cu `condition_on_previous_text=True` (`[transcriere] conditionare`).
+  Pre-scanarea rapidă rămâne pe model mic, fără condiționare.
+- **Vorbitori suprapuși (5 dec 2026, testat pe RTX 4050, emisiunea yhqANepf_w8, 5×3,5 min, comparat cu
+  subtitrarea YouTube):** cauza subtitrărilor greșite era `condition_on_previous_text=False`. Cu el,
+  faster-whisper păstrează promptul (diacritice, titlu) doar în primele 30 s, iar unde vorbesc mai mulți
+  modelul trece în stilul subtitrărilor de pe net: fără diacritice și punctuație, cuvinte inventate
+  („Doaale, bai… Ba fulso mil”). Scripturile vechi (rtf-auto) foloseau valoarea implicită, True.
+  Rezultate: înainte (large-v3, fără condiționare) WER 28,9%, 15% din cuvinte fără diacritice; acum
+  (turbo + condiționare) WER 28,9%, 2% fără diacritice, de 2–3 ori mai rapid. NU reveni la `large-v3`:
+  cu condiționare sau prompt în fiecare fereastră sare bucăți întregi (o secțiune: 219 din 591 de cuvinte).
+  `hotwords` (prompt în fiecare fereastră) a ieșit mai slab decât condiționarea.
+- A doua trecere (`umple_goluri`) adăuga mai ales halucinații pe emisiune („la următoarea mea rețetă!”,
+  „din, din, din”, cuvinte izolate). Acum se aruncă buclele (`repetitiv`), rețeta (`HALUCINATII`) și
+  bucățile de un singur cuvânt.
 - Textul rămâne cel Whisper (cu diacritice). Cuvintele din subtitrarea YouTube NU se mai folosesc
   (`[transcriere] cuvinte_youtube = false`): erau fără diacritice și greșite în română. De la YouTube
   se iau doar timpii și schimbările de vorbitor.
@@ -69,7 +82,17 @@ fără `raw`/`scan`/`uploads` (vezi `store.STIGNORE`, scris automat în `data/.s
 Lucrul se face pe o ramură `claude/...`, utilizatorul unește (merge) PR-ul pe `main`, apoi rulează
 `ACTUALIZEAZA_DE_PE_GITHUB.bat`. Nu crea PR fără să ți se ceară.
 
-## Nepracticat încă (spune-i utilizatorului)
-Încadrarea cu 3 persoane și AI-ul Qwen3 au fost testate doar cu date simulate (fără fețe reale /
-fără Ollama în containerul de dezvoltare). Primul test real al utilizatorului e informația cea mai
-valoroasă: praguri de detecție fețe, calitatea alegerii momentelor, timpul pe 6 GB VRAM.
+## Testat real (5 dec 2026, laptopul utilizatorului, RTX 4050, Ollama qwen3:4b)
+Rulat cap-coadă de 2 ori `clipbot clip <emisiune 59 min> --clipuri 3` cu `CLIPBOT_DATA` într-un folder
+de test: ~10 min pentru 3 clipuri, fără erori; split3 cu fețe reale arată corect. Ce s-a reparat după:
+- **Hashtaguri pe temă greșită** (#gaming, #imobiliare la reality show): rădăcinile temelor sunt
+  banale (frate, bani, mașin, casa). Acum o temă cere ≥2 cuvinte diferite din ea, iar la material
+  liber „gaming” vine doar dacă `tema == "gaming"` (`sablon.hashtaguri`).
+- **AI-ul mic copia descrierea câmpului** („Explicație scurtă în română”) și **strica cifrele** în
+  titlul de pe ecran („€15.60” în loc de €15,600). `llm.text_sigur()` aruncă textul-model și orice
+  titlu/descriere cu un număr (≥2 cifre) care nu apare în text sau în titlul sursei; hashtagurile
+  AI cu ≥3 cifre („#156015”) se aruncă. Motivul WOW se cere ca „ce îi va plăcea publicului”.
+- **Lucrările din Studio rulau în paralel** (Whisper + AI de 2 ori în 6 GB, același `clipuri.json`):
+  acum `server._LUCRU_GREU` le pune la coadă, cu mesajul „În așteptare…”.
+Rămas, neschimbat (ține de gust): fundalul estompat din modul „fit” e o mărire mare a centrului
+cadrului și poate ieși ca pete de culoare; încadrarea schimbă des modul la emisiunile cu tăieturi rapide.

@@ -76,6 +76,57 @@ def test_umple_goluri_fara_goluri_nu_cheama_modelul(monkeypatch):
     assert model.apel is None
 
 
+def test_umple_goluri_arunca_buclele_si_reteta(monkeypatch):
+    _zone(monkeypatch, [(0.0, 8.0)])
+    model = _Model([
+        _seg(" din, din, din, din, din.", [("din,", 1.0 + i * 0.2, 1.1 + i * 0.2, 0.95)
+                                          for i in range(5)]),
+        _seg(" Să vedem la următoarea mea rețetă!", [("Să", 3.0, 3.1, 0.9),
+                                                     ("vedem", 3.2, 3.4, 0.9)]),
+        _seg(" Hai acasă", [("Hai", 5.0, 5.2, 0.9), ("acasă", 5.3, 5.7, 0.9)]),
+    ])
+    rez = transcriere.umple_goluri(model, np.zeros(SR * 8, np.float32), [], 0.0, "ro", 5)
+    assert [w["t"] for w in rez] == ["Hai", "acasă"]
+
+
+def test_repetitiv_nu_atinge_vorbirea_reala():
+    assert transcriere.repetitiv("din, din, din, din, din.")
+    assert not transcriere.repetitiv("Nu, nu. Nu, nu.")
+    assert not transcriere.repetitiv("Bă, eram sigur. Bă, eram sigur.")
+
+
+def test_transcrierea_fina_e_conditionata_pe_textul_anterior(monkeypatch, tmp_path):
+    # fara conditionare promptul (diacritice) se pierde dupa primele 30 s si, unde vorbesc
+    # mai multi, textul iese fara diacritice/punctuatie
+    apeluri = []
+
+    class M:
+        def transcribe(self, audio, **kw):
+            apeluri.append(kw)
+            return iter([]), SimpleNamespace(language="ro", language_probability=1.0)
+
+    monkeypatch.setattr(transcriere, "_obtine_model", lambda p: (M(), {**p, "beam": 5}))
+    monkeypatch.setattr(transcriere, "_audio", lambda *a, **k: np.zeros(SR * 5, np.float32))
+    monkeypatch.setattr(transcriere.hardware, "profil_whisper",
+                        lambda t, rapid=False: {"model": t["model"], "dispozitiv": "cpu",
+                                                "tip": "int8", "fire": 1, "beam": 5})
+    cfg = {"transcriere": {"model": "large-v3-turbo", "umple_goluri": False}}
+    sursa = tmp_path / "a.mp4"
+    transcriere.transcrie(sursa, cfg, "ro", prompt="Context.")
+    transcriere.transcrie(sursa, cfg, "ro", prompt="Context.", rapid=True)
+    assert apeluri[0]["condition_on_previous_text"] is True
+    assert apeluri[0]["initial_prompt"] == "Context."
+    assert apeluri[1]["condition_on_previous_text"] is False
+
+
+def test_umple_goluri_ignora_cuvintele_izolate(monkeypatch):
+    _zone(monkeypatch, [(0.0, 8.0)])
+    model = _Model([_seg(" my", [("my", 2.0, 2.2, 0.9)]),
+                    _seg(" Hai acasă", [("Hai", 5.0, 5.2, 0.9), ("acasă", 5.3, 5.7, 0.9)])])
+    rez = transcriere.umple_goluri(model, np.zeros(SR * 8, np.float32), [], 0.0, "ro", 5)
+    assert [w["t"] for w in rez] == ["Hai", "acasă"]
+
+
 def test_motiv_fara_nvenc_driver_vechi():
     from clipbot import hardware
     err = ("[h264_nvenc @ 0x1] Driver does not support the required nvenc API version. "

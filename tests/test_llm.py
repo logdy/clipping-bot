@@ -169,6 +169,15 @@ class TestTitluDescriere(unittest.TestCase):
         self.assertEqual(d["hashtaguri"], ["#bani", "#mindset"])
         self.assertEqual(d["cuvinte_cheie"], ["bani"])
 
+    def test_hashtag_din_cifre_si_titlu_cu_suma_gresita_se_arunca(self):
+        r = {"titlu": "Luptă pentru €15.60", "descriere": "Două fete în bunker 🔥",
+             "hashtaguri": ["#156015", "#bunker", "#top10"], "cuvinte_cheie": []}
+        with mock.patch.object(llm, "disponibil", return_value="m"),                 mock.patch.object(llm, "cheama_json", return_value=r):
+            d = llm.titlu_descriere("Două fete în bunker", "ro", "Bunker pentru €15,600")
+        self.assertEqual(d["titlu"], "")
+        self.assertEqual(d["descriere"], "Două fete în bunker 🔥")
+        self.assertEqual(d["hashtaguri"], ["#bunker", "#top10"])
+
 
 if __name__ == "__main__":
     unittest.main()
