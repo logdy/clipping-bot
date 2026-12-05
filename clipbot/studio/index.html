@@ -171,6 +171,18 @@
     padding: 2px 7px; border-radius: 6px; color: #cbd5e1;
   }
   .wow-reason { font-size: 0.8rem; color: #a5b4fc; font-weight: 500; }
+  .nou-badge {
+    position: absolute; top: 42px; left: 10px;
+    background: #16a34a; color: #fff; font-weight: 800; font-size: 0.74rem;
+    padding: 3px 9px; border-radius: 999px; letter-spacing: 0.03em;
+  }
+  .clip-card.e-nou { border-color: rgba(34, 197, 94, 0.7); }
+  .clip-time { font-size: 0.76rem; color: #cbd5e1; }
+  .clip-time.nou { color: #4ade80; font-weight: 700; }
+  .sort-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+    gap: 8px; margin-top: 12px; font-size: 0.82rem; color: var(--muted);
+  }
 
   .post-section {
     background: var(--bg); border: 1px solid var(--border);
@@ -1015,6 +1027,7 @@ function randeazaListaProiecte() {
         <span>${p.platforma === 'liber' ? '⚡ Proiect' : '💰 Campanie'}</span>
         <strong>${p.numar_clipuri} clipuri</strong>
       </div>
+      ${p.ultimul_clip ? `<div class="proj-meta"><span>🕒 ultimul: ${dataOra(p.ultimul_clip)}</span>${p.clipuri_noi ? `<span style="color:#4ade80;font-weight:700;">🆕 ${p.clipuri_noi} noi</span>` : ''}</div>` : ''}
     </div>
   `).join('');
 }
@@ -1026,6 +1039,25 @@ function etichetaMod(lista) {
   if (lista.includes('stream')) return '🎮 Stream';
   if (lista.includes('crop')) return '👤 Crop Față';
   return '🖼️ Fit';
+}
+
+// "azi, 21:14" / "ieri, 09:05" / "3 dec 2026, 18:40" din secunde Unix
+function dataOra(sec) {
+  if (!sec) return '';
+  const d = new Date(sec * 1000), azi = new Date();
+  const ora = d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  const zi = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dif = Math.round((zi(azi) - zi(d)) / 86400000);
+  if (dif === 0) return `azi, ${ora}`;
+  if (dif === 1) return `ieri, ${ora}`;
+  return d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' }) + `, ${ora}`;
+}
+
+let ORDINE_CLIPURI = localStorage.getItem('ordineClipuri') || 'noi';
+function schimbaOrdinea(v) {
+  ORDINE_CLIPURI = v;
+  localStorage.setItem('ordineClipuri', v);
+  randeazaClipuriProiectActiv();
 }
 
 function mmss(s) {
@@ -1084,6 +1116,17 @@ function randeazaClipuriProiectActiv() {
           <button class="btn btn-primary" onclick="adaugaSiGenereazaInStudio('${escAttr(p.id)}')">🚀 Generează Clipuri Noi</button>
         </div>
       </div>
+      ${p.clipuri.length ? `
+      <div class="sort-bar">
+        <span>${p.ultimul_clip ? `🕒 Ultimul clip făcut: <strong style="color:#e2e8f0;">${dataOra(p.ultimul_clip)}</strong>` : ''}
+          ${p.clipuri_noi ? ` · <strong style="color:#4ade80;">🆕 ${p.clipuri_noi} din ultima generare</strong> (marcate cu NOU)` : ''}</span>
+        <label>Ordine:
+          <select class="input" style="width:auto;padding:4px 8px;" onchange="schimbaOrdinea(this.value)">
+            <option value="noi" ${ORDINE_CLIPURI === 'noi' ? 'selected' : ''}>🆕 Cele mai noi primele</option>
+            <option value="wow" ${ORDINE_CLIPURI === 'wow' ? 'selected' : ''}>🔥 Scor WOW</option>
+          </select>
+        </label>
+      </div>` : ''}
     </div>
   `;
 
@@ -1092,19 +1135,27 @@ function randeazaClipuriProiectActiv() {
     return;
   }
 
-  grid.innerHTML = p.clipuri.map(c => {
+  const scorWow = c => c.scor_wow || Math.min(99, Math.round((c.scor || 12) * 5));
+  const ordonate = p.clipuri.slice().sort((a, b) => ORDINE_CLIPURI === 'wow'
+    ? scorWow(b) - scorWow(a)
+    : (b.creat || 0) - (a.creat || 0) || b.numar - a.numar);
+  grid.innerHTML = ordonate.map(c => {
     const wow = c.scor_wow || Math.min(99, Math.round((c.scor || 12) * 5));
     const descText = c.descriere_text || c.hook || '';
     const tagsStr = (c.hashtaguri || []).join(' ');
 
     return `
-      <div class="clip-card">
+      <div class="clip-card ${c.nou ? 'e-nou' : ''}">
         <div class="video-wrap">
           <video src="${c.url_video}" controls preload="metadata" playsinline></video>
           <span class="wow-badge">🔥 WOW ${wow}/100</span>
+          ${c.nou ? '<span class="nou-badge">🆕 NOU</span>' : ''}
           <span class="mode-badge">${etichetaMod(c.incadrare)} · ${c.durata}s</span>
         </div>
         <div class="clip-body">
+          <div class="clip-time ${c.nou ? 'nou' : ''}" title="${c.creat_estimat ? 'Clip făcut înainte ca botul să salveze ora: arăt ultima modificare a fișierului' : 'Când a fost generat clipul'}">
+            🕒 clip_${String(c.numar).padStart(2, '0')} · ${c.creat_estimat ? 'modificat' : 'creat'} ${dataOra(c.creat)}
+          </div>
           <div class="score-pills">
             ${c.scor_hook ? `<span>Hook ${c.scor_hook}</span>` : ''}
             ${c.scor_continut ? `<span>Conținut ${c.scor_continut}</span>` : ''}

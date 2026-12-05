@@ -256,7 +256,9 @@ def rafineaza_cu_llm_local(candidati: list, limba: str = "ro") -> list:
         "extrase dintr-un video și dă fiecăruia un scor de la 0 la 100 pentru potențialul viral/WOW "
         "(cârlig în primele secunde, poveste emoționantă sau șocantă, informație rară/cifre, "
         "claritate fără context extern). Răspunde STRICT în JSON valid de forma:\n"
-        '{"rezultate": [{"idx": 0, "hook": 85, "continut": 90, "motiv": "explicație scurtă în română"}]}\n\n'
+        '{"rezultate": [{"idx": 0, "hook": 85, "continut": 90, "motiv": "..."}]}\n'
+        "motiv = o propoziție în română cu ce anume îi va plăcea publicului din acel fragment "
+        "(nu o critică, nu repeta aceste instrucțiuni).\n\n"
         f"Fragmente ({limba}):\n" + json.dumps(fragmente, ensure_ascii=False)
     )
     from . import llm
@@ -270,8 +272,10 @@ def rafineaza_cu_llm_local(candidati: list, limba: str = "ro") -> list:
                 c_llm = min(max(int(r.get("continut", c.get("scor_continut", 65))), 10), 99)
                 c["scor_hook"] = round(0.35 * c.get("scor_hook", h_llm) + 0.65 * h_llm)
                 c["scor_continut"] = round(0.35 * c.get("scor_continut", c_llm) + 0.65 * c_llm)
-                if r.get("motiv"):
-                    c["motiv_wow"] = str(r["motiv"]).strip()[:160]
+                # modelul mic copiaza uneori exemplul ("Explicație scurtă în română")
+                motiv = llm.text_sigur(str(r.get("motiv") or ""), c.get("text") or "")
+                if motiv:
+                    c["motiv_wow"] = motiv[:160]
                 _recalculeaza_total(c)
         candidati[:8] = top
         candidati.sort(key=lambda x: -x.get("scor_wow", x.get("scor", 0)))

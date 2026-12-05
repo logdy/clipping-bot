@@ -209,3 +209,38 @@ def test_lucrarile_grele_ruleaza_pe_rand():
         _t.sleep(0.05)
     assert maxim[0] == 1
     assert all(server._JOBS[j]["status"] == "gata" for j in (j1, j2, j3))
+
+
+def test_clipurile_din_ultimul_lot_sunt_marcate_noi():
+    from clipbot.studio import server
+    cl = [{"numar": 1, "creat": 1000, "lot": 900}, {"numar": 2, "creat": 1100, "lot": 900},
+          {"numar": 3, "creat": 9000, "lot": 8000}, {"numar": 4, "creat": 9500, "lot": 8000}]
+    server.marcheaza_noi(cl)
+    assert [c["nou"] for c in cl] == [False, False, True, True]
+
+
+def test_clipurile_vechi_fara_lot_se_grupeaza_dupa_pauza():
+    from clipbot.studio import server
+    # 3 clipuri vechi facute ieri, apoi 2 azi la cateva minute distanta
+    cl = [{"numar": n, "creat": t} for n, t in
+          ((1, 1000), (2, 1300), (3, 1600), (4, 90000), (5, 90400))]
+    server.marcheaza_noi(cl)
+    assert [c["nou"] for c in cl] == [False, False, False, True, True]
+
+
+def test_ora_clipului_vine_din_creat_sau_din_fisier(tmp_path):
+    from clipbot.studio import server
+    mp4 = tmp_path / "clip_01.mp4"
+    mp4.write_bytes(b"x")
+    assert server._timp_clip({"creat": 123}, mp4) == (123, False)
+    t, estimat = server._timp_clip({}, mp4)
+    assert estimat and t == int(mp4.stat().st_mtime)
+
+
+def test_retranscrierea_de_dinainte_nu_e_luata_drept_lot_nou():
+    from clipbot.studio import server
+    # cazul real: 15 clipuri re-randate 20:30-20:37, apoi 5 generate 20:57-21:12
+    vechi = [{"numar": n, "creat": 73800 + n * 28} for n in range(1, 16)]
+    noi = [{"numar": 15 + k, "creat": 75420 + k * 220} for k in range(1, 6)]
+    server.marcheaza_noi(vechi + noi)
+    assert [c["numar"] for c in vechi + noi if c["nou"]] == [16, 17, 18, 19, 20]

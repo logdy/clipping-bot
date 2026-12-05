@@ -94,5 +94,11 @@ de test: ~10 min pentru 3 clipuri, fără erori; split3 cu fețe reale arată co
   AI cu ≥3 cifre („#156015”) se aruncă. Motivul WOW se cere ca „ce îi va plăcea publicului”.
 - **Lucrările din Studio rulau în paralel** (Whisper + AI de 2 ori în 6 GB, același `clipuri.json`):
   acum `server._LUCRU_GREU` le pune la coadă, cu mesajul „În așteptare…”.
+- **Data/ora clipurilor:** fiecare clip nou are `creat` (secunde Unix) și `lot` (pornirea rulării) în
+  `clipuri.json`; re-randarea/retranscrierea nu le schimbă. Studio arată ora pe fiecare card, „NOU” pe
+  ultimul lot (`server.marcheaza_noi`) și ordinea „Cele mai noi” / „Scor WOW”. Clipurile vechi fără
+  `creat` arată „modificat <ora MP4>” și se grupează după pauze > 10 min.
+- Textul-model venea și din `analiza_wow.rafineaza_cu_llm_local` (exemplul din prompt); filtrat tot cu
+  `llm.text_sigur`.
 Rămas, neschimbat (ține de gust): fundalul estompat din modul „fit” e o mărire mare a centrului
 cadrului și poate ieși ca pete de culoare; încadrarea schimbă des modul la emisiunile cu tăieturi rapide.

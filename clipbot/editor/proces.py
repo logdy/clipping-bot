@@ -8,6 +8,7 @@
 - Include functie de re-randare interactiva pentru Studio Web (cuvinte, trim start/end, stil,
   incadrare)."""
 import json
+import time
 from pathlib import Path
 
 from .. import store
@@ -201,6 +202,7 @@ class _Lucru:
         self.recs = (json.loads(self.jurnal.read_text(encoding="utf-8"))
                      if self.jurnal.exists() else {})
         self._cb = progres_cb
+        self.lot = int(time.time())    # toate clipurile facute in aceasta rulare (pentru "NOU")
         self.titlu_sursa = ""          # titlul videoului: ajuta Whisper la nume si subiect
 
     def progres(self, pct: int, mesaj: str) -> None:
@@ -286,6 +288,8 @@ class _Lucru:
             "scor": c["scor"],
             "bucati": [list(b) for b in bucati],
             "text": c["text"],
+            "creat": int(time.time()),     # data si ora crearii; re-randarea nu o schimba
+            "lot": self.lot,
             **meta_wow,
             **(extra or {}),
         }
