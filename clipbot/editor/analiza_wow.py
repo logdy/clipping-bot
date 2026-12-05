@@ -40,6 +40,35 @@ HOOK_PUTERNIC_RO = (
     "uite", "stii", "nimeni", "niciodat", "secret", "adevar", "greseal",
     "motivul", "singurul", "imagineaza", "asculta", "atentie", "jur",
 )
+# Reactii puternice si miza concreta: ce avea clipul cel mai bun din OpusClip (anunt de premiu
+# + "Doamne!") si ii lipsea celui mai slab (barfa cu intrebari de complezenta, fara miza).
+REACTIE_RO = ("doamne", "uau", "wow", "vai", "aoleu", "incredibil", "felicit", "bravo", "socat",
+              "nebun", "nu pot sa cred", "ce tare", "oh my")
+REACTIE_EN = ("oh my", "wow", "omg", "no way", "insane", "unbelievable", "congrat", "holy")
+MIZA_RO = ("castig", "premi", "masin", "bani", "euro", "lei", "milio", "concurs", "elimin",
+           "pariu", "provoc", "cadou", "pierd", "recompens", "salariu", "datori")
+# Indemnuri/regulament de concurs ("postati cu hashtag-ul...", "abonati-va"): nu sunt WOW
+INDEMN = ("hashtag", "aboneaz", "abonat", "posteaz", "postat", "like", "link", "descriere",
+          "comentari", "urmariti", "distribui", "regulament", "subscribe", "follow", "comment")
+MIZA_EN = ("won", "win", "prize", "car", "money", "dollar", "million", "contest", "eliminat",
+           "bet", "challenge", "gift", "lose", "lost", "reward", "salary", "debt")
+
+
+RUBRICA_WOW = (
+    "Judecă DOAR conținutul (ce se spune și se întâmplă), nu popularitatea. Scor MARE: anunț sau "
+    "întâmplare surprinzătoare chiar în prima frază, miză concretă (premiu, bani, mașină, provocare, "
+    "eliminare), reacție emoțională puternică, ironie sau răsturnare de situație, acțiune. Scor MIC "
+    "(sub 50): conversație banală sau bârfă fără miză, întrebări de complezență („ce să zic?”, „ce "
+    "părere ai?”), replici scurte care nu duc nicăieri, fără poantă sau concluzie, reclame sau anunțuri de "
+    "concurs."
+)
+
+
+def _are(tokens: list, radacini: tuple) -> int:
+    text = " " + " ".join(tokens) + " "
+    return sum(1 for r in radacini if (" " + r) in text)
+
+
 HOOK_PUTERNIC_EN = (
     "look", "watch", "nobody", "never", "biggest", "worst", "best", "when", "if", "how",
     "why", "secret", "truth", "mistake", "reason", "imagine", "listen", "wait",
@@ -183,27 +212,64 @@ def scor_narativ_local(cuvinte_seg: list, limba: str = "ro") -> dict:
 
     hook = 48.0
     motive = []
+    rea_rad = REACTIE_RO if lb == "ro" else REACTIE_EN
+    miza_rad = MIZA_RO if lb == "ro" else MIZA_EN
+    fraze_t = [f.strip() for f in re.split(r"(?<=[.!?])\s+", text_complet) if f.strip()]
+    intrebari = sum(1 for f in fraze_t if f.endswith("?"))
+    # barfa / intrebari de complezenta: multe intrebari, nicio miza, nicio reactie
+    reactii = _are(tokens, rea_rad)
+    miza = _are(tokens, miza_rad)
+    indemn = _are(tokens, INDEMN) >= 2
+    if indemn:
+        miza = 0          # "premiul" unui concurs de postari e reclama, nu miza in poveste
+    taclale = len(fraze_t) >= 4 and intrebari / len(fraze_t) >= 0.3 and not miza and not reactii
+
     if any(any(p.startswith(r) for r in hook_rad) for p in primele):
         hook += 22.0
         motive.append("cârlig direct în primele 3s")
-    if "?" in " ".join(raw_words[:12]):
+    if _are(primele, rea_rad):
+        hook += 18.0
+        motive.append("reacție puternică din prima secundă")
+    if fraze_t and fraze_t[0].endswith("!") or "!" in " ".join(raw_words[:6]):
+        hook += 8.0
+    if _are(tokens[:14], miza_rad):
+        hook += 12.0
+        motive.append("miză concretă din start")
+    prima_intrebare = fraze_t[0] if fraze_t and fraze_t[0].endswith("?") else ""
+    if prima_intrebare and len(prima_intrebare.split()) >= 5 and not taclale:
         hook += 14.0
         motive.append("întrebare care deschide curiozitatea")
-    if any(re.search(r"\d", w) for w in raw_words[:10]):
-        hook += 14.0
+    if any(re.search(r"\d", w) for w in raw_words[:10]) and _are(tokens[:14], miza_rad):
+        hook += 8.0
     if primele and primele[0] in ("si", "deci", "pai", "iar", "and", "so", "well"):
         hook -= 15.0
+    if taclale:
+        hook -= 10.0
+    if indemn:
+        hook -= 10.0
 
     # 2. Evaluare CONTINUT WOW (cifre concrete, poveste/emotie, contrast/rasturnare)
     continut = 42.0
-    nr_cifre = sum(1 for w in raw_words if re.search(r"\d", w))
+    # numere diferite (aceeasi varsta repetata de 3 ori nu e "detaliu concret")
+    nr_cifre = len({re.sub(r"\D", "", w) for w in raw_words if re.search(r"\d", w)})
     unitati = sum(1 for t in tokens if any(t.startswith(u) for u in (
         "euro", "lei", "ron", "mii", "milio", "kg", "kilogram", "ani", "procent", "ora", "ore",
         "dollar", "million", "thousand", "percent", "years"
     )))
     if nr_cifre or unitati:
-        continut += min(18.0, (nr_cifre + unitati) * 7.0)
+        continut += min(18.0, nr_cifre * 4.0 + unitati * 7.0)
         motive.append("detalii/cifre concrete")
+
+    if miza:
+        continut += min(15.0, miza * 6.0)
+        if "miză concretă din start" not in motive:
+            motive.append("miză concretă (premiu/bani/provocare)")
+    if reactii:
+        continut += min(10.0, reactii * 5.0)
+    if taclale:
+        continut -= 16.0
+    if indemn:
+        continut -= 22.0
 
     lovituri_poveste = sum(1 for t in tokens if any(t.startswith(r) for r in pov_rad))
     if lovituri_poveste:
@@ -255,9 +321,12 @@ def rafineaza_cu_llm_local(candidati: list, limba: str = "ro") -> list:
         "Ești un editor profesionist de Shorts/Reels/TikTok. Evaluează următoarele fragmente "
         "extrase dintr-un video și dă fiecăruia un scor de la 0 la 100 pentru potențialul viral/WOW "
         "(cârlig în primele secunde, poveste emoționantă sau șocantă, informație rară/cifre, "
-        "claritate fără context extern). Răspunde STRICT în JSON valid de forma:\n"
-        '{"rezultate": [{"idx": 0, "hook": 85, "continut": 90, "motiv": "..."}]}\n'
-        "motiv = o propoziție în română cu ce anume îi va plăcea publicului din acel fragment "
+        "claritate fără context extern). " + RUBRICA_WOW + " Răspunde STRICT în JSON valid de forma:\n"
+        '{"rezultate": [{"idx": 0, "hook": 0-100, "continut": 0-100, "motiv": "..."}, '
+        '{"idx": 1, "hook": 0-100, "continut": 0-100, "motiv": "..."}]}\n'
+        f"Pune în listă CÂTE UN obiect pentru FIECARE fragment (idx de la 0 la {len(fragmente) - 1}), "
+        "inclusiv pentru cele slabe, cu scor mic.\n"
+        "motiv =o propoziție în română cu ce anume îi va plăcea publicului din acel fragment "
         "(nu o critică, nu repeta aceste instrucțiuni).\n\n"
         f"Fragmente ({limba}):\n" + json.dumps(fragmente, ensure_ascii=False)
     )
@@ -270,8 +339,8 @@ def rafineaza_cu_llm_local(candidati: list, limba: str = "ro") -> list:
                 r = harta[idx]
                 h_llm = min(max(int(r.get("hook", c.get("scor_hook", 65))), 10), 99)
                 c_llm = min(max(int(r.get("continut", c.get("scor_continut", 65))), 10), 99)
-                c["scor_hook"] = round(0.35 * c.get("scor_hook", h_llm) + 0.65 * h_llm)
-                c["scor_continut"] = round(0.35 * c.get("scor_continut", c_llm) + 0.65 * c_llm)
+                c["scor_hook"] = round(0.5 * c.get("scor_hook", h_llm) + 0.5 * h_llm)   # AI-ul mic variaza: regulile stabilizeaza
+                c["scor_continut"] = round(0.5 * c.get("scor_continut", c_llm) + 0.5 * c_llm)
                 # modelul mic copiaza uneori exemplul ("Explicație scurtă în română")
                 motiv = llm.text_sigur(str(r.get("motiv") or ""), c.get("text") or "")
                 if motiv:
@@ -290,7 +359,7 @@ def _recalculeaza_total(c: dict) -> dict:
     aud = c.get("scor_audio", 55)
     viz = c.get("scor_vizual", 55)
     heat = c.get("caldura")
-    total = 0.28 * hook + 0.34 * cont + 0.22 * aud + 0.16 * viz
+    total = 0.32 * hook + 0.40 * cont + 0.18 * aud + 0.10 * viz   # continutul conteaza cel mai mult
     if heat is not None:
         total = 0.92 * total + 0.08 * (heat * 100.0)   # Most replayed e doar bonus mic optional!
     c["scor_wow"] = int(round(min(max(total, 10.0), 99.0)))

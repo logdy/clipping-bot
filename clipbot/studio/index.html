@@ -1053,10 +1053,11 @@ function dataOra(sec) {
   return d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' }) + `, ${ora}`;
 }
 
-let ORDINE_CLIPURI = localStorage.getItem('ordineClipuri') || 'noi';
+// implicit: cele mai bune (WOW) primele; clipurile noi au oricum eticheta NOU
+let ORDINE_CLIPURI = localStorage.getItem('ordineClipuri2') || 'wow';
 function schimbaOrdinea(v) {
   ORDINE_CLIPURI = v;
-  localStorage.setItem('ordineClipuri', v);
+  localStorage.setItem('ordineClipuri2', v);
   randeazaClipuriProiectActiv();
 }
 
@@ -1122,8 +1123,9 @@ function randeazaClipuriProiectActiv() {
           ${p.clipuri_noi ? ` · <strong style="color:#4ade80;">🆕 ${p.clipuri_noi} din ultima generare</strong> (marcate cu NOU)` : ''}</span>
         <label>Ordine:
           <select class="input" style="width:auto;padding:4px 8px;" onchange="schimbaOrdinea(this.value)">
+            <option value="wow" ${ORDINE_CLIPURI === 'wow' ? 'selected' : ''}>🔥 Scor WOW (cele mai bune primele)</option>
+            <option value="hook" ${ORDINE_CLIPURI === 'hook' ? 'selected' : ''}>🪝 Hook (cel mai tare început)</option>
             <option value="noi" ${ORDINE_CLIPURI === 'noi' ? 'selected' : ''}>🆕 Cele mai noi primele</option>
-            <option value="wow" ${ORDINE_CLIPURI === 'wow' ? 'selected' : ''}>🔥 Scor WOW</option>
           </select>
         </label>
       </div>` : ''}
@@ -1136,9 +1138,12 @@ function randeazaClipuriProiectActiv() {
   }
 
   const scorWow = c => c.scor_wow || Math.min(99, Math.round((c.scor || 12) * 5));
-  const ordonate = p.clipuri.slice().sort((a, b) => ORDINE_CLIPURI === 'wow'
-    ? scorWow(b) - scorWow(a)
-    : (b.creat || 0) - (a.creat || 0) || b.numar - a.numar);
+  const recent = (a, b) => (b.creat || 0) - (a.creat || 0) || b.numar - a.numar;
+  const hook = c => c.scor_hook || 0;
+  const ordonate = p.clipuri.slice().sort((a, b) =>
+    ORDINE_CLIPURI === 'wow' ? scorWow(b) - scorWow(a) || hook(b) - hook(a) || recent(a, b)
+    : ORDINE_CLIPURI === 'hook' ? hook(b) - hook(a) || scorWow(b) - scorWow(a) || recent(a, b)
+    : recent(a, b));
   grid.innerHTML = ordonate.map(c => {
     const wow = c.scor_wow || Math.min(99, Math.round((c.scor || 12) * 5));
     const descText = c.descriere_text || c.hook || '';

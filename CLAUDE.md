@@ -43,6 +43,17 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   subtitrările” de pe card (`/api/missions/<id>/clips/<n>/subtitrari` → `proces.seteaza_subtitrari`)
   re-randează clipul. Clipurile vechi fără cheie rămân cu subtitrări. `.srt` și `.words.json` se scriu
   oricum (transcrierea contează în continuare pentru alegerea momentelor WOW).
+- **WOW doar din conținut, nu din YouTube** (5 dec 2026, cererea utilizatorului): graficul „Most
+  replayed” nu mai contează (`[selectie] most_replayed = false`, golit în `proces.mod_rapid`).
+  Calibrat pe 2 clipuri OpusClip din aceeași emisiune (cel mai bine notat: anunț „Doamne! ați câștigat
+  un Mercedes” + ironia „mi s-a stricat mașina” + joc cu tequila; cel mai slab: bârfă cu „ce să zic?”,
+  „ce părere ai?”, „am 28”). Reguli noi în `analiza_wow.scor_narativ_local`: reacție puternică în
+  prima secundă (`REACTIE_RO`), miză concretă (`MIZA_RO`: premiu, bani, mașină, provocare),
+  penalizare pentru „taclale” (≥30% întrebări, fără miză și fără reacție), același număr repetat nu
+  mai umflă scorul. Înainte: slab 64 > bun 59; acum bun 78, slab 46 (cu AI local: 80 vs 52–59).
+  `RUBRICA_WOW` intră în ambele prompturi AI; AI-ul mic nota doar primul fragment, acum i se cere
+  explicit câte un scor pentru fiecare. AI-ul mic variază mult între rulări (bun: 80 sau 43), deci scorul AI se amestecă 50/50 cu regulile. Anunțurile de concurs/îndemnurile („postați cu hashtag-ul”) se penalizează (`INDEMN`). Ponderi WOW: hook .32, conținut .40, voce .18, imagine .10.
+  Studio ordonează implicit după WOW (apoi Hook); opțiuni „Hook” și „Cele mai noi”.
 
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).
