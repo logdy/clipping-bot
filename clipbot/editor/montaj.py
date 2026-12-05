@@ -201,3 +201,31 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
             raise EroareClip("Randarea nu a produs fișierul.")
         partial.replace(iesire)
     return round(total, 2)
+
+
+def arde_pe_clip(intrare: Path, cuvinte: list, bucati: list, durata: float, iesire: Path,
+                 cfg: dict) -> None:
+    """Arde subtitrarile (si titlul hook) peste un clip deja randat FARA subtitrari. Merge si
+    fara videoul sursa (ex. pe calculatorul unde sursele nu s-au sincronizat)."""
+    v = cfg["video"]
+    intrare, iesire = Path(intrare).resolve(), Path(iesire).resolve()
+    with tempfile.TemporaryDirectory(prefix="clipbot_") as t:
+        temp = Path(t)
+        shutil.copytree(ASSETS / "fonts", temp / "fonts")
+        cfg_sub = {**cfg, "subtitrari": {**cfg["subtitrari"],
+                                         "y": pozitie_subtitrare(bucati, cfg)}}
+        subtitrari.scrie(temp / "subs.ass", cuvinte, durata, cfg_sub)
+        partial = iesire.with_name(iesire.stem + ".partial.mp4")
+
+        def ruleaza(cu_gpu: bool):
+            ffmpeg("-y", "-i", intrare, "-vf", "ass=subs.ass:fontsdir=fonts",
+                   *hardware.argumente_encodare_video(v, gpu=cu_gpu), "-pix_fmt", "yuv420p",
+                   "-c:a", "copy", "-movflags", "+faststart", partial, cwd=temp)
+
+        try:
+            ruleaza(hardware.suporta_nvenc())
+        except EroareClip:
+            ruleaza(False)
+        if not partial.exists():
+            raise EroareClip("Nu am putut arde subtitrările pe clip.")
+        partial.replace(iesire)

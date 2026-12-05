@@ -313,6 +313,8 @@ def lista_proiecte_cu_clipuri() -> list:
                 **r,
                 # sursa (raw) nu se sincronizeaza intre calculatoare: fara ea clipul nu se mai poate edita
                 "sursa_ok": proces._rezolva_sursa(folder, r.get("fisier_sursa") or "").is_file(),
+                # copie fara subtitrari (pusa cand s-au ars subtitrarile fara sursa): se pot scoate
+                "are_curat": (folder / "output" / f"clip_{n:02}.curat.mp4").exists(),
                 "descriere_text": desc_text,
                 "hashtaguri": tags,
                 "descriere": postare_completa,
@@ -1066,7 +1068,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             mid = urllib.parse.unquote(m_clip.group(1))
             n = int(m_clip.group(2))
             out = store.MISIUNI / mid / "output"
-            for ext in (".mp4", ".words.json", ".srt", ".txt"):
+            for ext in (".mp4", ".curat.mp4", ".words.json", ".srt", ".txt"):
                 f = out / f"clip_{n:02}{ext}"
                 if f.exists():
                     f.unlink()
