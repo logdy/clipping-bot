@@ -8,6 +8,7 @@
 - Include functie de re-randare interactiva pentru Studio Web (cuvinte, trim start/end, stil,
   incadrare)."""
 import json
+import time
 from pathlib import Path
 
 from .. import store
@@ -283,6 +284,7 @@ class _Lucru:
             "sursa_start": round(offset + origine, 2),
             "sursa_end": round(offset + intervale[-1][1], 2),
             "offset_sursa": round(offset, 2),
+            "creat": int(time.time()),
             "scor": c["scor"],
             "bucati": [list(b) for b in bucati],
             "text": c["text"],

@@ -271,13 +271,15 @@ def lista_proiecte_cu_clipuri() -> list:
                 "url_download": f"/media/{m['id']}/clip_{n:02}.mp4?download=1",
                 "marime_mb": round(mp4.stat().st_size / (1024 * 1024), 2),
                 **r,
+                # clipurile facute inainte de aceasta versiune nu au "creat": luam data fisierului
+                "creat": int(r.get("creat") or mp4.stat().st_mtime),
                 # sursa (raw) nu se sincronizeaza intre calculatoare: fara ea clipul nu se mai poate edita
                 "sursa_ok": proces._rezolva_sursa(folder, r.get("fisier_sursa") or "").is_file(),
                 "descriere_text": desc_text,
                 "hashtaguri": tags,
                 "descriere": postare_completa,
             })
-        clipuri.sort(key=lambda c: -(c.get("scor_wow") or (c.get("scor", 0) * 5)))
+        clipuri.sort(key=lambda c: -c["creat"])        # cele mai noi primele
         rezultat.append({
             "id": m["id"],
             "titlu": m.get("titlu") or m["id"],
@@ -297,10 +299,12 @@ def lista_proiecte_cu_clipuri() -> list:
             "glosar": m.get("glosar") or [],
             "cerinte": m.get("cerinte") or [],
             "materiale": m.get("materiale") or [],
-            "modificat": int(cale_m.stat().st_mtime),
+            # ordinea proiectelor: dupa cel mai nou clip (proiectele fara clipuri: dupa creare)
+            "modificat": max([c["creat"] for c in clipuri] or [int(cale_m.stat().st_mtime)]),
             "numar_clipuri": len(clipuri),
             "clipuri": clipuri,
         })
+    rezultat.sort(key=lambda x: -x["modificat"])      # proiectul cu cel mai nou clip primul
     return rezultat
 
 

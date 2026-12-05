@@ -170,6 +170,11 @@
     background: var(--bg); border: 1px solid var(--border);
     padding: 2px 7px; border-radius: 6px; color: #cbd5e1;
   }
+  .nou-badge {
+    position: absolute; top: 48px; left: 10px;
+    background: #16a34a; color: #fff; font-weight: 800; font-size: 0.78rem;
+    padding: 3px 10px; border-radius: 999px; letter-spacing: 0.05em;
+  }
   .wow-reason { font-size: 0.8rem; color: #a5b4fc; font-weight: 500; }
 
   .post-section {
@@ -1028,6 +1033,14 @@ function etichetaMod(lista) {
   return '🖼️ Fit';
 }
 
+function dataOra(sec) {
+  const d = new Date(sec * 1000);
+  const azi = new Date();
+  const ora = d.toLocaleTimeString('ro-RO', {hour: '2-digit', minute: '2-digit'});
+  if (d.toDateString() === azi.toDateString()) return `azi, ${ora}`;
+  return d.toLocaleDateString('ro-RO', {day: 'numeric', month: 'short'}) + `, ${ora}`;
+}
+
 function mmss(s) {
   s = Math.max(0, Math.floor(Number(s || 0)));
   const m = Math.floor(s / 60), r = s % 60;
@@ -1092,8 +1105,11 @@ function randeazaClipuriProiectActiv() {
     return;
   }
 
+  const celMaiNou = Math.max(...p.clipuri.map(c => c.creat || 0));
   grid.innerHTML = p.clipuri.map(c => {
     const wow = c.scor_wow || Math.min(99, Math.round((c.scor || 12) * 5));
+    // NOU = clipurile din ultima rulare (facute in ultimele 3 ore fata de cel mai nou clip) si din ultimele 24h
+    const nou = c.creat && (Date.now() / 1000 - c.creat < 86400) && (celMaiNou - c.creat < 3 * 3600);
     const descText = c.descriere_text || c.hook || '';
     const tagsStr = (c.hashtaguri || []).join(' ');
 
@@ -1103,6 +1119,7 @@ function randeazaClipuriProiectActiv() {
           <video src="${c.url_video}" controls preload="metadata" playsinline></video>
           <span class="wow-badge">🔥 WOW ${wow}/100</span>
           <span class="mode-badge">${etichetaMod(c.incadrare)} · ${c.durata}s</span>
+          ${nou ? '<span class="nou-badge">NOU</span>' : ''}
         </div>
         <div class="clip-body">
           <div class="score-pills">
@@ -1111,6 +1128,7 @@ function randeazaClipuriProiectActiv() {
             ${c.scor_audio ? `<span>Audio ${c.scor_audio}</span>` : ''}
             ${c.scor_vizual ? `<span>Vizual ${c.scor_vizual}</span>` : ''}
             <span>⏱ ${mmss(c.sursa_start)}–${mmss(c.sursa_end)}</span>
+            ${c.creat ? `<span title="Când a fost făcut clipul">📅 ${dataOra(c.creat)}</span>` : ''}
           </div>
           ${c.motiv_wow ? `<div class="wow-reason">✨ ${esc(c.motiv_wow)}</div>` : ''}
 
