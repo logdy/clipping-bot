@@ -165,6 +165,9 @@
     color: #e2e8f0; font-size: 0.72rem; padding: 3px 8px; border-radius: 999px;
   }
   .clip-body { padding: 14px; display: flex; flex-direction: column; gap: 9px; flex: 1; }
+  .wow-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0; }
+  .wow-tags span { background: rgba(236, 72, 153, 0.14); border: 1px solid rgba(236, 72, 153, 0.35);
+    color: #fbcfe8; border-radius: 999px; padding: 2px 9px; font-size: 0.74rem; font-weight: 600; }
   .score-pills { display: flex; flex-wrap: wrap; gap: 5px; font-size: 0.72rem; }
   .score-pills span {
     background: var(--bg); border: 1px solid var(--border);
@@ -1053,10 +1056,11 @@ function dataOra(sec) {
   return d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' }) + `, ${ora}`;
 }
 
-let ORDINE_CLIPURI = localStorage.getItem('ordineClipuri') || 'noi';
+// implicit: cele mai bune (WOW) primele; clipurile noi au oricum eticheta NOU
+let ORDINE_CLIPURI = localStorage.getItem('ordineClipuri2') || 'wow';
 function schimbaOrdinea(v) {
   ORDINE_CLIPURI = v;
-  localStorage.setItem('ordineClipuri', v);
+  localStorage.setItem('ordineClipuri2', v);
   randeazaClipuriProiectActiv();
 }
 
@@ -1122,8 +1126,9 @@ function randeazaClipuriProiectActiv() {
           ${p.clipuri_noi ? ` · <strong style="color:#4ade80;">🆕 ${p.clipuri_noi} din ultima generare</strong> (marcate cu NOU)` : ''}</span>
         <label>Ordine:
           <select class="input" style="width:auto;padding:4px 8px;" onchange="schimbaOrdinea(this.value)">
+            <option value="wow" ${ORDINE_CLIPURI === 'wow' ? 'selected' : ''}>🔥 Scor WOW (cele mai bune primele)</option>
+            <option value="hook" ${ORDINE_CLIPURI === 'hook' ? 'selected' : ''}>🪝 Hook (cel mai tare început)</option>
             <option value="noi" ${ORDINE_CLIPURI === 'noi' ? 'selected' : ''}>🆕 Cele mai noi primele</option>
-            <option value="wow" ${ORDINE_CLIPURI === 'wow' ? 'selected' : ''}>🔥 Scor WOW</option>
           </select>
         </label>
       </div>` : ''}
@@ -1136,9 +1141,12 @@ function randeazaClipuriProiectActiv() {
   }
 
   const scorWow = c => c.scor_wow || Math.min(99, Math.round((c.scor || 12) * 5));
-  const ordonate = p.clipuri.slice().sort((a, b) => ORDINE_CLIPURI === 'wow'
-    ? scorWow(b) - scorWow(a)
-    : (b.creat || 0) - (a.creat || 0) || b.numar - a.numar);
+  const recent = (a, b) => (b.creat || 0) - (a.creat || 0) || b.numar - a.numar;
+  const hook = c => c.scor_hook || 0;
+  const ordonate = p.clipuri.slice().sort((a, b) =>
+    ORDINE_CLIPURI === 'wow' ? scorWow(b) - scorWow(a) || hook(b) - hook(a) || recent(a, b)
+    : ORDINE_CLIPURI === 'hook' ? hook(b) - hook(a) || scorWow(b) - scorWow(a) || recent(a, b)
+    : recent(a, b));
   grid.innerHTML = ordonate.map(c => {
     const wow = c.scor_wow || Math.min(99, Math.round((c.scor || 12) * 5));
     const descText = c.descriere_text || c.hook || '';
@@ -1159,10 +1167,12 @@ function randeazaClipuriProiectActiv() {
           <div class="score-pills">
             ${c.scor_hook ? `<span>Hook ${c.scor_hook}</span>` : ''}
             ${c.scor_continut ? `<span>Conținut ${c.scor_continut}</span>` : ''}
+            ${c.scor_retentie ? `<span title="Cât îi ține pe oameni până la final (început, mijloc, final, poantă)">Reținere ${c.scor_retentie}</span>` : ''}
             ${c.scor_audio ? `<span>Audio ${c.scor_audio}</span>` : ''}
             ${c.scor_vizual ? `<span>Vizual ${c.scor_vizual}</span>` : ''}
             <span>⏱ ${mmss(c.sursa_start)}–${mmss(c.sursa_end)}</span>
           </div>
+          ${(c.etichete_wow || []).length ? `<div class="wow-tags">${c.etichete_wow.map(e => `<span>${esc(e)}</span>`).join('')}</div>` : ''}
           ${c.motiv_wow ? `<div class="wow-reason">✨ ${esc(c.motiv_wow)}</div>` : ''}
 
           <!-- SECTIUNE DEDICATA DESCRIERE + HASHTAGURI -->

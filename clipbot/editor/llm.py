@@ -201,6 +201,11 @@ def bucati_transcript(cuvinte: list, fr: list, minute: float = 7.0, suprapunere:
     return bucati
 
 
+def _rubrica() -> str:
+    from .analiza_wow import RUBRICA_WOW
+    return RUBRICA_WOW
+
+
 def _prompt_momente(linii: list, k: int, dmin: float, dmax: float, limba: str,
                     cerinta: str) -> str:
     cer = (f'\nUtilizatorul cere: «{cerinta.strip()}». Alege DOAR momente relevante pentru '
@@ -219,6 +224,7 @@ def _prompt_momente(linii: list, k: int, dmin: float, dmax: float, limba: str,
         "3. O singură idee sau poveste, cu context suficient cât să fie interesantă; preferă "
         "momentele cu emoție, surpriză, informație rară, conflict sau umor.\n"
         "4. Momentele nu se suprapun. Fără politică, religie, reclame.\n"
+        "5. " + _rubrica() + "\n"
         f"{cer}\n"
         "Răspunde STRICT în JSON de forma:\n"
         '{"momente":[{"start_id":12,"end_id":31,"hook":0-100,"flux":0-100,"valoare":0-100,'

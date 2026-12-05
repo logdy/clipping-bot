@@ -278,7 +278,7 @@ class _Lucru:
         meta_wow = {
             k: c.get(k) for k in ("scor_wow", "scor_hook", "scor_continut",
                                   "scor_audio", "scor_vizual", "scor_context", "scor_flux",
-                                  "motiv_wow")
+                                  "motiv_wow", "scor_retentie", "etichete_wow")
             if c.get(k) is not None
         }
         rec = {
@@ -406,6 +406,10 @@ def _afiseaza_sectiuni(sectiuni: list) -> None:
 def mod_rapid(L: _Lucru, url: str, titlu: str, numar: int) -> int:
     L.progres(8, "1/4 Scanez materialul online (subtitrări + analiză prosodică a vocii)...")
     sc = scanare.scaneaza(L.mid, url, limba=L.m.get("limba") or "auto", cu_energie=True)
+    if not L.cfg["selectie"].get("most_replayed", False):
+        # WOW-ul se judeca doar pe continut (text, voce, imagine), nu pe cate vizionari a avut
+        # zona pe YouTube
+        sc = {**sc, "heatmap": []}
     tema = L.m.get("tema")
     if tema in (None, "auto"):
         tema = detecteaza_tema(sc["titlu"], sc.get("categorii", []), sc.get("taguri", []))
