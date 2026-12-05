@@ -340,7 +340,9 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
             ser_viz = analiza_wow.analizeaza_vizual_rapid(sursa, s["end"] - s["start"])
         pref = s.get("preferat")
         pref_rel = (pref[0] - offset, pref[1] - offset) if pref else None
-        alese = selectie.alege(cuvinte, L.scfg, 1, sari_inceput=0, sari_final=0,
+        # clipurile deja facute (si cele din aceasta rulare), in timpul sectiunii descarcate
+        ocup_rel = [(a - offset, b - offset) for a, b in L.ocupate(cheie)]
+        alese = selectie.alege(cuvinte, L.scfg, 1, ocupate=ocup_rel, sari_inceput=0, sari_final=0,
                                fara_margini=not pref, serie_audio=ser_aud,
                                serie_vizual=ser_viz, cu_llm=not pref, preferat=pref_rel)
         if not alese:
@@ -403,6 +405,18 @@ def _afiseaza_sectiuni(sectiuni: list) -> None:
               + (", ".join(semne) if semne else f"scor {s['scor']}") + ")", flush=True)
 
 
+def _fara_momente(L: _Lucru, durata: float, ocupate: list) -> str:
+    """Mesaj pe intelesul utilizatorului: de ce nu mai incape niciun clip si ce poate schimba."""
+    folosit = sum(b - a for a, b in ocupate)
+    pr = round(100 * folosit / durata) if durata else 0
+    mesaj = (f"Nu mai găsesc momente noi în acest material: {len(ocupate)} clipuri acoperă deja "
+             f"~{pr}% din el, iar între ele nu mai încape un clip de minim "
+             f"{int(L.scfg['durata_min'])} s.")
+    if L.scfg.get("cerinta"):
+        mesaj += f" Am căutat și după cerința «{L.scfg['cerinta']}»."
+    return mesaj + " Încearcă o durată minimă mai mică (de ex. 30-90) sau alt video."
+
+
 def mod_rapid(L: _Lucru, url: str, titlu: str, numar: int) -> int:
     L.progres(8, "1/4 Scanez materialul online (subtitrări + analiză prosodică a vocii)...")
     sc = scanare.scaneaza(L.mid, url, limba=L.m.get("limba") or "auto", cu_energie=True)
@@ -447,7 +461,7 @@ def mod_rapid(L: _Lucru, url: str, titlu: str, numar: int) -> int:
     sectiuni = selectie.alege_sectiuni(sc, numar + 3, L.ocupate(sc["id"]), cfg=L.scfg,
                                        cu_llm=not momente, momente_llm=momente)
     if not sectiuni:
-        raise EroareClip("Nu mai găsesc momente noi în acest material.")
+        raise EroareClip(_fara_momente(L, sc["durata"], L.ocupate(sc["id"])))
     _afiseaza_sectiuni(sectiuni)
 
     def pregateste(s, pct):

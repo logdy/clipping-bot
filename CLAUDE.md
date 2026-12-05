@@ -64,6 +64,17 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   - Pe texte de test (fără voce/imagine): explicație plictisitoare 42, bârfă 73, premiu Mercedes 76,
     ceartă picantă 79. Etichetele (🍵 🌶️ 🔥 🤯 💔 😂 🧲 📈) se salvează în `etichete_wow` și apar pe card.
   - Studio ordonează implicit după WOW (apoi Hook); opțiuni „Hook” și „Cele mai noi”.
+- **„Încă clipuri” dădea „Nu mai găsesc momente noi”** (5 dec 2026; emisiune de 59 min cu 21 de
+  clipuri, durată 60-200 s, cerință „fata blondă numită "maya"”). Trei cauze, toate reparate:
+  1. qwen3:4b răspunde des cu UN moment (`{"start_id":..}`), nu `{"momente":[..]}`: se pierdeau 10 din
+     11 părți. `llm.lista_momente` acceptă toate formele.
+  2. `_ajusteaza` lungea momentul la durata minimă doar înainte, peste clipurile făcute. Acum ocolește
+     `ocupate` (crește înapoi când înainte e ocupat).
+  3. Distanța obligatorie față de clipurile făcute era 15-20 s și ferestrele regulilor de 110 s: nu
+     mai încăpea nimic. Acum `selectie.liber` cu `DISTANTA = 3` s peste tot, fereastra se scurtează la
+     durata minimă când nu încape, iar selecția fină primește `ocupate` (nu mai poate suprapune).
+  Fără AI, numele din cerință (ghilimele / majusculă; „maya” → „maia”, și genitivul „Maiei”) urcă
+  zonele în care apar (`chei_cerinta`). Mesajul de eroare spune acum cât din material e folosit.
 
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).

@@ -237,16 +237,23 @@ def _prompt_momente(linii: list, k: int, dmin: float, dmax: float, limba: str,
         + "\n".join(linii))
 
 
-def _ajusteaza(cuvinte: list, fr: list, a: int, b: int, dmin: float, dmax: float):
+def _ajusteaza(cuvinte: list, fr: list, a: int, b: int, dmin: float, dmax: float,
+               ocupate=()):
     """Aduce fereastra de fraze [a..b] in [dmin, dmax] fara sa taie un gand: extinde cu fraze
-    daca e prea scurta, retrage finalul (pe fraza inchisa) daca e prea lunga. None = nu se poate."""
+    daca e prea scurta, retrage finalul (pe fraza inchisa) daca e prea lunga. None = nu se poate.
+    Nu se extinde peste clipurile deja facute (`ocupate`): daca inainte e ocupat, creste inapoi."""
+    from .selectie import liber
+
     def dur(x, y):
         return cuvinte[fr[y][1]]["e"] - cuvinte[fr[x][0]]["s"]
 
+    def ok(x, y):
+        return liber(cuvinte[fr[x][0]]["s"], cuvinte[fr[y][1]]["e"], ocupate)
+
     while dur(a, b) < dmin and (b + 1 < len(fr) or a > 0):
-        if b + 1 < len(fr) and dur(a, b + 1) <= dmax:
+        if b + 1 < len(fr) and dur(a, b + 1) <= dmax and ok(a, b + 1):
             b += 1
-        elif a > 0 and dur(a - 1, b) <= dmax:
+        elif a > 0 and dur(a - 1, b) <= dmax and ok(a - 1, b):
             a -= 1
         else:
             break
@@ -295,6 +302,24 @@ def _int(v, implicit=60) -> int:
         return implicit
 
 
+def lista_momente(r) -> list:
+    """Raspunsul AI-ului mic vine in mai multe forme: {"momente": [...]}, un singur moment
+    {"start_id": ..} sau direct o lista. Inainte se citea doar prima forma si se pierdeau
+    aproape toate momentele (10 din 11 parti la o emisiune de o ora)."""
+    if isinstance(r, list):
+        return [m for m in r if isinstance(m, dict)]
+    if not isinstance(r, dict):
+        return []
+    if "start_id" in r:
+        return [r]
+    for cheie in ("momente", "moments", "rezultate", "clipuri"):
+        if isinstance(r.get(cheie), list):
+            return [m for m in r[cheie] if isinstance(m, dict)]
+        if isinstance(r.get(cheie), dict):
+            return [r[cheie]]
+    return []
+
+
 def momente(cuvinte: list, cfg: dict, n: int, ocupate=(), cerinta: str = "",
             serie_audio: list = None, limba: str = "ro", progres=None) -> list:
     """Momente alese de LLM, cele mai bune primele:
@@ -319,14 +344,14 @@ def momente(cuvinte: list, cfg: dict, n: int, ocupate=(), cerinta: str = "",
                 linii.append(f"#{i} [{_mmss(cuvinte[fr[i][0]]['s'])}] {text[:420]}")
             r = cheama_json(_prompt_momente(linii, max(min(n, 4), 2), dmin, dmax, limba, cerinta),
                             model, pastreaza=True)
-            for m in (r or {}).get("momente") or []:
+            for m in lista_momente(r):
                 try:
                     i0, i1 = int(m["start_id"]), int(m["end_id"])
                 except (KeyError, TypeError, ValueError):
                     continue
                 if not (a <= i0 <= i1 <= b):
                     continue
-                aj = _ajusteaza(cuvinte, fr, i0, i1, dmin, dmax)
+                aj = _ajusteaza(cuvinte, fr, i0, i1, dmin, dmax, ocupate)
                 if not aj:
                     continue
                 i0, i1 = aj
@@ -354,8 +379,7 @@ def momente(cuvinte: list, cfg: dict, n: int, ocupate=(), cerinta: str = "",
     gasite.sort(key=lambda x: -x["scor"])
     alese = []
     for m in gasite:
-        liber = all(m["end"] + 15 < o[0] or m["start"] > o[1] + 15
-                    for o in list(ocupate) + [(x["start"], x["end"]) for x in alese])
+        liber = selectie.liber(m["start"], m["end"], list(ocupate) + [(x["start"], x["end"]) for x in alese])
         if liber:
             alese.append(m)
     return alese[:max(n, 1)]
