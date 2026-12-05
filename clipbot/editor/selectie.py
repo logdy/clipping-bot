@@ -226,6 +226,7 @@ def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
     cand["scor"] = round(cand["scor"] + 0.5 * q, 2)
     cand["scor_wow"] = int(round(min(max(cand["scor_wow"] + 0.6 * q, 10), 99)))
     cand["scor_context"] = int(round(min(max(60 + 2.5 * q, 5), 99)))
+    cand["ajustare_wow"] = round(cand["scor_wow"] - analiza_wow.total_componente(cand), 1)
     if motive_q:
         cand["motiv_wow"] = " + ".join(
             [cand.get("motiv_wow", "")] + [m for m in motive_q if m not in cand.get("motiv_wow", "")]
@@ -233,7 +234,7 @@ def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
     return cand
 
 
-def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=90, sari_final=60,
+def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=0, sari_final=0,
           fara_margini: bool = False, serie_audio: list = None,
           serie_vizual: list = None, cu_llm: bool = False, preferat: tuple = None) -> list:
     """Alege cele mai captivante n momente complete din cuvinte.
@@ -261,6 +262,7 @@ def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=90, sari_fi
                         iou = _iou((c["start"], c["end"]), preferat)
                         c["scor"] = round(c["scor"] + 16 * iou, 2)
                         c["scor_wow"] = int(min(c["scor_wow"] + 12 * iou, 99))
+                        c["ajustare_wow"] = round(c.get("ajustare_wow", 0) + 12 * iou, 1)
                         c["iou_llm"] = round(iou, 2)
                     candidati.append(c)
     if preferat:
@@ -383,8 +385,10 @@ def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margin
     cuv, heat, durata = scan.get("cuvinte") or [], scan.get("heatmap") or [], scan["durata"]
     energie = scan.get("energie") or []
     vizual = scan.get("vizual") or []
-    sari_inceput = min(90, durata * 0.06) if sari_inceput is None else sari_inceput
-    sari_final = min(45, durata * 0.04) if sari_final is None else sari_final
+    # tot episodul intra in cautare (si "cold open"-ul de la inceput, adesea cel mai tare moment);
+    # reclamele si indemnurile de la final scad oricum din scor (retentie.INDEMN)
+    sari_inceput = 0.0 if sari_inceput is None else sari_inceput
+    sari_final = 0.0 if sari_final is None else sari_final
     lungime = min(lungime, max(durata - sari_inceput - sari_final, 10))
     candidati, t = [], sari_inceput
     chei = chei_cerinta(cfg.get("cerinta", ""))
@@ -420,10 +424,6 @@ def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margin
                     serie_audio=energie, serie_vizual=vizual, caldura=caldura
                 )
                 cand["scor"] = round(cand["scor"] + scor_lex * 0.5, 2)
-            if chei:
-                # cerinta utilizatorului ("momente cu Maya") fara AI: zonele unde apare numele urca
-                cand["potriviri"] = potriviri_cerinta(bucata, chei)
-                cand["scor"] = round(cand["scor"] + 6 * min(cand["potriviri"], 3), 2)
             else:
                 # Fara text (doar semnal audio/vizual/heatmap)
                 scor_s = 0.0
@@ -436,6 +436,10 @@ def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margin
                 cand["scor"] = round(scor_s, 2)
                 cand["scor_wow"] = int(round(min(max(35 + scor_s * 2.2, 15), 98)))
                 cand["motiv_wow"] = "Vârf intens de reacție audio/vizuală"
+            if chei:
+                # cerinta utilizatorului ("momente cu Maya") fara AI: zonele unde apare numele urca
+                cand["potriviri"] = potriviri_cerinta(bucata, chei)
+                cand["scor"] = round(cand["scor"] + 6 * min(cand["potriviri"], 3), 2)
             candidati.append(cand)
         t += 5
 

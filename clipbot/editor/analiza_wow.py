@@ -204,54 +204,90 @@ def ollama_activ() -> tuple:
     return (llm._modele_instalate() is not None), model
 
 
+LITERE = "ABCDEFGH"
+
+
+def note_din_clasament(clasament: list, n: int) -> dict:
+    """{idx: nota 40-95} din ordinea data de AI (primul = cel mai bun). Literele lipsa sau
+    inventate se ignora; mai putin de 2 litere valide = nu e un clasament."""
+    vazute = []
+    for x in clasament or []:
+        lit = str(x).strip().upper()[:1]
+        if lit in LITERE[:n] and lit not in vazute:
+            vazute.append(lit)
+    if len(vazute) < min(n, 2):
+        return {}
+    pas = 55.0 / max(len(vazute) - 1, 1)
+    return {LITERE.index(l): round(95 - pas * poz) for poz, l in enumerate(vazute)}
+
+
 def rafineaza_cu_llm_local(candidati: list, limba: str = "ro") -> list:
-    """Daca Ollama local are un model instalat, re-evalueaza semantic top candidati (100% offline)
-    si descarca imediat modelul din VRAM la ultimul apel (keep_alive=0)."""
+    """Daca Ollama local are un model instalat, AI-ul COMPARA candidatii intre ei (ii ordoneaza de
+    la cel mai bun la cel mai slab) si descarca modelul din VRAM (keep_alive=0).
+    Ordonarea, nu notele: qwen3:4b copia notele din exemplul promptului (0 sau 55 la toate), iar
+    un clasament nu are ce copia si e exact comparatia de care e nevoie."""
     from . import llm
     model = llm.disponibil()
     if not model or not candidati:
         return candidati
 
     top = candidati[:8]
-    fragmente = [
-        {"idx": idx, "durata_s": round(c.get("durata") or (c["end"] - c["start"]), 1),
-         "text": (c.get("text") or "")[:650]}
-        for idx, c in enumerate(top)
+    # ordine amestecata (fix, ca rezultatul sa fie repetabil): daca AI-ul intoarce exact ordinea
+    # in care le-a primit, nu a comparat nimic si se ignora
+    import random
+    prezentare = list(range(len(top)))
+    random.Random(len(top) * 7919 + sum(len(c.get("text") or "") for c in top)).shuffle(prezentare)
+    fragmente = [   # litera = pozitia in lista trimisa (A = primul aratat), nu indexul real
+        {"id": LITERE[poz], "durata_s": round(top[idx].get("durata") or
+                                              (top[idx]["end"] - top[idx]["start"]), 1),
+         "text": (top[idx].get("text") or "")[:650]}
+        for poz, idx in enumerate(prezentare)
     ]
+    litere = ", ".join(LITERE[:len(top)])
     prompt = (
-        "Ești un editor profesionist de Shorts/Reels/TikTok. Evaluează următoarele fragmente "
-        "extrase dintr-un video și dă fiecăruia un scor de la 0 la 100 pentru potențialul viral/WOW "
-        "(cârlig în primele secunde, poveste emoționantă sau șocantă, informație rară/cifre, "
-        "claritate fără context extern). " + RUBRICA_WOW + " Răspunde STRICT în JSON valid de forma:\n"
-        '{"rezultate": [{"idx": 0, "hook": 0-100, "continut": 0-100, "motiv": "..."}, '
-        '{"idx": 1, "hook": 0-100, "continut": 0-100, "motiv": "..."}]}\n'
-        f"Pune în listă CÂTE UN obiect pentru FIECARE fragment (idx de la 0 la {len(fragmente) - 1}), "
-        "inclusiv pentru cele slabe, cu scor mic.\n"
-        "motiv =o propoziție în română cu ce anume îi va plăcea publicului din acel fragment "
-        "(nu o critică, nu repeta aceste instrucțiuni).\n\n"
+        "Ești un editor profesionist de Shorts/Reels/TikTok. Compară fragmentele de mai jos, "
+        "extrase dintr-un video, și ordonează-le de la cel mai bun la cel mai slab ca potențial "
+        "viral/WOW (cârlig, poveste, emoție, surpriză, final cu poantă, se înțelege fără context). "
+        + RUBRICA_WOW + "\n"
+        f"Răspunde STRICT în JSON: {{\"clasament\": [toate literele {litere}, în ordine, "
+        "cel mai bun primul], \"motive\": {\"<litera>\": \"o propoziție în română cu ce anume "
+        "îi va plăcea publicului din acel fragment\"}}\n\n"
         f"Fragmente ({limba}):\n" + json.dumps(fragmente, ensure_ascii=False)
     )
-    from . import llm
     date = llm.cheama_json(prompt, model, pastreaza=False, max_tokeni=700, timeout=60,
-                           schema=llm.SCHEMA_WOW)
+                           schema=llm.schema_clasament(LITERE[:len(top)])) or {}
     try:
-        harta = {int(x["idx"]): x for x in ((date or {}).get("rezultate") or []) if "idx" in x}
+        if "clasament" in date:
+            note_poz = note_din_clasament(date.get("clasament"), len(top))   # pe pozitii aratate
+            ordine = sorted(note_poz, key=lambda k: -note_poz[k])
+            if len(top) >= 3 and ordine == list(range(len(ordine))):
+                note_poz = {}   # a repetat ordinea primita (A, B, C...): nu a comparat nimic
+            note = {prezentare[p]: v for p, v in note_poz.items()}
+            motive_ai = {prezentare[LITERE.index(str(k).strip().upper()[:1])]: v
+                         for k, v in (date.get("motive") or {}).items()
+                         if str(k).strip().upper()[:1] in LITERE[:len(top)]}
+        else:   # forma veche {"rezultate": [{idx, hook, continut, motiv}]}
+            harta = scoruri_ai_valide(date.get("rezultate") or [], len(top))
+            note = {i: (int(r["hook"]), int(r["continut"])) for i, r in harta.items()}
+            motive_ai = {i: r.get("motiv") for i, r in harta.items()}
         for idx, c in enumerate(top):
-            if idx in harta:
-                r = harta[idx]
-                h_llm = min(max(int(r.get("hook", c.get("scor_hook", 65))), 10), 99)
-                c_llm = min(max(int(r.get("continut", c.get("scor_continut", 65))), 10), 99)
-                c["scor_hook"] = round(0.5 * c.get("scor_hook", h_llm) + 0.5 * h_llm)   # AI-ul mic variaza: regulile stabilizeaza
+            if idx in note:
+                h_llm, c_llm = (note[idx], note[idx]) if isinstance(note[idx], int) else note[idx]
+                h_llm, c_llm = min(max(h_llm, 10), 99), min(max(c_llm, 10), 99)
+                # AI-ul mic variaza: regulile stabilizeaza (50/50)
+                c["scor_hook"] = round(0.5 * c.get("scor_hook", h_llm) + 0.5 * h_llm)
                 c["scor_continut"] = round(0.5 * c.get("scor_continut", c_llm) + 0.5 * c_llm)
-                # modelul mic copiaza uneori exemplul ("Explicație scurtă în română")
-                motiv = llm.text_sigur(str(r.get("motiv") or ""), c.get("text") or "")
-                alte = [x.get("text") or "" for k, x in enumerate(top) if k != idx]
-                if motiv and motiv_potrivit(motiv, c.get("text") or "", alte):
-                    c["motiv_wow"] = motiv[:160]
+                c["loc_ai"] = sorted(note, key=lambda k: -(note[k] if isinstance(note[k], int)
+                                                           else sum(note[k]))).index(idx) + 1
                 _recalculeaza_total(c)
+            # modelul mic copiaza uneori exemplul ("Explicație scurtă în română")
+            motiv = llm.text_sigur(str(motive_ai.get(idx) or ""), c.get("text") or "")
+            alte = [x.get("text") or "" for k, x in enumerate(top) if k != idx]
+            if motiv and motiv_potrivit(motiv, c.get("text") or "", alte):
+                c["motiv_wow"] = motiv[:160]
         candidati[:8] = top
         candidati.sort(key=lambda x: -x.get("scor_wow", x.get("scor", 0)))
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, AttributeError):
         pass
     return candidati
 
@@ -269,7 +305,8 @@ def motiv_potrivit(motiv: str, text: str, alte_texte: list) -> bool:
     return all(propriu >= len(m & _radacini_motiv(t)) for t in alte_texte)
 
 
-def _recalculeaza_total(c: dict) -> dict:
+def total_componente(c: dict) -> float:
+    """WOW din componente (fara ajustarile structurale ale selectiei)."""
     hook = c.get("scor_hook", 60)
     cont = c.get("scor_continut", 60)
     aud = c.get("scor_audio", 55)
@@ -280,6 +317,33 @@ def _recalculeaza_total(c: dict) -> dict:
     total = 0.25 * hook + 0.30 * cont + 0.20 * ret + 0.15 * aud + 0.10 * viz
     if heat is not None:
         total = 0.92 * total + 0.08 * (heat * 100.0)   # Most replayed e doar bonus mic optional!
+    return total
+
+
+def scoruri_ai_valide(rezultate: list, n: int) -> dict:
+    """{idx: rezultat} doar daca AI-ul a dat note reale. Modelul mic copia exemplul din prompt
+    ("hook": 0-100 -> 0 la toate) si, amestecat 50/50 cu regulile, tragea toate clipurile la ~50:
+    clasamentul final ajungea aleator. Note 0 / lipsa / aceleasi la toate = se ignora AI-ul."""
+    harta = {}
+    for x in rezultate:
+        try:
+            idx, h, c = int(x["idx"]), int(x["hook"]), int(x["continut"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if 0 <= idx < n and 1 <= h <= 100 and 1 <= c <= 100:
+            harta[idx] = x
+    note = {(int(x["hook"]), int(x["continut"])) for x in harta.values()}
+    if len(harta) >= 3 and len(note) == 1:
+        return {}                     # aceeasi nota peste tot = a copiat exemplul, nu a judecat
+    return harta
+
+
+def _recalculeaza_total(c: dict) -> dict:
+    """Refaca WOW-ul dupa ce s-au schimbat componentele (scor AI, voce...). `ajustare_wow` = ce a
+    adaugat selectia peste componente (inceput/final pe idee intreaga, potrivirea cu momentul AI),
+    ca sa nu se piarda la recalculare."""
+    total = total_componente(c) + c.get("ajustare_wow", 0.0)
+    c["wow_brut"] = round(total, 1)
     c["scor_wow"] = int(round(min(max(total, 10.0), 99.0)))
     c["scor"] = round(c["scor_wow"] / 5.0, 2)          # compatibil cu pragul intern (PRAG=3.0)
     return c
@@ -296,6 +360,7 @@ def imbogateste_candidat(c: dict, cuvinte_seg: list, limba: str = "ro",
     c["scor_hook"] = nar["hook"]
     c["scor_continut"] = nar["continut"]
     c["scor_retentie"] = nar.get("retentie", 50)
+    c["scor_final"] = nar.get("final", 50)
     c["etichete_wow"] = nar.get("etichete", [])
     c["scor_audio"] = int(round(35 + 64 * a_val)) if a_val is not None else 58
     c["scor_vizual"] = int(round(35 + 64 * v_val)) if v_val is not None else 58
