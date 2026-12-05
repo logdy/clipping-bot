@@ -55,6 +55,9 @@ def test_buton_studio_comuta_si_salveaza(tmp_path, monkeypatch):
     primite = []
     monkeypatch.setattr(proces, "_Lucru", L)
     monkeypatch.setattr(proces, "_raport", lambda *a: None)
+    sursa = tmp_path / "sursa.mp4"
+    sursa.write_bytes(b"x")
+    monkeypatch.setattr(proces, "_rezolva_sursa", lambda *a: sursa)
     monkeypatch.setattr(proces, "_finalizeaza",
                         lambda f, n, rec, m, cfg: primite.append(rec["subtitrari_pe_video"]) or rec)
     proces.seteaza_subtitrari("m", 3, True)
@@ -65,3 +68,35 @@ def test_buton_studio_comuta_si_salveaza(tmp_path, monkeypatch):
     assert salvat["3"]["creat"] == 1
     with pytest.raises(Exception):
         proces.seteaza_subtitrari("m", 9, True)
+
+
+def test_fara_sursa_arde_peste_clip_si_scoate_inapoi(tmp_path, monkeypatch):
+    """Pe calculatorul fara videoul sursa: subtitrarile se ard peste MP4, iar copia curata le
+    poate scoate inapoi."""
+    out = tmp_path / "output"
+    out.mkdir()
+    (out / "clip_03.mp4").write_bytes(b"curat")
+    (out / "clip_03.words.json").write_text("[]", encoding="utf-8")
+    recs = {"3": {"subtitrari_pe_video": False, "bucati": [[0, 5, "crop", 0]], "durata": 5,
+                  "fisier_sursa": "raw/lipsa.mp4"}}
+
+    class L:
+        folder = tmp_path
+        jurnal = tmp_path / "clipuri.json"
+        m, cfg = {}, {"subtitrari": {}}
+
+        def __init__(self, mid):
+            self.recs = recs
+            self.out = out
+
+    monkeypatch.setattr(proces, "_Lucru", L)
+    monkeypatch.setattr(proces, "_raport", lambda *a: None)
+    monkeypatch.setattr(proces, "_finalizeaza", lambda *a: pytest.fail("nu are sursa"))
+    monkeypatch.setattr(proces.montaj, "arde_pe_clip",
+                        lambda intrare, cuv, b, d, iesire, cfg: iesire.write_bytes(b"cu subtitrari"))
+    proces.seteaza_subtitrari("m", 3, True)
+    assert (out / "clip_03.mp4").read_bytes() == b"cu subtitrari"
+    assert (out / "clip_03.curat.mp4").read_bytes() == b"curat"
+    proces.seteaza_subtitrari("m", 3, False)
+    assert (out / "clip_03.mp4").read_bytes() == b"curat"
+    assert recs["3"]["subtitrari_pe_video"] is False

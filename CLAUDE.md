@@ -41,7 +41,10 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   le dublează cu ElevenLabs, care pune propriile subtitrări. `[subtitrari] pe_video = false`; fiecare
   clip nou are `subtitrari_pe_video` în `clipuri.json`. Butonul „➕ Adaugă subtitrări / ➖ Scoate
   subtitrările” de pe card (`/api/missions/<id>/clips/<n>/subtitrari` → `proces.seteaza_subtitrari`)
-  re-randează clipul. Clipurile vechi fără cheie rămân cu subtitrări. `.srt` și `.words.json` se scriu
+  re-randează clipul. Fără sursă pe acest calculator (sursele nu se sincronizează PC ↔ laptop) butonul
+  „💬 Adaugă subtitrări pe video” (galben) arde subtitrările peste MP4-ul curat
+  (`montaj.arde_pe_clip`) și păstrează `clip_XX.curat.mp4`, ca „Scoate” să-l pună la loc; o randare
+  din sursă șterge copia. Înainte butonul era ascuns la „Sursă lipsă” (utilizatorul nu-l găsea). Clipurile vechi fără cheie rămân cu subtitrări. `.srt` și `.words.json` se scriu
   oricum (transcrierea contează în continuare pentru alegerea momentelor WOW).
 - **WOW = reținere pentru tinerii din România (<25 ani, care dau scroll), doar din conținut**
   (5 dec 2026, cererea utilizatorului). Graficul YouTube „Most replayed” NU contează

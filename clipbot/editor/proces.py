@@ -8,6 +8,7 @@
 - Include functie de re-randare interactiva pentru Studio Web (cuvinte, trim start/end, stil,
   incadrare)."""
 import json
+import shutil
 import time
 from pathlib import Path
 
@@ -141,6 +142,7 @@ def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict,
     if are_y_manual:
         y_fix = cfg_r["subtitrari"]["y"]
         cfg_r = {**cfg_r, "subtitrari": {**cfg_r["subtitrari"], "y": y_fix}}
+    baza.with_suffix(".curat.mp4").unlink(missing_ok=True)
     print(f"   randez clip_{n:02}.mp4 (Single-Pass)...", flush=True)
     rec["durata"] = montaj.randeaza(sursa, bucati, cuvinte, baza.with_suffix(".mp4"), cfg_r, info)
     subtitrari.srt(baza.with_suffix(".srt"), cuvinte, cfg_r)
@@ -645,6 +647,33 @@ def refa(mid: str, n: int) -> Path:
     return _raport(L.folder, L.recs)
 
 
+def _subtitrari_fara_sursa(L, n: int, rec: dict) -> dict:
+    """Sursa (raw) nu e pe acest calculator (nu se sincronizeaza): subtitrarile se ard direct peste
+    MP4-ul curat. Copia curata (clip_XX.curat.mp4) ramane, ca sa se poata scoate inapoi."""
+    baza = L.out / f"clip_{n:02}"
+    mp4, curat = baza.with_suffix(".mp4"), baza.with_suffix(".curat.mp4")
+    if rec["subtitrari_pe_video"]:
+        if not curat.exists():
+            if L.recs[str(n)].get("subtitrari_pe_video", True):
+                raise EroareClip("Clipul are deja subtitrări pe video.")
+            shutil.copy2(mp4, curat)
+        cuvinte = json.loads(baza.with_suffix(".words.json").read_text(encoding="utf-8-sig"))
+        cfg_r = _cfg_randare(L.cfg, L.m, rec)
+        if not bool((L.cfg.get("subtitrari") or {}).get("titlu_ecran", True)):
+            rec["titlu_ecran"] = ""
+        cfg_r = {**cfg_r, "titlu_ecran": rec.get("titlu_ecran") or "",
+                 "cuvinte_cheie": rec.get("cuvinte_cheie") or []}
+        print(f"   ard subtitrările peste clip_{n:02}.mp4 (sursa nu e pe acest calculator)...",
+              flush=True)
+        montaj.arde_pe_clip(curat, cuvinte, rec["bucati"], rec["durata"], mp4, cfg_r)
+    else:
+        if not curat.exists():
+            raise EroareClip("Ca să scot subtitrările am nevoie de videoul sursă, care nu e pe "
+                             "acest calculator. Fă asta pe calculatorul pe care ai creat clipul.")
+        shutil.copy2(curat, mp4)
+    return rec
+
+
 def seteaza_subtitrari(mid: str, n: int, pe_video: bool) -> dict:
     """Pune sau scoate subtitrarile (si titlul hook) arse pe video si re-randeaza clipul.
     Fisierul .srt se scrie oricum, ca sa poata fi folosit separat."""
@@ -654,7 +683,10 @@ def seteaza_subtitrari(mid: str, n: int, pe_video: bool) -> dict:
         raise EroareClip(f"Nu există clip_{n:02} în misiunea {mid}.")
     rec = dict(L.recs[cheie])
     rec["subtitrari_pe_video"] = bool(pe_video)
-    L.recs[cheie] = _finalizeaza(L.folder, n, rec, L.m, L.cfg)
+    if _rezolva_sursa(L.folder, rec.get("fisier_sursa") or "").is_file():
+        L.recs[cheie] = _finalizeaza(L.folder, n, rec, L.m, L.cfg)
+    else:
+        L.recs[cheie] = _subtitrari_fara_sursa(L, n, rec)
     _scrie_json(L.jurnal, L.recs)
     _raport(L.folder, L.recs)
     return L.recs[cheie]
