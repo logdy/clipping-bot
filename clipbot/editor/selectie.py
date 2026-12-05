@@ -12,7 +12,10 @@ FINAL_FRAZA = re.compile(r"[.!?…]$")
 
 PROFIL = {
     "gaming": {"penal_intrebare": 3, "cuv_pe_s": 0.7, "exclamatie": 2.0},
-    "implicit": {"penal_intrebare": 8, "cuv_pe_s": 1.2, "exclamatie": 0.5},
+    # business/podcast: multe intrebari = interviu fara raspuns. Divertisment (implicit): intrebarile
+    # de barfa ("ce-ai vorbit cu ea?") tin oamenii in clip, deci abia se penalizeaza.
+    "business": {"penal_intrebare": 8, "cuv_pe_s": 1.2, "exclamatie": 0.5},
+    "implicit": {"penal_intrebare": 1.5, "cuv_pe_s": 1.2, "exclamatie": 1.5},
 }
 
 
@@ -152,7 +155,10 @@ def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
     scor_baza -= 4 if not re.search(r"[.!]$", texte_fraze[-1].strip()) else 0
     scor_baza += pr["exclamatie"] * min(sum(w["t"].endswith("!") for w in bucata), 3)
     schimbari = sum(1 for w in bucata[1:] if w.get("v"))
-    scor_baza -= 4 * max(schimbari - 1, 0)
+    if pr is PROFIL["business"]:
+        scor_baza -= 4 * max(schimbari - 1, 0)
+    else:
+        scor_baza += min(schimbari, 6) * 0.8   # replici rapide intre oameni = ping-pong, tine atentia
     scor_baza -= 25 * sum(_potrivire(t, lex["umplutura"]) for t in tokens) / max(n, 1)
     scor_baza -= 40 * sum(w.get("p", 1) < 0.45 for w in bucata) / max(n, 1)
     scor_baza += 3 if 5 <= len(prima) <= 22 else -3

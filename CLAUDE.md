@@ -43,17 +43,27 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   subtitrările” de pe card (`/api/missions/<id>/clips/<n>/subtitrari` → `proces.seteaza_subtitrari`)
   re-randează clipul. Clipurile vechi fără cheie rămân cu subtitrări. `.srt` și `.words.json` se scriu
   oricum (transcrierea contează în continuare pentru alegerea momentelor WOW).
-- **WOW doar din conținut, nu din YouTube** (5 dec 2026, cererea utilizatorului): graficul „Most
-  replayed” nu mai contează (`[selectie] most_replayed = false`, golit în `proces.mod_rapid`).
-  Calibrat pe 2 clipuri OpusClip din aceeași emisiune (cel mai bine notat: anunț „Doamne! ați câștigat
-  un Mercedes” + ironia „mi s-a stricat mașina” + joc cu tequila; cel mai slab: bârfă cu „ce să zic?”,
-  „ce părere ai?”, „am 28”). Reguli noi în `analiza_wow.scor_narativ_local`: reacție puternică în
-  prima secundă (`REACTIE_RO`), miză concretă (`MIZA_RO`: premiu, bani, mașină, provocare),
-  penalizare pentru „taclale” (≥30% întrebări, fără miză și fără reacție), același număr repetat nu
-  mai umflă scorul. Înainte: slab 64 > bun 59; acum bun 78, slab 46 (cu AI local: 80 vs 52–59).
-  `RUBRICA_WOW` intră în ambele prompturi AI; AI-ul mic nota doar primul fragment, acum i se cere
-  explicit câte un scor pentru fiecare. AI-ul mic variază mult între rulări (bun: 80 sau 43), deci scorul AI se amestecă 50/50 cu regulile. Anunțurile de concurs/îndemnurile („postați cu hashtag-ul”) se penalizează (`INDEMN`). Ponderi WOW: hook .32, conținut .40, voce .18, imagine .10.
-  Studio ordonează implicit după WOW (apoi Hook); opțiuni „Hook” și „Cele mai noi”.
+- **WOW = reținere pentru tinerii din România (<25 ani, care dau scroll), doar din conținut**
+  (5 dec 2026, cererea utilizatorului). Graficul YouTube „Most replayed” NU contează
+  (`[selectie] most_replayed = false`, golit în `proces.mod_rapid`).
+  - **Bârfa NU se penalizează** (utilizatorul: românii adoră bârfa, inclusiv despre influenceri).
+    O versiune intermediară penaliza „taclalele” calibrat pe OpusClip; utilizatorul a respins-o
+    („nu-mi place cum notează OpusClip”). Nu o readuce.
+  - `editor/retentie.py`: categorii pe TOT clipul — bârfă (și nume de oameni pomenite), picant
+    (flirt, obrăznicii, petrecere), dramă (ceartă, jigniri, înjurături), șoc/miză, poveste personală,
+    umor, curiozitate (bucle deschise), „pe limba lor” (frate, sincer, red flag). Hook = orice tip de
+    cârlig în primele ~3 s; reținere = început/mijloc/final au fiecare ceva, final cu poantă/reacție,
+    fără liniște lungă. Anunțurile de concurs/îndemnurile („postați cu hashtag-ul”) scad scorul.
+    Cuvinte ambigue scoase (fără diacritice „hoț”=„hot”, „fundal”, „date”, „duș”).
+  - Ponderi: hook .25, conținut .30, reținere .20, voce .15, imagine .10. În `selectie`, întrebările
+    și replicile rapide nu se mai penalizează (doar la tema „business”).
+  - `RUBRICA_WOW` (publicul țintă + ce punctează) intră în ambele prompturi AI. Prompt lung cu multe
+    interdicții => qwen3:4b nota greșit; ține-l scurt. AI-ul mic variază (80 sau 43 pe același text):
+    scorul AI se amestecă 50/50 cu regulile; i se cere câte un scor pentru FIECARE fragment, iar
+    motivul se păstrează doar dacă nu descrie alt fragment (`motiv_potrivit`; punea „Mercedesul” la toate).
+  - Pe texte de test (fără voce/imagine): explicație plictisitoare 42, bârfă 73, premiu Mercedes 76,
+    ceartă picantă 79. Etichetele (🍵 🌶️ 🔥 🤯 💔 😂 🧲 📈) se salvează în `etichete_wow` și apar pe card.
+  - Studio ordonează implicit după WOW (apoi Hook); opțiuni „Hook” și „Cele mai noi”.
 
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).

@@ -278,7 +278,7 @@ class _Lucru:
         meta_wow = {
             k: c.get(k) for k in ("scor_wow", "scor_hook", "scor_continut",
                                   "scor_audio", "scor_vizual", "scor_context", "scor_flux",
-                                  "motiv_wow")
+                                  "motiv_wow", "scor_retentie", "etichete_wow")
             if c.get(k) is not None
         }
         rec = {
