@@ -669,7 +669,7 @@ def regenereaza_meta(mid: str, n: int) -> dict:
 
 
 def retranscrie(mid: str, n: int, progres_cb=None) -> dict:
-    """Refa textul clipului n cu modelul Whisper bun (large-v3 pentru romana), pe aceeasi sursa si
+    """Refa textul clipului n cu setarile Whisper curente (vezi [transcriere]), pe aceeasi sursa si
     aceleasi taieturi, apoi il re-randeaza. Corectiile manuale facute pana acum se pierd.
     Util pentru clipurile facute inainte de modelul mai bun sau cu cuvinte gresite."""
     L = _Lucru(mid, progres_cb=progres_cb)
