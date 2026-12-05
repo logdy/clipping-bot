@@ -170,17 +170,29 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
         (temp / "filtru.txt").write_text(";\n".join(linii_filtru) + "\n", encoding="utf-8")
 
         partial = iesire.with_name(iesire.stem + ".partial.mp4")
-        hw_in = ["-hwaccel", "cuda"] if hardware.suporta_hwaccel_cuda() else []
-        enc_v = hardware.argumente_encodare_video(v)
+        gpu = hardware.suporta_nvenc()
 
-        ffmpeg("-y", *hw_in,
-               "-ss", f"{baza_seek:.4f}", "-t", f"{limita_t:.4f}", "-i", sursa,
-               "-/filter_complex", "filtru.txt",
-               "-map", "[vfinal]", "-map", "[afinal]",
-               *enc_v,
-               "-pix_fmt", "yuv420p", "-r", str(fps),
-               "-c:a", "aac", "-b:a", "192k", "-ac", "2",
-               "-movflags", "+faststart", partial, cwd=temp)
+        def ruleaza(cu_gpu: bool):
+            hw_in = ["-hwaccel", "cuda"] if cu_gpu and hardware.suporta_hwaccel_cuda() else []
+            enc_v = hardware.argumente_encodare_video(v, gpu=cu_gpu)
+            ffmpeg("-y", *hw_in,
+                   "-ss", f"{baza_seek:.4f}", "-t", f"{limita_t:.4f}", "-i", sursa,
+                   "-/filter_complex", "filtru.txt",
+                   "-map", "[vfinal]", "-map", "[afinal]",
+                   *enc_v,
+                   "-pix_fmt", "yuv420p", "-r", str(fps),
+                   "-c:a", "aac", "-b:a", "192k", "-ac", "2",
+                   "-movflags", "+faststart", partial, cwd=temp)
+
+        try:
+            ruleaza(gpu)
+        except EroareClip as e:
+            if not gpu:
+                raise
+            # placa video poate fi ocupata pe moment (memorie plina, driver): refacem pe procesor
+            print(f"   (randarea pe placa video a esuat, o refac pe procesor: "
+                  f"{str(e).splitlines()[-1][:160]})", flush=True)
+            ruleaza(False)
 
         if not partial.exists():
             raise EroareClip("Randarea nu a produs fișierul.")

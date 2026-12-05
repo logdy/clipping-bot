@@ -365,6 +365,17 @@ def alege_fisier_windows() -> str:
     return p.stdout.strip()
 
 
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        """Browserul inchide des conexiunea la jumatate (derulare, schimbare de clip video):
+        pe Windows asta da ConnectionAbortedError. Nu e o eroare a botului, deci nu o afisam."""
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
+
+
 class StudioHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -422,7 +433,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                             break
                         try:
                             self.wfile.write(bloc)
-                        except (BrokenPipeError, ConnectionResetError):
+                        except ConnectionError:      # inclusiv ConnectionAbortedError (Windows 10053)
                             break
                         ramas -= len(bloc)
                 return
@@ -442,7 +453,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     break
                 try:
                     self.wfile.write(bloc)
-                except (BrokenPipeError, ConnectionResetError):
+                except ConnectionError:      # inclusiv ConnectionAbortedError (Windows 10053)
                     break
 
     def do_GET(self):
@@ -1021,7 +1032,7 @@ def porneste_server(port: int = 8765, deschide_browser: bool = True) -> None:
     srv = None
     for p in range(port, port + 15):
         try:
-            srv = ThreadingHTTPServer(("0.0.0.0", p), StudioHandler)
+            srv = _Server(("0.0.0.0", p), StudioHandler)
             port = p
             break
         except OSError:
@@ -1041,6 +1052,8 @@ def porneste_server(port: int = 8765, deschide_browser: bool = True) -> None:
     print(f"  -> Pe Telefon (Wi-Fi):  {url_lan}", flush=True)
     print(f"  -> Placă video:         {hw['gpu']} ({hw['vram_mb']} MB VRAM)", flush=True)
     print(f"  -> Whisper / Randare:   {hw['whisper_mod']}  |  {hw['video_encoder']}", flush=True)
+    if hw.get("nvenc_motiv"):
+        print(f"  !! Randarea merge LENT pe procesor: {hw['nvenc_motiv']}", flush=True)
     print("=" * 62, flush=True)
     print("  Lasă această fereastră deschisă cât timp folosești site-ul.", flush=True)
 

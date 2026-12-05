@@ -74,3 +74,41 @@ def test_umple_goluri_fara_goluri_nu_cheama_modelul(monkeypatch):
     cuv = [_cuv("da", 0.1, 0.9)]
     assert transcriere.umple_goluri(model, np.zeros(SR, np.float32), cuv, 0.0, "ro", 5) == cuv
     assert model.apel is None
+
+
+def test_motiv_fara_nvenc_driver_vechi():
+    from clipbot import hardware
+    err = ("[h264_nvenc @ 0x1] Driver does not support the required nvenc API version. "
+           "Required: 13.1 Found: 13.0\n[h264_nvenc @ 0x1] The minimum required Nvidia driver "
+           "for nvenc is 610.00 or newer")
+    assert "610.00" in hardware.motiv_fara_nvenc(err)
+    assert hardware.motiv_fara_nvenc("altceva") == ""
+
+
+def test_randarea_cade_pe_procesor_cand_nvenc_esueaza(monkeypatch, tmp_path):
+    from clipbot import hardware
+    from clipbot.comun import EroareClip
+    from clipbot.editor import montaj
+    apeluri = []
+
+    def ffmpeg_fals(*args, cwd=None):
+        apeluri.append(args)
+        if "h264_nvenc" in args:
+            raise EroareClip("FFmpeg a eșuat:\nOpenEncodeSessionEx failed: out of memory")
+        partial = args[-1]
+        partial.write_bytes(b"mp4")
+        return ""
+
+    monkeypatch.setattr(hardware, "suporta_nvenc", lambda: True)
+    monkeypatch.setattr(hardware, "suporta_hwaccel_cuda", lambda: True)
+    monkeypatch.setattr(montaj, "ffmpeg", ffmpeg_fals)
+    cfg = {"video": {"latime": 1080, "inaltime": 1920, "crf": 20, "preset": "veryfast",
+                     "lufs": -14},
+           "subtitrari": {"font": "Arial", "marime": 80, "y": 1380, "cuvinte_max": 3,
+                          "caractere_max": 18, "majuscule": True, "culoare_activa": "FFD700"}}
+    durata = montaj.randeaza(tmp_path / "s.mp4", [(1.0, 3.0, "fit", 0)],
+                             [{"s": 0.1, "e": 0.5, "t": "salut"}], tmp_path / "o.mp4", cfg,
+                             {"w": 1920, "h": 1080, "fps": 30.0})
+    assert durata == 2.0 and (tmp_path / "o.mp4").exists()
+    assert "h264_nvenc" in apeluri[0] and "libx264" in apeluri[1]
+    assert "cuda" not in apeluri[1]
