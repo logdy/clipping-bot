@@ -142,20 +142,57 @@ def _json_din(text: str):
     return None
 
 
+def _obiect(campuri: dict, obligatorii=None) -> dict:
+    """Schema JSON pentru un obiect (toate campurile obligatorii, implicit)."""
+    return {"type": "object", "properties": campuri,
+            "required": list(obligatorii if obligatorii is not None else campuri)}
+
+
+_INT = {"type": "integer"}
+_STR = {"type": "string"}
+_LISTA_STR = {"type": "array", "items": _STR}
+
+# Forma exacta a raspunsului, impusa de Ollama ("structured outputs", Ollama >= 0.5): modelul
+# nu mai poate raspunde cu UN singur moment ({"start_id":..}) in loc de {"momente":[..]}.
+SCHEMA_MOMENTE = _obiect({"momente": {"type": "array", "items": _obiect({
+    "start_id": _INT, "end_id": _INT, "hook": _INT, "flux": _INT, "valoare": _INT,
+    "relevanta": _INT, "titlu": _STR, "motiv": _STR, "cuvinte_cheie": _LISTA_STR,
+})}})
+SCHEMA_TITLU = _obiect({"titlu": _STR, "descriere": _STR, "hashtaguri": _LISTA_STR,
+                        "cuvinte_cheie": _LISTA_STR})
+SCHEMA_WOW = _obiect({"rezultate": {"type": "array", "items": _obiect({
+    "idx": _INT, "hook": _INT, "continut": _INT, "motiv": _STR})}})
+
+_schema_merge = True   # False dupa ce un Ollama vechi a refuzat o schema (nu mai incercam)
+
+
 def cheama_json(prompt: str, model: str, pastreaza: bool = False, max_tokeni: int = 1400,
-                timeout: float = 150.0):
+                timeout: float = 150.0, schema: dict = None):
     """Un apel catre LLM care trebuie sa raspunda in JSON. None la orice eroare.
-    pastreaza=True tine modelul in VRAM 60 s (pentru apeluri in serie)."""
+    pastreaza=True tine modelul in VRAM 60 s (pentru apeluri in serie).
+    schema = forma JSON impusa (Ollama >= 0.5); un Ollama vechi care o refuza primeste
+    din nou cererea cu "json" simplu."""
+    global _schema_merge
     s = _setari()
     # "/no_think": Qwen3 raspunde direct, fara lant de ganduri (mai rapid, mai putin VRAM)
     corp = {
-        "model": model, "prompt": prompt + "\n/no_think", "format": "json", "stream": False,
+        "model": model, "prompt": prompt + "\n/no_think", "stream": False,
+        "format": schema if (schema and _schema_merge) else "json",
         "think": False, "keep_alive": "60s" if pastreaza else 0,
         "options": {"temperature": float(s.get("temperatura", 0.2)),
                     "num_ctx": int(s.get("ctx", 8192)), "num_predict": max_tokeni},
     }
     try:
         brut = _http("/api/generate", corp, timeout=timeout).get("response", "")
+    except urllib.error.HTTPError:
+        if corp["format"] == "json":
+            return None
+        _schema_merge = False          # serverul nu stie de scheme: o singura reincercare
+        corp["format"] = "json"
+        try:
+            brut = _http("/api/generate", corp, timeout=timeout).get("response", "")
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            return None
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         return None
     return _json_din(brut)
@@ -343,7 +380,7 @@ def momente(cuvinte: list, cfg: dict, n: int, ocupate=(), cerinta: str = "",
                 text = " ".join(w["t"] for w in cuvinte[fr[i][0]:fr[i][1] + 1])
                 linii.append(f"#{i} [{_mmss(cuvinte[fr[i][0]]['s'])}] {text[:420]}")
             r = cheama_json(_prompt_momente(linii, max(min(n, 4), 2), dmin, dmax, limba, cerinta),
-                            model, pastreaza=True)
+                            model, pastreaza=True, schema=SCHEMA_MOMENTE)
             for m in lista_momente(r):
                 try:
                     i0, i1 = int(m["start_id"]), int(m["end_id"])
@@ -411,7 +448,8 @@ def titlu_descriere(text: str, limba: str = "ro", titlu_sursa: str = "", cerinta
         + (f'Cerința utilizatorului: {cerinta[:160]}\n' if cerinta else "")
         + 'Răspunde STRICT JSON: {"titlu":"","descriere":"","hashtaguri":[""],'
         '"cuvinte_cheie":[""]}\n\nTEXT CLIP:\n' + text[:3500])
-    r = cheama_json(prompt, model, pastreaza=False, max_tokeni=500, timeout=90)
+    r = cheama_json(prompt, model, pastreaza=False, max_tokeni=500, timeout=90,
+                    schema=SCHEMA_TITLU)
     if not isinstance(r, dict):
         return None
     context = f"{text} {titlu_sursa}"

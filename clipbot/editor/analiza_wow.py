@@ -232,7 +232,8 @@ def rafineaza_cu_llm_local(candidati: list, limba: str = "ro") -> list:
         f"Fragmente ({limba}):\n" + json.dumps(fragmente, ensure_ascii=False)
     )
     from . import llm
-    date = llm.cheama_json(prompt, model, pastreaza=False, max_tokeni=700, timeout=60)
+    date = llm.cheama_json(prompt, model, pastreaza=False, max_tokeni=700, timeout=60,
+                           schema=llm.SCHEMA_WOW)
     try:
         harta = {int(x["idx"]): x for x in ((date or {}).get("rezultate") or []) if "idx" in x}
         for idx, c in enumerate(top):
