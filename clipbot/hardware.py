@@ -155,10 +155,10 @@ def suporta_hwaccel_cuda() -> bool:
     return suporta_nvenc()
 
 
-def argumente_encodare_video(cfg_v: dict) -> list:
-    """Argumentele FFmpeg optime pentru randarea finala Single-Pass."""
+def argumente_encodare_video(cfg_v: dict, gpu: bool = None) -> list:
+    """Argumentele FFmpeg optime pentru randarea finala Single-Pass (gpu=False: x264)."""
     crf = str(cfg_v.get("crf", 20))
-    if suporta_nvenc():
+    if suporta_nvenc() if gpu is None else gpu:
         return ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr",
                 "-cq", crf, "-b:v", "0", "-maxrate", "12M"]
     preset = cfg_v.get("preset") or "veryfast"
