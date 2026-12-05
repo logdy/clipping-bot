@@ -201,6 +201,7 @@ class _Lucru:
         self.recs = (json.loads(self.jurnal.read_text(encoding="utf-8"))
                      if self.jurnal.exists() else {})
         self._cb = progres_cb
+        self.titlu_sursa = ""          # titlul videoului: ajuta Whisper la nume si subiect
 
     def progres(self, pct: int, mesaj: str) -> None:
         print(mesaj, flush=True)
@@ -220,7 +221,12 @@ class _Lucru:
 
     @property
     def prompt(self):
-        return "" if self.m.get("platforma") == "liber" else None
+        if self.m.get("platforma") != "liber":
+            return None
+        if self.titlu_sursa and self.limba == "ro":
+            # numele si subiectul din titlu (ex. concurentii unei emisiuni) se scriu corect
+            return f"{transcriere.PROMPT['ro']} Din: {self.titlu_sursa[:120]}."
+        return ""
 
     @property
     def mod_incadrare(self) -> str:
@@ -397,6 +403,7 @@ def mod_rapid(L: _Lucru, url: str, titlu: str, numar: int) -> int:
     L.actualizeaza(limba_detectata=sc.get("limba"), tema=tema,
                    canal=sc.get("canal") if L.m.get("platforma") == "liber" else None)
     titlu = titlu or sc["titlu"]
+    L.titlu_sursa = sc["titlu"] or titlu
     print(f"   {sc['titlu']} ({_mmss(sc['durata'])}) | limba: {sc.get('limba') or '?'} | "
           f"subtitrare: {sc['subtitrare'] or 'nu'} | prosodie audio: "
           f"{'da' if sc.get('energie') else 'nu'} | temă: {L.scfg['tema']}", flush=True)
@@ -450,6 +457,7 @@ def mod_local(L: _Lucru, mat: dict, numar: int) -> int:
     sursa = _rezolva_sursa(L.folder, mat["fisier"])
     durata = info_video(sursa)["durata"]
     titlu = mat.get("titlu", "")
+    L.titlu_sursa = titlu
     cheie_ocupat = _salveaza_cale_sursa(L.folder, sursa)
 
     L.progres(12, f"1/4 Analizez dinamica vocii și acțiunea vizuală din {sursa.name} ({_mmss(durata)})...")
@@ -674,6 +682,7 @@ def retranscrie(mid: str, n: int, progres_cb=None) -> dict:
         raise EroareClip("Sursa acestui clip nu e pe acest calculator (sursele nu se sincronizează), "
                          "deci nu pot retranscrie. Refă clipul din link pe calculatorul unde e sursa.")
     bucati = [list(b) for b in rec["bucati"]]
+    L.titlu_sursa = rec.get("titlu_sursa", "")
     a = max(bucati[0][0] - 1.0, 0.0)
     b = min(bucati[-1][1] + 1.0, info_video(sursa)["durata"])
     L.progres(15, f"Retranscriu clip_{n:02} cu modelul bun (poate dura 1-2 minute)...")

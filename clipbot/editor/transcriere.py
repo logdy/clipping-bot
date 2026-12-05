@@ -176,6 +176,91 @@ def citeste(cache: Path):
     return unifica(date["cuvinte"]), date.get("limba")
 
 
+# Fraze pe care Whisper le "aude" in muzica / liniste (invatate din subtitrarile de pe net)
+HALUCINATII = re.compile(
+    r"(mul[țţt]umi\w* )?(pentru|de) vizionare|v[ăa] mul[țţt]umesc pentru aten|"
+    r"s[ăa] v[ăa] mul[țţt]umim|abona[țţt]i-v|"
+    r"aboneaz[ăa]|subtitr|amara\.org|nu uita[țţt]i s[ăa]|thank(s| you) for watching|"
+    r"like (and|&) subscribe|www\.|\.com", re.I)
+
+
+def goluri(audio, cuvinte: list, offset: float = 0.0, minim: float = 0.8, sr: int = 16000) -> list:
+    """Zonele in care se aude vorbire (VAD sensibil, prinde si vocea peste muzica) dar Whisper
+    n-a scris niciun cuvant: [(a, b)] in secunde, relative la `audio`."""
+    from bisect import bisect_left
+
+    from faster_whisper.vad import VadOptions, get_speech_timestamps
+    zone = get_speech_timestamps(audio, VadOptions(threshold=0.3, min_silence_duration_ms=300,
+                                                   speech_pad_ms=80))
+    ocupat = sorted((w["s"] - offset, w["e"] - offset) for w in cuvinte)
+    starturi = [s for s, _ in ocupat]
+    rezultat = []
+    for z in zone:
+        a, b = z["start"] / sr, z["end"] / sr
+        t = a
+        k = max(bisect_left(starturi, a) - 1, 0)
+        while k < len(ocupat) and ocupat[k][0] < b:
+            s, e = ocupat[k]
+            if e > t:
+                if s - t >= minim:
+                    rezultat.append((t, s))
+                t = max(t, e)
+            k += 1
+        if b - t >= minim:
+            rezultat.append((t, b))
+    return rezultat
+
+
+def umple_goluri(model, audio, cuvinte: list, offset: float, limba, beam: int,
+                 prompt: str = "", sr: int = 16000) -> list:
+    """A doua trecere, doar pe golurile in care se aude vorbire dar lipsesc cuvinte (Whisper
+    sare uneori fraze intregi cand e muzica pe fundal, cand oamenii vorbesc unii peste altii
+    sau foarte repede). Se transcriu din nou FARA filtrul de liniste; se pastreaza doar
+    cuvintele sigure, care nu sunt halucinatii si nu se suprapun cu cele existente."""
+    gol = goluri(audio, cuvinte, offset, sr=sr)
+    if not gol:
+        return cuvinte
+    durata = len(audio) / sr
+    clip = []
+    for a, b in gol:
+        clip += [round(max(a - 0.3, 0.0), 3), round(min(b + 0.3, durata), 3)]
+    try:
+        segmente, _ = model.transcribe(
+            audio, language=limba, word_timestamps=True, vad_filter=False, beam_size=beam,
+            condition_on_previous_text=False, initial_prompt=prompt or None,
+            clip_timestamps=clip)
+        segmente = list(segmente)
+    except Exception as e:  # noqa: BLE001 - a doua trecere e optionala
+        print(f"   (nu am putut completa golurile: {e})", flush=True)
+        return cuvinte
+    ocupat = sorted((w["s"], w["e"]) for w in cuvinte)
+    noi = []
+    for s in segmente:
+        if (s.no_speech_prob > 0.6 or s.avg_logprob < -1.0 or s.compression_ratio > 2.4
+                or HALUCINATII.search(s.text) or not s.words):
+            continue
+        for w in s.words:
+            text = w.word.strip().translate(DIACRITICE)
+            mijloc = (w.start + w.end) / 2
+            if not text or w.probability < 0.35:
+                continue
+            if not any(a - 0.15 <= mijloc <= b + 0.15 for a, b in gol):
+                continue
+            ws, we = w.start + offset, w.end + offset
+            if any(min(we, e) - max(ws, s0) > 0.5 * max(we - ws, 0.01) for s0, e in ocupat):
+                continue
+            cheie = re.sub(r"[^\w]", "", text.lower())
+            if any(abs(x["s"] - ws) < 1.5 and re.sub(r"[^\w]", "", x["t"].lower()) == cheie
+                   for x in cuvinte):
+                continue                      # acelasi cuvant, deja scris langa
+            noi.append({"s": round(ws, 3), "e": round(we, 3), "t": text,
+                        "p": round(w.probability, 3)})
+    if noi:
+        print(f"   am recuperat {len(noi)} cuvinte sărite de prima transcriere "
+              f"({len(gol)} goluri)", flush=True)
+    return sorted(cuvinte + noi, key=lambda w: w["s"])
+
+
 def transcrie(sursa: Path, cfg: dict, limba: str = None, start: float = None,
               durata: float = None, prompt: str = None, rapid: bool = False,
               glosar=None, forteaza: bool = False):
@@ -222,14 +307,22 @@ def transcrie(sursa: Path, cfg: dict, limba: str = None, start: float = None,
             limba = info.language
             print(f"   limba detectată: {limba} ({info.language_probability:.0%})", flush=True)
 
+        bucata_cuv = []
         for s in segmente:
+            hal = HALUCINATII.search(s.text or "")
+            if hal and (rapid or not s.words):
+                continue                      # "Multumesc pentru vizionare" auzit in muzica
             if not rapid and s.words:
+                pozitie = 0
                 for w in s.words:
+                    pozitie += len(w.word)
+                    if hal and pozitie > hal.start():
+                        break                 # restul segmentului e halucinatie
                     text = w.word.strip().translate(DIACRITICE)
                     if text:
-                        rezultat.append({"s": round(w.start + offset, 3),
-                                         "e": round(w.end + offset, 3),
-                                         "t": text, "p": round(w.probability, 3)})
+                        bucata_cuv.append({"s": round(w.start + offset, 3),
+                                           "e": round(w.end + offset, 3),
+                                           "t": text, "p": round(w.probability, 3)})
             else:
                 bucati_txt = s.text.strip().translate(DIACRITICE).split()
                 if not bucati_txt:
@@ -238,8 +331,12 @@ def transcrie(sursa: Path, cfg: dict, limba: str = None, start: float = None,
                 pas_cuv = dur_seg / len(bucati_txt)
                 for idx, txt in enumerate(bucati_txt):
                     ws = s.start + idx * pas_cuv + offset
-                    rezultat.append({"s": round(ws, 3), "e": round(ws + pas_cuv, 3),
-                                     "t": txt, "p": 0.85})
+                    bucata_cuv.append({"s": round(ws, 3), "e": round(ws + pas_cuv, 3),
+                                       "t": txt, "p": 0.85})
+        if not rapid and t.get("umple_goluri", True):
+            bucata_cuv = umple_goluri(model, audio[a:b], bucata_cuv, offset, limba,
+                                      profil["beam"], baza_prompt)
+        rezultat += bucata_cuv
         if lungime > 300:
             print(f"  transcris {'rapid ' if rapid else ''}{b / 16000 / 60:.0f} din "
                   f"{lungime / 60:.0f} min ({time.time() - t0:.0f} s)", flush=True)
