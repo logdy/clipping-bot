@@ -85,13 +85,19 @@ def hashtaguri(text: str, obligatorii: list, m: dict = None) -> list:
     m = m or {}
     limba = _limba(m)
     tokens = [curat(x) for x in text.split()]
+    liber = m.get("platforma") == "liber"
     scoruri = []
     for nume, rad, tags, pondere in TEME.get(limba, []):
-        n = sum(potrivire(t, rad) for t in tokens if t)
-        if n:
-            scoruri.append((n * pondere, tags))
+        # la material liber, "gaming" doar daca videoul chiar e de gaming: radacinile lui
+        # (frate, bani, masin, castig...) apar in orice conversatie si dadeau #gaming la reality
+        if liber and nume == "gaming" and m.get("tema") != "gaming":
+            continue
+        potrivite = [t for t in tokens if t and potrivire(t, rad)]
+        # o tema conteaza doar cu cel putin 2 cuvinte diferite din ea ("casa" singur nu
+        # inseamna #imobiliare)
+        if len(set(potrivite)) >= 2:
+            scoruri.append((len(potrivite) * pondere, tags))
     scoruri.sort(key=lambda x: -x[0])
-    liber = m.get("platforma") == "liber"
     rezultat = []
     if liber:
         titlu = (m.get("titlu") or "").lower()

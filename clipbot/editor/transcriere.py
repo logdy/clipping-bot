@@ -152,9 +152,9 @@ PROMPT = {"ro": "Conversație informală în limba română, vorbire rapidă, cu
 
 
 def alege_model_whisper(t: dict, limba, rapid: bool = False) -> str:
-    """Modelul Whisper pentru transcrierea fina: `model` (turbo, rapid) doar pentru engleza;
-    pentru romana si orice alta limba `model_alt` (large-v3), mult mai exact la vorbire rapida,
-    accente si cuvinte rare. Pre-scanarea rapida isi alege singura un model mic."""
+    """Modelul Whisper pentru transcrierea fina: `model` pentru engleza, `model_alt` pentru
+    romana si orice alta limba (in config tot turbo: large-v3 pierde bucati intregi de emisiune
+    cand vorbesc mai multi). Pre-scanarea rapida isi alege singura un model mic."""
     if rapid or (limba or "") == "en":
         return t.get("model") or "large-v3-turbo"
     return t.get("model_alt") or t.get("model") or "large-v3-turbo"
@@ -181,7 +181,14 @@ HALUCINATII = re.compile(
     r"(mul[țţt]umi\w* )?(pentru|de) vizionare|v[ăa] mul[țţt]umesc pentru aten|"
     r"s[ăa] v[ăa] mul[țţt]umim|abona[țţt]i-v|"
     r"aboneaz[ăa]|subtitr|amara\.org|nu uita[țţt]i s[ăa]|thank(s| you) for watching|"
-    r"like (and|&) subscribe|www\.|\.com", re.I)
+    r"like (and|&) subscribe|(urm[ăa]toarea|mea) re[țţt]et|www\.|\.com", re.I)
+
+
+def repetitiv(text: str) -> bool:
+    """'din, din, din, din, din.' - bucla tipica Whisper pe zgomot / voci suprapuse.
+    'Nu, nu. Nu, nu.' (4 cuvinte) e vorbire reala si ramane."""
+    cuv = re.sub(r"[^\w\s]", " ", (text or "").lower()).split()
+    return len(cuv) >= 5 and len(set(cuv)) / len(cuv) < 0.4
 
 
 def goluri(audio, cuvinte: list, offset: float = 0.0, minim: float = 0.8, sr: int = 16000) -> list:
@@ -237,8 +244,9 @@ def umple_goluri(model, audio, cuvinte: list, offset: float, limba, beam: int,
     noi = []
     for s in segmente:
         if (s.no_speech_prob > 0.6 or s.avg_logprob < -1.0 or s.compression_ratio > 2.4
-                or HALUCINATII.search(s.text) or not s.words):
+                or HALUCINATII.search(s.text) or repetitiv(s.text) or not s.words):
             continue
+        din_segment = []
         for w in s.words:
             text = w.word.strip().translate(DIACRITICE)
             mijloc = (w.start + w.end) / 2
@@ -253,8 +261,10 @@ def umple_goluri(model, audio, cuvinte: list, offset: float, limba, beam: int,
             if any(abs(x["s"] - ws) < 1.5 and re.sub(r"[^\w]", "", x["t"].lower()) == cheie
                    for x in cuvinte):
                 continue                      # acelasi cuvant, deja scris langa
-            noi.append({"s": round(ws, 3), "e": round(we, 3), "t": text,
-                        "p": round(w.probability, 3)})
+            din_segment.append({"s": round(ws, 3), "e": round(we, 3), "t": text,
+                                "p": round(w.probability, 3)})
+        if len(din_segment) >= 2:             # un cuvant izolat ("my", "parfumu") e zgomot
+            noi += din_segment
     if noi:
         print(f"   am recuperat {len(noi)} cuvinte sărite de prima transcriere "
               f"({len(gol)} goluri)", flush=True)
@@ -294,13 +304,18 @@ def transcrie(sursa: Path, cfg: dict, limba: str = None, start: float = None,
         if termeni_glosar:
             baza_prompt = (baza_prompt + " Termeni: " + ", ".join(termeni_glosar[:40])).strip()
 
+        # conditionare = textul deja scris (cu diacritice si punctuatie) intra in promptul
+        # ferestrei urmatoare. Fara ea, promptul initial conteaza DOAR in primele 30 s, iar unde
+        # vorbesc mai multi deodata Whisper aluneca in stilul subtitrarilor de pe net: fara
+        # diacritice, fara punctuatie, cuvinte inventate ("Doaale, bai"). Buclele de repetitie
+        # sunt oprite de faster-whisper (resetare la temperatura > 0.5) si de `repetitiv`.
         segmente, info = model.transcribe(
             audio[a:b],
             language=limba,
             word_timestamps=not rapid,
             vad_filter=True,
             beam_size=profil["beam"],
-            condition_on_previous_text=False,
+            condition_on_previous_text=bool(t.get("conditionare", True)) and not rapid,
             initial_prompt=baza_prompt or None,
         )
         if limba is None:
@@ -310,6 +325,8 @@ def transcrie(sursa: Path, cfg: dict, limba: str = None, start: float = None,
         bucata_cuv = []
         for s in segmente:
             hal = HALUCINATII.search(s.text or "")
+            if repetitiv(s.text):
+                continue
             if hal and (rapid or not s.words):
                 continue                      # "Multumesc pentru vizionare" auzit in muzica
             if not rapid and s.words:

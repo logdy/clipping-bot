@@ -175,3 +175,37 @@ class TestStudioServer(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_lucrarile_grele_ruleaza_pe_rand():
+    """Doua lucrari pornite deodata din site nu ruleaza in paralel (6 GB VRAM, acelasi clipuri.json)."""
+    import threading
+    import time as _t
+
+    from clipbot.studio import server
+    activ, maxim, gata = [0], [0], threading.Event()
+    blocat = threading.Lock()
+
+    def lucru(_progres):
+        with blocat:
+            activ[0] += 1
+            maxim[0] = max(maxim[0], activ[0])
+        _t.sleep(0.2)
+        with blocat:
+            activ[0] -= 1
+        return {}
+
+    def a_doua(_progres):
+        gata.set()
+        return {}
+
+    j1 = server.porneste_job("unu", lucru)
+    j2 = server.porneste_job("doi", lucru)
+    j3 = server.porneste_job("trei", a_doua)
+    assert gata.wait(5)
+    for _ in range(50):
+        if all(server._JOBS[j]["status"] == "gata" for j in (j1, j2, j3)):
+            break
+        _t.sleep(0.05)
+    assert maxim[0] == 1
+    assert all(server._JOBS[j]["status"] == "gata" for j in (j1, j2, j3))

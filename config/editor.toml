@@ -2,7 +2,8 @@
 
 [transcriere]
 model = "large-v3-turbo"     # pentru engleza: tiny / base / small / medium / large-v3-turbo / large-v3
-model_alt = "large-v3"       # pentru ORICE alta limba (romana etc.): mult mai exact la vorbire rapida/accente
+model_alt = "large-v3-turbo" # pentru ORICE alta limba (romana etc.). "large-v3" sare bucati intregi cand vorbesc mai multi deodata si e de 3x mai lent
+conditionare = true          # textul deja scris tine diacriticele/punctuatia in ferestrele urmatoare (ca in scripturile vechi)
 umple_goluri = true          # a doua trecere pe frazele sarite (muzica, oameni care vorbesc peste, vorbire rapida)
 cuvinte_youtube = false     # false = textul ramane cel Whisper (cu diacritice); true = ia cuvinte din subtitrarea YouTube
 dispozitiv = "auto"          # "auto" = foloseste placa video (CUDA) daca e pregatita, altfel CPU

@@ -107,7 +107,7 @@ def _meta_ai(rec: dict, cuvinte: list, m: dict, forteaza: bool = False) -> None:
                             m.get("cerinta", ""), m.get("hashtaguri") or [])
     rec["meta_ai"] = r or {}
     if r:
-        titlu = (rec.get("titlu_llm") or r["titlu"]).strip()
+        titlu = (rec.get("titlu_llm") or r["titlu"] or "").strip()
         if m.get("cenzura", m.get("platforma") == "liber"):
             titlu = lexicon.cenzureaza(titlu, _limba(m) or "ro")
         if forteaza or "titlu_ecran" not in rec:

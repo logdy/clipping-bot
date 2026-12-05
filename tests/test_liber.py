@@ -202,3 +202,28 @@ class TestLiber(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestHashtaguriFaraFalsuri(unittest.TestCase):
+    def test_reality_show_nu_primeste_gaming_sau_imobiliare(self):
+        from clipbot.copywriter import sablon
+        m = {"platforma": "liber", "limba": "ro", "tema": "general", "canal": "Zbir",
+             "titlu": "Doua Concurente Noi Intră în Bunker", "hashtaguri": []}
+        text = ("Frate, prefer să am o mașină tare, nu bani. Bă, ești nebun? Unde e casa ta? "
+                "Câștigă cine rezistă în bunker.")
+        cuv = [{"s": i * 0.3, "e": i * 0.3 + 0.2, "t": t} for i, t in enumerate(text.split())]
+        tags = sablon.descriere(cuv, m)["hashtaguri"]
+        for gresit in ("#gaming", "#gamerromania", "#imobiliare", "#investitii"):
+            self.assertNotIn(gresit, tags)
+        self.assertIn("#zbir", tags)
+
+
+class TestTextAiSigur(unittest.TestCase):
+    def test_sablon_copiat_si_cifre_inventate_se_arunca(self):
+        from clipbot.editor import llm
+        sursa = "Doua Concurente Noi Intră în Bunker pentru €15,600. Avem 29 de întrebări."
+        self.assertEqual(llm.text_sigur("Explicație scurtă în română", sursa), "")
+        self.assertEqual(llm.text_sigur("Luptă pentru €15.60", sursa), "")
+        self.assertEqual(llm.text_sigur("Luptă pentru €15,600", sursa), "Luptă pentru €15,600")
+        self.assertEqual(llm.text_sigur("29 de întrebări grele", sursa), "29 de întrebări grele")
+        self.assertEqual(llm.text_sigur("3 fete în bunker", sursa), "3 fete în bunker")

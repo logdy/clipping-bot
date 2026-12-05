@@ -222,10 +222,13 @@ def _prompt_momente(linii: list, k: int, dmin: float, dmax: float, limba: str,
         f"{cer}\n"
         "Răspunde STRICT în JSON de forma:\n"
         '{"momente":[{"start_id":12,"end_id":31,"hook":0-100,"flux":0-100,"valoare":0-100,'
-        '"relevanta":0-100,"titlu":"max 8 cuvinte, în limba transcrierii, fără minciuni",'
-        '"motiv":"o propoziție","cuvinte_cheie":["max 6 cuvinte exact din text"]}]}\n'
+        '"relevanta":0-100,"titlu":"...","motiv":"...","cuvinte_cheie":["..."]}]}\n'
         "hook = cât de bun e începutul, flux = cât de coerent și captivant curge, valoare = cât "
-        "de interesant/util/amuzant e conținutul.\n\nTRANSCRIERE:\n" + "\n".join(linii))
+        "de interesant/util/amuzant e conținutul.\n"
+        "titlu = max 8 cuvinte, în limba transcrierii, fără minciuni și fără cifre care nu apar "
+        "în text. motiv = o propoziție cu ce anume îi va plăcea publicului (nu o critică). "
+        "cuvinte_cheie = max 6 cuvinte copiate exact din text.\n\nTRANSCRIERE:\n"
+        + "\n".join(linii))
 
 
 def _ajusteaza(cuvinte: list, fr: list, a: int, b: int, dmin: float, dmax: float):
@@ -254,6 +257,29 @@ def _ajusteaza(cuvinte: list, fr: list, a: int, b: int, dmin: float, dmax: float
             b = x
             break
     return a, b
+
+
+# Modelele mici copiaza uneori descrierea campului in loc sa-l completeze
+# ("Explicație scurtă în română", "max 8 cuvinte, în limba transcrierii").
+_SABLON = re.compile(r"explica[țţt]ie scurt|o propozi[țţt]ie|max(im)? \d+ cuvinte|"
+                     r"[îi]n limba (transcrierii|clipului)|f[ăa]r[ăa] minciuni|"
+                     r"pl[ăa]cea publicului|^\W*$", re.I)
+
+
+def _cifre(text: str) -> set:
+    """Numerele cu cel putin 2 cifre, fara separatori: '€15,600' -> {'15600'}."""
+    return {re.sub(r"[.,\s]", "", x) for x in re.findall(r"\d[\d.,\s]*\d", text or "")}
+
+
+def text_sigur(generat: str, sursa: str) -> str:
+    """Textul scris de AI, sau "" daca e sablonul copiat sau are un numar care nu apare in
+    sursa (ex. '€15.60' cand in emisiune e '€15,600'): pe ecran nu punem cifre inventate."""
+    generat = (generat or "").strip()
+    if not generat or _SABLON.search(generat):
+        return ""
+    if _cifre(generat) - _cifre(sursa):
+        return ""
+    return generat
 
 
 def _int(v, implicit=60) -> int:
@@ -307,11 +333,14 @@ def momente(cuvinte: list, cfg: dict, n: int, ocupate=(), cerinta: str = "",
                     scor = 0.7 * rel + 0.3 * scor
                 cheie = [str(x).strip() for x in (m.get("cuvinte_cheie") or [])
                          if str(x).strip()][:6]
+                text_m = " ".join(w["t"] for w in cuvinte[fr[i0][0]:fr[i1][1] + 1])
                 gasite.append({
                     "start": cuvinte[fr[i0][0]]["s"], "end": cuvinte[fr[i1][1]]["e"],
                     "scor": round(scor, 1), "hook": hook, "flux": flux, "valoare": val,
-                    "titlu": re.sub(r"\s+", " ", str(m.get("titlu") or "")).strip()[:90],
-                    "motiv": str(m.get("motiv") or "").strip()[:200], "cuvinte_cheie": cheie,
+                    "titlu": text_sigur(re.sub(r"\s+", " ", str(m.get("titlu") or "")),
+                                        text_m)[:90],
+                    "motiv": text_sigur(str(m.get("motiv") or ""), text_m)[:200],
+                    "cuvinte_cheie": cheie,
                 })
     finally:
         descarca(model)
@@ -342,7 +371,7 @@ def titlu_descriere(text: str, limba: str = "ro", titlu_sursa: str = "", cerinta
         "Scrie în aceeași limbă. Pe baza textului de mai jos (și NUMAI pe el, fără să inventezi "
         "fapte, cifre sau citate) creează:\n"
         '- "titlu": titlu de ecran, 3-8 cuvinte, care face curios, fără clickbait fals, fără '
-        "emoji, fără ghilimele;\n"
+        "emoji, fără ghilimele; cifrele și sumele exact ca în text;\n"
         '- "descriere": 1-2 propoziții scurte pentru postare, cu maxim 2 emoji potrivite, fără '
         "linkuri;\n"
         '- "hashtaguri": 4-6 hashtag-uri relevante (fără spații în ele)'
@@ -353,16 +382,23 @@ def titlu_descriere(text: str, limba: str = "ro", titlu_sursa: str = "", cerinta
         + 'Răspunde STRICT JSON: {"titlu":"","descriere":"","hashtaguri":[""],'
         '"cuvinte_cheie":[""]}\n\nTEXT CLIP:\n' + text[:3500])
     r = cheama_json(prompt, model, pastreaza=False, max_tokeni=500, timeout=90)
-    if not isinstance(r, dict) or not str(r.get("titlu") or "").strip():
+    if not isinstance(r, dict):
+        return None
+    context = f"{text} {titlu_sursa}"
+    r["titlu"] = text_sigur(str(r.get("titlu") or ""), context)
+    r["descriere"] = text_sigur(str(r.get("descriere") or ""), context)
+    if not r["titlu"] and not r["descriere"]:
         return None
     tags = []
     for t in r.get("hashtaguri") or []:
         t = "#" + re.sub(r"[^\w]", "", str(t).lstrip("#"), flags=re.U)
-        if len(t) > 1 and t.lower() not in [x.lower() for x in tags]:
+        if re.search(r"\d{3,}", t):            # "#156015": suma din titlu, stricata
+            continue
+        if 3 <= len(t) <= 30 and t.lower() not in [x.lower() for x in tags]:
             tags.append(t)
     return {
-        "titlu": re.sub(r"[\"“”„]", "", str(r["titlu"])).strip()[:80],
-        "descriere": re.sub(r"https?://\S+|www\.\S+", "", str(r.get("descriere") or "")).strip()[:300],
+        "titlu": re.sub(r"[\"“”„]", "", r["titlu"]).strip()[:80],
+        "descriere": re.sub(r"https?://\S+|www\.\S+", "", r["descriere"]).strip()[:300],
         "hashtaguri": tags[:8],
         "cuvinte_cheie": [str(x).strip() for x in (r.get("cuvinte_cheie") or []) if str(x).strip()][:6],
     }
