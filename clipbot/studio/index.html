@@ -1187,6 +1187,9 @@ function randeazaClipuriProiectActiv() {
             ${c.sursa_ok === false
               ? `<button class="btn btn-sm" disabled title="Sursa acestui clip nu e pe acest calculator (sursele nu se sincronizează). Poți descărca MP4-ul, dar nu îl poți edita aici.">✏️ Sursă lipsă</button>`
               : `<button class="btn btn-sm btn-primary" onclick="deschideEditor('${escAttr(p.id)}', ${c.numar}, '${escAttr(c.url_video)}', '${escAttr(c.url_download)}')">✏️ Subtitrare / Trim</button>`}
+            ${c.sursa_ok === false ? '' : (c.subtitrari_pe_video === false
+              ? `<button class="btn btn-sm" onclick="schimbaSubtitrari('${escAttr(p.id)}', ${c.numar}, true)" title="Arde pe video subtitrările și titlul hook (re-randare de câteva secunde)">➕ Adaugă subtitrări</button>`
+              : `<button class="btn btn-sm" onclick="schimbaSubtitrari('${escAttr(p.id)}', ${c.numar}, false)" title="Video curat, fără subtitrări și titlu (ex. pentru dublaj ElevenLabs)">➖ Scoate subtitrările</button>`)}
             <a class="btn btn-sm btn-green" href="${c.url_download}" download>⬇️ MP4 (${c.marime_mb} MB)</a>
             <button class="btn btn-sm btn-danger" onclick="stergeClip('${escAttr(p.id)}', ${c.numar})">🗑</button>
           </div>
@@ -1513,6 +1516,11 @@ async function salveazaSiRerandeaza() {
     }
   });
   inchideEditor();
+  verificaJoburi();
+}
+
+async function schimbaSubtitrari(mid, n, peVideo) {
+  await api(`/api/missions/${encodeURIComponent(mid)}/clips/${n}/subtitrari`, 'POST', { pe_video: peVideo });
   verificaJoburi();
 }
 
