@@ -46,6 +46,12 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   se iau doar timpii și schimbările de vorbitor.
 - `.words.json` păstrează `p` (încrederea); editorul colorează cuvintele cu p < 0.6.
 - `proces.retranscrie()` + buton „Retranscrie” în editor refac textul unui clip existent (cere sursa).
+- `umple_goluri` (`[transcriere] umple_goluri = true`): a doua trecere Whisper, fără VAD, doar pe
+  zonele cu vorbire (VAD sensibil) în care nu s-a scris niciun cuvânt. Rezolvă „lipsesc bucăți” la
+  emisiuni TV/reality (muzică, oameni care vorbesc peste). `HALUCINATII` scoate „Mulțumesc pentru
+  vizionare” etc. din ambele treceri. Titlul videoului intră în promptul Whisper (doar `ro`).
+  Test (FLEURS ro + muzică + întreruperi, `large-v3` CPU): WER 15,4% → 11,6%, cuvinte lipsă 35 → 4.
+- Separarea vocii cu Demucs (htdemucs) a fost testată și RESPINSĂ: WER 16,7% (artefacte), plus PyTorch.
 - Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
   (`botii -> booty`) sau manual în editor.
 
