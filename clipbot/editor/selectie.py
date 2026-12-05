@@ -19,6 +19,40 @@ PROFIL = {
 }
 
 
+# distanta minima (s) intre un clip nou si cele deja facute / alese: clipurile nu au voie sa aiba
+# continut comun, dar pot fi apropiate. Inainte era 15-20 s: la o emisiune cu 21 de clipuri nu mai
+# incapea nimic ("Nu mai gasesc momente noi").
+DISTANTA = 3.0
+
+
+def liber(a: float, b: float, ocupate, distanta: float = DISTANTA) -> bool:
+    """Intervalul [a, b] nu se atinge cu niciunul din `ocupate` (cu `distanta` intre ele)."""
+    return all(b + distanta < o[0] or a > o[1] + distanta for o in ocupate)
+
+
+def chei_cerinta(cerinta: str) -> list:
+    """Numele / cuvintele importante din cerinta utilizatorului ("fata blonda numita \"maya\""
+    -> ["maia"]): ce e intre ghilimele si cuvintele cu majuscula. Fara diacritice, y->i, ca
+    transcrierea scrie numele cum le aude ("Maia")."""
+    if not cerinta:
+        return []
+    alese = re.findall(r'["“„«]([^"”»]+)["”»]', cerinta)
+    alese += re.findall(r"(?<=\s)[A-ZĂÂÎȘȚ][\w-]{2,}", cerinta)   # nu primul cuvant
+    return sorted({_forma(x) for x in alese if len(_forma(x)) >= 3})
+
+
+def _forma(t: str) -> str:
+    return _curat(t).replace("y", "i").replace("j", "i")
+
+
+def potriviri_cerinta(cuvinte: list, chei: list) -> int:
+    if not chei:
+        return 0
+    # nume feminine in -a au genitivul in -ei ("Maia" -> "Maiei", "Otilia" -> "Otiliei")
+    forme = [k for k in chei] + [k[:-1] + "ei" for k in chei if k.endswith("a")]
+    return sum(1 for w in cuvinte if any(_forma(w["t"]).startswith(k) for k in forme))
+
+
 def profil(cfg: dict) -> dict:
     return PROFIL.get(cfg.get("tema"), PROFIL["implicit"])
 
@@ -237,8 +271,7 @@ def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=90, sari_fi
         # Pre-selectam candidatii ne-suprapusi inainte de a-i trimite la LLM-ul local
         pre = []
         for c in candidati:
-            if all(c["end"] + 15 < o[0] or c["start"] > o[1] + 15
-                   for o in list(ocupate) + [(x["start"], x["end"]) for x in pre]):
+            if liber(c["start"], c["end"], list(ocupate) + [(x["start"], x["end"]) for x in pre]):
                 pre.append(c)
                 if len(pre) >= max(n * 2 + 2, 6):
                     break
@@ -247,8 +280,7 @@ def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=90, sari_fi
 
     alese = []
     for c in candidati:
-        if all(c["end"] + 20 < o[0] or c["start"] > o[1] + 20 for o in list(ocupate) +
-               [(x["start"], x["end"]) for x in alese]):
+        if liber(c["start"], c["end"], list(ocupate) + [(x["start"], x["end"]) for x in alese]):
             alese.append(c)
             if len(alese) == n:
                 break
@@ -355,6 +387,7 @@ def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margin
     sari_final = min(45, durata * 0.04) if sari_final is None else sari_final
     lungime = min(lungime, max(durata - sari_inceput - sari_final, 10))
     candidati, t = [], sari_inceput
+    chei = chei_cerinta(cfg.get("cerinta", ""))
 
     while t + lungime <= durata - sari_final + 1e-6:
         a, b = t, t + lungime
@@ -387,6 +420,10 @@ def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margin
                     serie_audio=energie, serie_vizual=vizual, caldura=caldura
                 )
                 cand["scor"] = round(cand["scor"] + scor_lex * 0.5, 2)
+            if chei:
+                # cerinta utilizatorului ("momente cu Maya") fara AI: zonele unde apare numele urca
+                cand["potriviri"] = potriviri_cerinta(bucata, chei)
+                cand["scor"] = round(cand["scor"] + 6 * min(cand["potriviri"], 3), 2)
             else:
                 # Fara text (doar semnal audio/vizual/heatmap)
                 scor_s = 0.0
@@ -406,21 +443,26 @@ def alege_sectiuni(scan: dict, n: int, ocupate=(), lungime: float = None, margin
     if cu_llm and cuv and candidati:
         pre = []
         for c in candidati:
-            if all(c["end"] + 15 < o[0] or c["start"] > o[1] + 15
-                   for o in list(ocupate) + [(x["start"], x["end"]) for x in pre]):
+            if liber(c["start"], c["end"], list(ocupate) + [(x["start"], x["end"]) for x in pre]):
                 pre.append(c)
                 if len(pre) >= max(n * 2 + 2, 6):
                     break
         candidati = analiza_wow.rafineaza_cu_llm_local(pre, limba=limba)
 
+    if chei and any(c.get("potriviri") for c in candidati):
+        candidati = [c for c in candidati if c.get("potriviri")]
     alese = []
     for c in candidati:
-        libere = all(c["end"] + 15 < o[0] or c["start"] > o[1] + 15
-                     for o in list(ocupate) + [(x["start"], x["end"]) for x in alese])
+        libere = liber(c["start"], c["end"], list(ocupate) + [(x["start"], x["end"]) for x in alese])
         if libere:
             alese.append(c)
             if len(alese) == n:
                 break
+    scurt = (cfg.get("durata_min") or 25) + 5
+    if not alese and lungime > scurt + 1:
+        # materialul e deja plin de clipuri: golurile dintre ele sunt mai scurte decat fereastra
+        return alege_sectiuni(scan, n, ocupate, scurt, margine, sari_inceput, sari_final, cfg,
+                              cu_llm, None)
     return [{**c, "start": max(c["start"] - margine, 0), "end": min(c["end"] + margine, durata)}
             for c in sorted(alese, key=lambda c: c["start"])]
 
@@ -436,8 +478,7 @@ def _sectiuni_din_llm(scan: dict, momente: list, n: int, ocupate, cfg: dict,
     heat = scan.get("heatmap") or []
     sectiuni = []
     for m in sorted(momente, key=lambda x: -x["scor"]):
-        if not all(m["end"] + 15 < o[0] or m["start"] > o[1] + 15
-                   for o in list(ocupate) + [s["preferat"] for s in sectiuni]):
+        if not liber(m["start"], m["end"], list(ocupate) + [s["preferat"] for s in sectiuni]):
             continue
         a_val = _energie(energie, m["start"], m["end"])
         v_val = _energie(vizual, m["start"], m["end"])
