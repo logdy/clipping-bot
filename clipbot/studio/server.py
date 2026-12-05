@@ -248,6 +248,36 @@ def _extrage_descriere_si_tags(folder: Path, n: int, r: dict, m: dict) -> tuple:
     return desc_text, tags, postare_completa
 
 
+def _timp_clip(r: dict, mp4: Path) -> tuple:
+    """(creat, estimat): cand a fost facut clipul. Clipurile vechi (dinainte sa salvam "creat")
+    primesc ora ultimei modificari a MP4-ului, marcata ca estimata."""
+    if r.get("creat"):
+        return int(r["creat"]), False
+    return int(mp4.stat().st_mtime), True
+
+
+def marcheaza_noi(clipuri: list, pauza: int = 600) -> None:
+    """Pune "nou"=True pe clipurile din ultimul lot generat: acelasi "lot" ca cel mai nou clip;
+    pentru clipurile vechi fara lot, cele facute fara o pauza mai mare de 10 min intre ele
+    (un clip se randeaza in 2-5 min; intre doua generari trece de obicei mai mult)."""
+    if not clipuri:
+        return
+    ordine = sorted(clipuri, key=lambda c: (c["creat"], c["numar"]), reverse=True)
+    cel_nou = ordine[0]
+    if cel_nou.get("lot"):
+        for c in clipuri:
+            c["nou"] = c.get("lot") == cel_nou["lot"]
+        return
+    for c in clipuri:
+        c["nou"] = False
+    anterior = cel_nou["creat"]
+    for c in ordine:
+        c["nou"] = not c.get("lot") and anterior - c["creat"] <= pauza
+        if not c["nou"]:
+            break
+        anterior = c["creat"]
+
+
 def lista_proiecte_cu_clipuri() -> list:
     rezultat = []
     if not store.MISIUNI.is_dir():
@@ -273,6 +303,7 @@ def lista_proiecte_cu_clipuri() -> list:
             if not mp4.exists():
                 continue
             desc_text, tags, postare_completa = _extrage_descriere_si_tags(folder, n, r, m)
+            creat, estimat = _timp_clip(r, mp4)
             clipuri.append({
                 "numar": n,
                 "nume_fisier": mp4.name,
@@ -285,8 +316,12 @@ def lista_proiecte_cu_clipuri() -> list:
                 "descriere_text": desc_text,
                 "hashtaguri": tags,
                 "descriere": postare_completa,
+                "creat": creat,
+                "creat_estimat": estimat,
             })
-        clipuri.sort(key=lambda c: -(c.get("scor_wow") or (c.get("scor", 0) * 5)))
+        marcheaza_noi(clipuri)
+        # cele mai noi primele (site-ul poate sorta si dupa scorul WOW)
+        clipuri.sort(key=lambda c: (c["creat"], c["numar"]), reverse=True)
         rezultat.append({
             "id": m["id"],
             "titlu": m.get("titlu") or m["id"],
@@ -308,6 +343,8 @@ def lista_proiecte_cu_clipuri() -> list:
             "materiale": m.get("materiale") or [],
             "modificat": int(cale_m.stat().st_mtime),
             "numar_clipuri": len(clipuri),
+            "ultimul_clip": max((c["creat"] for c in clipuri), default=None),
+            "clipuri_noi": sum(1 for c in clipuri if c.get("nou")),
             "clipuri": clipuri,
         })
     return rezultat

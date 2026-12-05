@@ -362,3 +362,22 @@ class TestTranscriereMaiBuna(unittest.TestCase):
         self.assertEqual([w["t"] for w in cuv], ["vreau"])        # cuvantul din pauza taiata dispare
         self.assertAlmostEqual(cuv[0]["s"], 0.1, places=2)        # pe linia de timp a clipului
         self.assertEqual(cuv[0]["p"], 0.9)
+
+
+class TestScorWowAi(unittest.TestCase):
+    def test_motivul_copiat_din_exemplu_nu_ajunge_in_clip(self):
+        from clipbot.editor import analiza_wow
+        cand = [{"start": 0, "end": 40, "text": "Ai mâncat vreodată gumă cu scorțișoară?",
+                 "scor_hook": 60, "scor_continut": 60, "motiv_wow": "Vârf audio"},
+                {"start": 50, "end": 90, "text": "Eu cred că am încercat, da.",
+                 "scor_hook": 60, "scor_continut": 60}]
+        r = {"rezultate": [{"idx": 0, "hook": 80, "continut": 80,
+                            "motiv": "Explicație scurtă în română"},
+                           {"idx": 1, "hook": 70, "continut": 70,
+                            "motiv": "Reacția sinceră o să-i amuze pe toți."}]}
+        with mock.patch.object(llm, "disponibil", return_value="m"), \
+                mock.patch.object(llm, "cheama_json", return_value=r):
+            rez = analiza_wow.rafineaza_cu_llm_local(cand)
+        motive = {c["start"]: c.get("motiv_wow") for c in rez}
+        self.assertEqual(motive[0], "Vârf audio")
+        self.assertEqual(motive[50], "Reacția sinceră o să-i amuze pe toți.")
