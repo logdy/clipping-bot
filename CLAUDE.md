@@ -76,6 +76,16 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   Fără AI, numele din cerință (ghilimele / majusculă; „maya” → „maia”, și genitivul „Maiei”) urcă
   zonele în care apar (`chei_cerinta`). Mesajul de eroare spune acum cât din material e folosit.
 
+- **Unelte căutate (5 dec 2026):** (1) Ollama primește forma exactă a JSON-ului (`llm.SCHEMA_MOMENTE`,
+  `SCHEMA_TITLU`, `SCHEMA_WOW`, „structured outputs”, Ollama ≥ 0.5); un Ollama vechi care refuză schema
+  primește din nou cererea cu `"json"`. Testat cu qwen3:4b: la notarea WOW, fără schemă scria motive
+  lungi până la limita de tokeni (JSON tăiat → None), cu schemă se oprește singur. `lista_momente`
+  rămâne ca plasă de siguranță. (2) Tăieturile de cameră: `incadrare.DetectorTaieturi` = algoritmul
+  AdaptiveDetector din PySceneDetect, rescris (pachetul cere `opencv-python`, care se bate pe Windows cu
+  `opencv-python-headless`). Pe un video de test găsește exact tăieturile PySceneDetect; regula veche
+  (prag fix) tăia de 12 ori într-o panoramare. Planurile < 1,5 s iau modul vecinilor dacă fețele permit
+  (`_netezeste_scurte`), ca la montajul rapid să nu sară crop → split → fit.
+
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).
   Transcrierea fină rulează cu `condition_on_previous_text=True` (`[transcriere] conditionare`).
@@ -139,4 +149,4 @@ de test: ~10 min pentru 3 clipuri, fără erori; split3 cu fețe reale arată co
 - Textul-model venea și din `analiza_wow.rafineaza_cu_llm_local` (exemplul din prompt); filtrat tot cu
   `llm.text_sigur`.
 Rămas, neschimbat (ține de gust): fundalul estompat din modul „fit” e o mărire mare a centrului
-cadrului și poate ieși ca pete de culoare; încadrarea schimbă des modul la emisiunile cu tăieturi rapide.
+cadrului și poate ieși ca pete de culoare. (Încadrarea care schimba des modul la tăieturi rapide: vezi mai sus.)

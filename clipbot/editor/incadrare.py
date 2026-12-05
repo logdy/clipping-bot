@@ -34,6 +34,44 @@ def taieturi_scena(sursa: Path, start: float, durata: float, prag: float = 0.12)
     return [float(x) for x in re.findall(r"pts_time:([\d.]+)", p.stderr)]
 
 
+class DetectorTaieturi:
+    """Taieturi de camera, dupa algoritmul AdaptiveDetector din PySceneDetect (BSD-3,
+    github.com/Breakthrough/PySceneDetect), rescris aici: pachetul cere `opencv-python`, care pe
+    Windows se bate cu `opencv-python-headless` folosit de noi.
+    Scorul unui cadru = diferenta medie fata de cadrul anterior in H, S si V. O taietura e un VARF
+    fata de vecini (scor / media celor 2+2 cadre din jur >= `prag`), nu doar un scor mare: la o
+    panoramare, un zoom sau un blitz scorurile sunt mari si la vecini, deci nu se taie (vechea
+    regula cu prag fix taia acolo si incadrarea sarea intre moduri)."""
+
+    def __init__(self, prag: float = 3.0, minim: float = 15.0, latime: int = 2,
+                 plan_minim: float = 0.35):
+        self.prag, self.minim, self.latime, self.plan_minim = prag, minim, latime, plan_minim
+        self._anterior, self._fereastra, self._ultima = None, [], None
+
+    def adauga(self, t: float, img) -> list:
+        """Primeste cadrele in ordine; intoarce taieturile confirmate (intarziate cu `latime`)."""
+        import cv2
+        hsv = cv2.cvtColor(img[::2, ::2], cv2.COLOR_BGR2HSV).astype(np.int16)
+        if self._anterior is None:
+            self._anterior = hsv
+            return []
+        scor = float(np.mean(np.abs(hsv - self._anterior)))   # media pe H, S, V (ponderi egale)
+        self._anterior = hsv
+        if self._ultima is None:
+            self._ultima = t
+        self._fereastra = (self._fereastra + [(t, scor)])[-(2 * self.latime + 1):]
+        if len(self._fereastra) < 2 * self.latime + 1:
+            return []
+        tc, sc = self._fereastra[self.latime]
+        vecini = [x for i, (_, x) in enumerate(self._fereastra) if i != self.latime]
+        media = sum(vecini) / len(vecini)
+        raport = min(sc / media, 255.0) if media > 1e-5 else (255.0 if sc >= self.minim else 0.0)
+        if raport >= self.prag and sc >= self.minim and tc - self._ultima >= self.plan_minim:
+            self._ultima = tc
+            return [tc]
+        return []
+
+
 def _cadre(sursa: Path, start: float, durata: float, fps: float, w: int, h: int):
     """Genereaza (timp, imagine BGR) la rezolutie mica intr-un singur stream rapid."""
     hh = int(round(h * LATIME_ANALIZA / w / 2) * 2)
@@ -60,23 +98,16 @@ def _cadre(sursa: Path, start: float, durata: float, fps: float, w: int, h: int)
 def _analizeaza_unic(sursa: Path, start: float, durata: float, w: int, h: int,
                      fps_scena: float = 8.0) -> tuple:
     """O SINGURA decodare a segmentului video extrage simultan:
-    1) taieturile de scena (diferenta brusca de cadru + histograma);
+    1) taieturile de scena (`DetectorTaieturi`: varf de diferenta HSV fata de vecini);
     2) detectiile fetelor YuNet la 4 fps.
     Elimina dubla decodare 4K din versiunea veche."""
     import cv2
     detector, detectii, taieturi = None, [], []
     scala = w / LATIME_ANALIZA
-    prev_mic = None
-    ultimul_cut = -1.0
+    scene = DetectorTaieturi()
 
     for idx, (t, img) in enumerate(_cadre(sursa, start, durata, fps_scena, w, h)):
-        mic = img[::4, ::4, 1].astype(np.int16)
-        if prev_mic is not None:
-            dif = float(np.mean(np.abs(mic - prev_mic)))
-            if dif > 27.0 and (t - ultimul_cut) >= 0.35 and 0.3 < t < durata - 0.3:
-                taieturi.append(round(t, 3))
-                ultimul_cut = t
-        prev_mic = mic
+        taieturi += [round(x, 3) for x in scene.adauga(t, img) if 0.3 < x < durata - 0.3]
 
         if idx % 2 == 0:    # 4 fps pentru YuNet
             if detector is None:
@@ -279,6 +310,36 @@ def _acelasi_parametru(mod: str, p1, p2, w: int) -> bool:
     return p1 == p2
 
 
+PLAN_SCURT = 1.5    # s: la montajul rapid, un plan mai scurt nu schimba singur modul de incadrare
+
+
+def _netezeste_scurte(rezultat: list, detectii: list, w: int, h: int, mod: str,
+                      latime_crop: int) -> list:
+    """La emisiunile cu taieturi rapide (1-2 s pe plan) fiecare plan isi alegea singur modul,
+    din 4-6 detectii, si imaginea sarea crop -> split -> fit -> crop. Un plan scurt ia modul
+    vecinilor (cand vecinii sunt de acord intre ei), daca fetele din el permit acel mod; pozitia
+    se calculeaza tot din planul lui (camera s-a mutat la taietura)."""
+    rez = list(rezultat)
+    for i, (a, b, tip, param) in enumerate(rez):
+        if b - a >= PLAN_SCURT:
+            continue
+        vecini = {rez[j][2] for j in (i - 1, i + 1) if 0 <= j < len(rez)}
+        if len(vecini) != 1 or tip in vecini:
+            continue
+        dorit = vecini.pop()
+        if dorit == "fit":
+            rez[i] = (a, b, "fit", 0)
+            continue
+        aici = [lista for t, lista in detectii if a <= t < b]
+        fortat = {"crop": "fata", "split2": "split2", "split3": "split2"}.get(dorit)
+        if not aici or not fortat:
+            continue
+        tip_nou, param_nou = _decide(aici, w, h, fortat, latime_crop)
+        if tip_nou == dorit:
+            rez[i] = (a, b, tip_nou, param_nou)
+    return rez
+
+
 def plan(sursa: Path, start: float, durata: float, w: int, h: int, mod: str = "auto") -> list:
     """Imparte fereastra in cadre: [(inceput, sfarsit, mod, parametru)], relative la start.
     mod:
@@ -307,6 +368,7 @@ def plan(sursa: Path, start: float, durata: float, w: int, h: int, mod: str = "a
             continue
         for ta, tb, tip_cadru, param in _tronsoane(detectii, a, b, w, h, mod, latime_crop):
             rezultat.append((round(ta, 3), round(tb, 3), tip_cadru, param))
+    rezultat = _netezeste_scurte(rezultat, detectii, w, h, mod, latime_crop)
 
     unite = []
     for c in rezultat:
