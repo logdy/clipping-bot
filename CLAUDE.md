@@ -216,6 +216,15 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     secunde și 25% în bot (emisiunea întreagă, `conditionare`). Cifrele din `evalueaza-transcriere`/
     `compara-youtube` sunt deci pesimiste; compară doar modelele între ele. IonGrozea n-a fost încercat
     cu context lung (ar cere sursa, adică retranscrierea unui clip).
+  - **Combinația Whisper + YouTube** (`verificare/combinare.py`, cererea utilizatorului: YouTube are uneori
+    diacritice și pare corect; bot 22% vs YouTube 24% pe cele 10 verificate, dar greșesc în locuri diferite).
+    Regula `combina`: textul rămâne Whisper, un bloc de ≤3 cuvinte se ia de la YouTube DOAR unde Whisper are
+    p < 0.6 și YouTube scrie alt cuvânt (nu doar fără diacritice); punctuația și majuscula rămân ale lui
+    Whisper. Alta decât vechea `aliniere._bloc` (`cuvinte_youtube`, SIGUR = 0.9). Măsurare: `7_DUEL_YOUTUBE.bat`
+    = `python -m clipbot duel-youtube`: doar bucățile unde combinația schimbă ceva, A/B amestecat (seed = id),
+    cuvintele diferite evidențiate, o tastă pe bucată → `duel_raspunsuri.json`; scorul apare în fereastra
+    neagră. Încă NU e în bot; se pune doar dacă textul combinat câștigă clar duelul.
+  - Rămas de făcut: nume proprii/străine („Mykonos” scris ca un cuvânt românesc și de Whisper, și de YouTube).
 - Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
   (`botii -> booty`) sau manual în editor.
 

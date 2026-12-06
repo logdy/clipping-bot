@@ -11,6 +11,7 @@ from pathlib import Path
 from . import cauta
 
 PAGINA = Path(__file__).with_name("pagina.html")
+PAGINA_DUEL = Path(__file__).with_name("duel.html")
 _SCRIERE = threading.Lock()
 
 
@@ -35,6 +36,11 @@ class Handler(BaseHTTPRequestHandler):
         folder = cauta.folder_set()
         if cale in ("/", "/index.html"):
             self._trimite(200, PAGINA.read_bytes(), "text/html; charset=utf-8")
+        elif cale == "/duel":
+            self._trimite(200, PAGINA_DUEL.read_bytes(), "text/html; charset=utf-8")
+        elif cale == "/api/duel":
+            self._json({"duel": cauta._citeste(folder / "duel.json", []) or [],
+                        "raspunsuri": cauta._citeste(folder / "duel_raspunsuri.json", {}) or {}})
         elif cale == "/api/itemi":
             self._json({"itemi": cauta._citeste(folder / "itemi.json", []) or [],
                         "raspunsuri": cauta._citeste(folder / "raspunsuri.json", {}) or {}})
@@ -48,6 +54,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"eroare": "nu există"}, 404)
 
     def do_POST(self):
+        if self.path == "/api/duel":
+            self._alegere_duel()
+            return
         if self.path != "/api/raspuns":
             self._json({"eroare": "nu există"}, 404)
             return
@@ -62,6 +71,59 @@ class Handler(BaseHTTPRequestHandler):
         with _SCRIERE:
             toate = cauta.salveaza_raspuns(id_item, raspuns)
         self._json({"ok": True, "verificate": len(toate)})
+
+
+    def _alegere_duel(self):
+        from . import combinare
+        try:
+            date = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            id_item, ales = str(date["id"]), date.get("ales")
+        except (ValueError, KeyError):
+            self._json({"eroare": "cerere greșită"}, 400)
+            return
+        if ales not in ("A", "B", "0", None):
+            self._json({"eroare": "alegere necunoscută"}, 400)
+            return
+        with _SCRIERE:
+            r = combinare.salveaza_alegere(id_item, ales)
+        print(f"   {combinare.rezumat_text(r)}", flush=True)
+        self._json({"ok": True, **r})
+
+
+def _serveste(port: int, cale: str, deschide: bool, la_final=None) -> None:
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    url = f"http://127.0.0.1:{port}{cale}"
+    print(f"\nPagina: {url}\n(lasă fereastra asta deschisă; Ctrl+C sau închiderea ei oprește "
+          "pagina)", flush=True)
+    if deschide:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+        if la_final:
+            la_final()
+
+
+def porneste_duel(port: int = 8766, deschide: bool = True, prag: float = None) -> None:
+    from . import combinare
+    print("Pregătesc duelul: unde ar schimba ceva combinația cu subtitrarea YouTube...", flush=True)
+    st = combinare.pregateste_duel(prag if prag is not None else combinare.PRAG)
+    print(f"   {st['locuri']} bucăți găsite de verificare; combinația schimbă textul în "
+          f"{st['duel']} dintre ele.")
+    if st["fara_youtube"]:
+        print(f"   {st['fara_youtube']} bucăți fără subtitrare YouTube pe acest calculator (sărite).")
+    r = combinare.scor_duel()
+    if r["facute"]:
+        print(f"   deja: {combinare.rezumat_text(r)}")
+
+    def la_final():
+        r = combinare.scor_duel()
+        print(f"\nREZULTAT: {combinare.rezumat_text(r)}")
+        print(f"(salvat și în {combinare.scrie_rezultat()})")
+    _serveste(port, "/duel", deschide, la_final)
 
 
 def adauga_alternativa(model: str, progres=print) -> None:
@@ -92,15 +154,5 @@ def porneste(port: int = 8766, deschide: bool = True, prag: float = cauta.PRAG,
     print(f"   {st['locuri']} locuri de verificat, {st['verificate']} deja verificate.")
     if alternativa:
         adauga_alternativa(alternativa)
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    url = f"http://127.0.0.1:{port}/"
-    print(f"\nPagina de verificare: {url}\n(Ctrl+C ca să oprești; răspunsurile se salvează "
-          f"pe loc în {cauta.folder_set() / 'raspunsuri.json'})", flush=True)
-    if deschide:
-        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
-    try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        srv.server_close()
+    print(f"Răspunsurile se salvează pe loc în {cauta.folder_set() / 'raspunsuri.json'}")
+    _serveste(port, "/", deschide)
