@@ -164,6 +164,7 @@ NUME_MOD = {
     "split2": "Split-Screen 50/50 (2 persoane)",
     "split3": "Split-Screen 3 panouri (3 persoane)",
     "fit": "imagine întreagă",
+    "larg": "imagine lată, fără persoane",
     "stream": "facecam + joc",
 }
 
@@ -469,7 +470,7 @@ def _fara_momente(L: _Lucru, durata: float, ocupate: list) -> str:
 
 
 def _fara_persoane(cfg: dict) -> str:
-    """[video] fara_persoane: "crop" (tot ecranul) sau "fit" (16:9 pe fundal blurat)."""
+    """[video] fara_persoane: "larg" (aproape tot ecranul), "crop" (tot ecranul) sau "fit"."""
     return (cfg.get("video") or {}).get("fara_persoane") or incadrare.FARA_PERSOANE
 
 

@@ -139,6 +139,10 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   `[video] fara_persoane = "crop"` („fit” = vechiul mod). „fit” rămâne la 4+ persoane și la modul
   „intreg”; fundalul lui se face acum la 1/2 din rezoluție cu `gblur` (era 1/4 + `boxblur` → pete).
   Clipurile vechi se repară din editor: Mod încadrare = Auto → re-randare (cere sursa pe calculator).
+  - Apoi utilizatorul (crop-ul pe tot ecranul „nu se vede chiar așa bine”, a cerut „zoom out”): modul
+    nou **„larg”** e implicit (`[video] fara_persoane = "larg"`): o bucată de ~842 px din 1920 (în loc
+    de 606), mărită pe lățimea ecranului, umple `[video] zoom_larg = 0.72` din înălțime; sus/jos fundal
+    estompat din aceeași imagine. Parametrul din plan = centrul (x); lățimea o calculează `montaj`.
 
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).
@@ -277,5 +281,4 @@ de test: ~10 min pentru 3 clipuri, fără erori; split3 cu fețe reale arată co
   `creat` arată „modificat <ora MP4>” și se grupează după pauze > 10 min.
 - Textul-model venea și din `analiza_wow.rafineaza_cu_llm_local` (exemplul din prompt); filtrat tot cu
   `llm.text_sigur`.
-Rămas, neschimbat (ține de gust): fundalul estompat din modul „fit” e o mărire mare a centrului
-cadrului și poate ieși ca pete de culoare. (Încadrarea care schimba des modul la tăieturi rapide: vezi mai sus.)
+(Fundalul „fit” și încadrarea la tăieturi rapide: vezi mai sus.)

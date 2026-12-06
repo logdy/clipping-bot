@@ -91,28 +91,33 @@ class TestSplit3Persoane(unittest.TestCase):
         self.assertEqual(incadrare._decide(self._fete([960]), self.W, self.H, "auto", 606)[0], "crop")
         self.assertEqual(incadrare._decide(self._fete([200, 700, 1200, 1700]), self.W, self.H, "auto", 606)[0], "fit")
 
-    def test_fara_persoane_umple_tot_ecranul(self):
-        # niciun om in cadru: imaginea umple ecranul vertical (crop pe centru), nu 16:9 pe blur
-        tip, x = incadrare._decide([[] for _ in range(12)], self.W, self.H, "auto", 606)
-        self.assertEqual((tip, x), ("crop", (self.W - 606) // 2 // 2 * 2))
-        self.assertEqual(incadrare._decide([], self.W, self.H, "auto", 606)[0], "crop")
-        # o fata vazuta rar (sub 1/3 din cadre) muta decupajul spre ea
+    def test_fara_persoane_imagine_lata(self):
+        # niciun om in cadru: "larg" pe centru (aproape tot ecranul), nu 16:9 mic pe blur
+        self.assertEqual(incadrare._decide([[] for _ in range(12)], self.W, self.H, "auto", 606),
+                         ("larg", 960))
+        self.assertEqual(incadrare._decide([], self.W, self.H, "auto", 606)[0], "larg")
+        # o fata vazuta rar (sub 1/3 din cadre) muta centrul spre ea
         rar = [[] for _ in range(12)]
         rar[0] = [(1500, 150, 0.9, 400, 180)]
-        tip, x = incadrare._decide(rar, self.W, self.H, "auto", 606)
-        self.assertEqual(tip, "crop")
-        self.assertTrue(x <= 1500 <= x + 606)
-        # vechiul mod ramane la cerere ([video] fara_persoane = "fit")
+        self.assertEqual(incadrare._decide(rar, self.W, self.H, "auto", 606), ("larg", 1500))
+        # celelalte variante raman la cerere ([video] fara_persoane)
+        tip, x = incadrare._decide(rar, self.W, self.H, "auto", 606, "crop")
+        self.assertTrue(tip == "crop" and x <= 1500 <= x + 606)
         self.assertEqual(incadrare._decide([[]] * 12, self.W, self.H, "auto", 606, "fit")[0], "fit")
         tr = incadrare._tronsoane([(t / 8, []) for t in range(80)], 0.0, 10.0, self.W, self.H,
                                   "auto", 606)
-        self.assertTrue(tr and all(t[2] == "crop" for t in tr))
+        self.assertTrue(tr and all(t[2] == "larg" for t in tr))
 
-    def test_fundal_fit_estompat_lin(self):
+    def test_fundal_estompat_lin_si_imagine_lata(self):
         f = montaj._filtru("fit", 0, 1920, 1080, 1080, 1920, 30)
         self.assertIn("gblur", f)
         self.assertNotIn("boxblur", f)
         self.assertIn("scale=540:960", f)
+        # larg: 607/0.72 = 842 px din sursa, centrat; la margine nu iese din imagine
+        self.assertIn("crop=842:1080:538:0", montaj._filtru("larg", 960, 1920, 1080, 1080, 1920, 30))
+        self.assertIn("crop=842:1080:1078:0", montaj._filtru("larg", 1900, 1920, 1080, 1080, 1920, 30))
+        self.assertIn("crop=606:1080:", montaj._filtru("larg", 960, 1920, 1080, 1080, 1920, 30,
+                                                       zoom=1.0))
 
     def test_fata_ramane_pe_o_singura_persoana(self):
         tip, _ = incadrare._decide(self._fete([300, 960, 1600]), self.W, self.H, "fata", 606)
