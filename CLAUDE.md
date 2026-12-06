@@ -114,6 +114,16 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   - **Bug reparat** (introdus în PR #12): `if chei:` pus între `if bucata:` și `else:` în
     `alege_sectiuni` făcea ca, fără cerință, regulile să noteze doar după voce (scor 0 fără semnal).
 
+- **Recenzie 6 dec 2026:**
+  - Fișiere locale cu același nume (`episod.mp4` din foldere diferite) primeau același ID de misiune
+    și refoloseau copia din `raw/`. Acum `liber.id_fisier` = `fisier-<nume>-<cod din cale>`; o misiune
+    veche `fisier-<nume>` se refolosește doar dacă e din exact același fișier, iar `download.copiaza`
+    înlocuiește un `raw/<nume>` care nu e același fișier.
+  - Clasamentul AI final (`rafineaza_cu_llm_local`) vedea doar primele 650 de caractere: judeca
+    finalul pe text tăiat înainte de poantă. Acum fiecare candidat are `inceput` (~550) și `final`
+    (~400, `text_pentru_clasament`), iar promptul cere aceleași 3 criterii (cârlig, conținut, final).
+  - `_finalizeaza` ștergea `clip_XX.curat.mp4` înainte de randare; acum doar după o randare reușită.
+
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).
   Transcrierea fină rulează cu `condition_on_previous_text=True` (`[transcriere] conditionare`).

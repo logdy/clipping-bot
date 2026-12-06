@@ -142,9 +142,11 @@ def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict,
     if are_y_manual:
         y_fix = cfg_r["subtitrari"]["y"]
         cfg_r = {**cfg_r, "subtitrari": {**cfg_r["subtitrari"], "y": y_fix}}
-    baza.with_suffix(".curat.mp4").unlink(missing_ok=True)
     print(f"   randez clip_{n:02}.mp4 (Single-Pass)...", flush=True)
     rec["durata"] = montaj.randeaza(sursa, bucati, cuvinte, baza.with_suffix(".mp4"), cfg_r, info)
+    # copia fara subtitrari (pe calculatorul fara sursa) se sterge DOAR dupa o randare reusita:
+    # daca FFmpeg cade, clipul si copia curata raman cum erau
+    baza.with_suffix(".curat.mp4").unlink(missing_ok=True)
     subtitrari.srt(baza.with_suffix(".srt"), cuvinte, cfg_r)
     d = sablon.descriere(cuvinte, m, rec.get("titlu_sursa", ""), meta_ai=rec.get("meta_ai"))
     baza.with_suffix(".txt").write_text(d["descriere"] + "\n", encoding="utf-8")

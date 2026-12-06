@@ -155,6 +155,17 @@ def descarca(mid: str, url: str, inaltime_max: int = 1080) -> Path:
     return fisier
 
 
+def _acelasi_fisier(a: Path, b: Path) -> bool:
+    """Hard link spre acelasi fisier (os.link) sau, macar, aceeasi marime si data."""
+    try:
+        if os.path.samefile(a, b):
+            return True
+        sa, sb = a.stat(), b.stat()
+        return sa.st_size == sb.st_size and int(sa.st_mtime) == int(sb.st_mtime)
+    except OSError:
+        return False
+
+
 def copiaza(mid: str, sursa: Path) -> Path:
     cale_json = _misiune(mid)
     sursa = sursa.expanduser().resolve()
@@ -162,6 +173,9 @@ def copiaza(mid: str, sursa: Path) -> Path:
         raise EroareFetch(f"Nu e un fișier video: {sursa}")
     tinta = cale_json.parent / "raw" / sursa.name
     tinta.parent.mkdir(exist_ok=True)
+    if tinta.exists() and not _acelasi_fisier(tinta, sursa):
+        # alt fisier cu acelasi nume (ex. alt `episod.mp4`): nu refolosim copia veche
+        tinta.unlink()
     if not tinta.exists():
         try:
             os.link(sursa, tinta)          # acelasi disc: fara copie, 0 spatiu in plus
