@@ -149,6 +149,15 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   („înnoatre” → „înoate”, −7,9) și a lăsat să treacă unele proaste. Idei rămase: AI-ul să ALEAGĂ
   dintre variantele lui Whisper (n-best), nu să inventeze; model Whisper reantrenat pe română.
 - Separarea vocii cu Demucs (htdemucs) a fost testată și RESPINSĂ: WER 16,7% (artefacte), plus PyTorch.
+- **Lanțul vocal remover → separarea vorbitorilor → Whisper** (6 dec 2026, cererea utilizatorului) testat și
+  RESPINS. 60 de fraze FLEURS ro + a doua voce peste 40–70% din frază + muzică GTZAN, turbo pe CPU:
+  original WER 29,3%; doar vocal remover (UVR-MDX-NET-Voc_FT) 28,8% (diferență în zgomotul măsurării);
+  vocal remover + SepFormer (whamr16k) 43,4% (38,1% chiar alegând ideal pista bună); doar SepFormer 47,0%.
+  Separarea taie bucăți din vorbitorul principal și lasă artefacte, iar Whisper le aude ca alte cuvinte.
+  Whisper e deja antrenat pe voce cu muzică/zgomot, deci vocal removerul nu-i aduce aproape nimic.
+- Modele reantrenate pe română (același test, 60 de fraze): IonGrozea/whisper-large-v3-turbo-ro WER 6,7% curat /
+  40,9% greu față de turbo 8,9% / 42,3%, dar scrie totul cu litere mici și numerele în litere; netestat pe set mare.
+  TransferRapid turbo-ro (27,6%) și readerbench small (18%) sunt mai slabe.
 - Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
   (`botii -> booty`) sau manual în editor.
 
