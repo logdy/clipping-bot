@@ -1,7 +1,7 @@
 """Randarea clipului vertical intr-un SINGUR pas FFmpeg (Single-Pass Render cu GPU NVENC sau
 x264 rapid): fara fisiere .mkv intermediare si fara dubla encodare.
 Suporta modurile: "crop" (1 om), "split2" (50/50 la 2 oameni), "split3" (3 panouri la 3 oameni),
-"stream" si "fit"."""
+"stream", "larg" (fara persoane, aproape tot ecranul) si "fit"."""
 import shutil
 import tempfile
 from pathlib import Path
@@ -28,6 +28,9 @@ def _par(x: int) -> int:
     return int(x) // 2 * 2
 
 
+ZOOM_LARG = 0.78   # modul "larg": cat din inaltimea ecranului umple imaginea (1 = tot ecranul)
+
+
 def ascutire_pentru(h: int, cfg_v: dict) -> float:
     """Cat de tare se accentueaza detaliile dupa marire (filtrul unsharp). Doar la surse sub
     1440p: acolo fata decupata se mareste de ~1,5-1,9 ori si iese moale. O sursa 4K se
@@ -37,7 +40,7 @@ def ascutire_pentru(h: int, cfg_v: dict) -> float:
 
 def _filtru(mod: str, x, w: int, h: int, W: int, H: int, fps: float,
             intrare: str = "[0:v]", iesire: str = "[v]", sufix: str = "",
-            ascutire: float = 0.0) -> str:
+            ascutire: float = 0.0, zoom: float = ZOOM_LARG) -> str:
     final = f"setsar=1,fps={fps},format=yuv420p{iesire}"
     if ascutire > 0 and mod != "fit":   # fit micsoreaza imaginea: nu are ce accentua
         final = f"unsharp=5:5:{ascutire:.2f}:5:5:0," + final
@@ -82,10 +85,19 @@ def _filtru(mod: str, x, w: int, h: int, W: int, H: int, fps: float,
     # acum la 1/2 din rezolutie, cu estompare gaussiana lina si culori putin stinse.
     Wf, Hf, sigma = _par(W // 2), _par(H // 2), max(round(W / 54), 8)
     a, b, bg, fg = f"[fa{sufix}]", f"[fb{sufix}]", f"[bg{sufix}]", f"[fg{sufix}]"
-    return (f"{intrare}split{a}{b};"
-            f"{a}scale={Wf}:{Hf}:force_original_aspect_ratio=increase,"
-            f"crop={Wf}:{Hf},gblur=sigma={sigma}:steps=3,scale={W}:{H}:flags=bicubic,"
-            f"eq=brightness=-0.10:saturation=0.85{bg};"
+    fundal = (f"{a}scale={Wf}:{Hf}:force_original_aspect_ratio=increase,"
+              f"crop={Wf}:{Hf},gblur=sigma={sigma}:steps=3,scale={W}:{H}:flags=bicubic,"
+              f"eq=brightness=-0.10:saturation=0.85{bg};")
+    if mod == "larg":
+        # „zoom out” fara persoane: o bucata mai lata decat 9:16 (cat sa umple `zoom` din inaltime),
+        # marita pe toata latimea; sus si jos ramane putin fundal estompat din aceeasi imagine
+        lc = int(h * 9 / 16)
+        cw = min(_par(lc / max(min(zoom, 1.0), 0.3)), _par(w))
+        cx = _par(min(max(float(x) - cw / 2, 0), w - cw))
+        return (f"{intrare}split{a}{b};" + fundal +
+                f"{b}crop={cw}:{h}:{cx}:0,scale={W}:-2:flags=lanczos{fg};"
+                f"{bg}{fg}overlay=(W-w)/2:(H-h)/2,{final}")
+    return (f"{intrare}split{a}{b};" + fundal +
             f"{b}scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos{fg};"
             f"{bg}{fg}overlay=(W-w)/2:(H-h)/2,{final}")
 
@@ -160,7 +172,8 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
             linii_filtru.append(
                 _filtru(mod, x, info["w"], info["h"], W, H, fps,
                         intrare=vtrim, iesire=f"[vf{i}]", sufix=f"_{i}",
-                        ascutire=ascutire_pentru(info["h"], v))
+                        ascutire=ascutire_pentru(info["h"], v),
+                        zoom=float(v.get("zoom_larg") or ZOOM_LARG))
             )
             linii_filtru.append(f"[vf{i}]trim=end_frame={cadre},setpts=PTS-STARTPTS{vout_seg}")
             linii_filtru.append(

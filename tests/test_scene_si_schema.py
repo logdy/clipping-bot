@@ -56,6 +56,9 @@ class TestPlanuriScurte(unittest.TestCase):
         plan = [(-3.0, 0.0, "crop", 600), (0.0, 1.0, "fit", 0), (1.0, 4.0, "crop", 600)]
         rez = incadrare._netezeste_scurte(plan, [(0.0, []), (0.5, [])], self.W, self.H,
                                           "auto", 606)
+        self.assertEqual(rez[1][2], "fit")      # vecinii sunt crop, iar fara fete nu e crop pe fata
+        rez = incadrare._netezeste_scurte(plan, [(0.0, []), (0.5, [])], self.W, self.H,
+                                          "auto", 606, "crop")
         self.assertEqual(rez[1][2:], ("crop", (self.W - 606) // 2 // 2 * 2))
         rez = incadrare._netezeste_scurte(plan, [(0.0, []), (0.5, [])], self.W, self.H,
                                           "auto", 606, "fit")
