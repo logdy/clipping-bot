@@ -106,7 +106,8 @@ def _meta_ai(rec: dict, cuvinte: list, m: dict, forteaza: bool = False) -> None:
         return
     text = " ".join(w["t"] for w in cuvinte)
     r = llm.titlu_descriere(text, _limba(m) or "ro", rec.get("titlu_sursa", ""),
-                            m.get("cerinta", ""), m.get("hashtaguri") or [])
+                            m.get("cerinta", ""), m.get("hashtaguri") or [],
+                            motiv=rec.get("motiv_wow") or "")
     rec["meta_ai"] = r or {}
     if r:
         titlu = (rec.get("titlu_llm") or r["titlu"] or "").strip()

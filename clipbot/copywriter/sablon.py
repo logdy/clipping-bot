@@ -148,13 +148,22 @@ def descriere(cuvinte: list, misiune: dict, titlu_sursa: str = "", meta_ai: dict
     if meta_ai and (meta_ai.get("descriere") or "").strip():
         ai = meta_ai["descriere"].strip()
         citat = cenzureaza(ai, limba) if cenzura else ai
+        from ..editor.llm import hashtag_curat
         obligatorii = list(misiune.get("hashtaguri") or [])
+        # campania (exact cum a cerut-o) + cele AI despre subiect (max 5, fara diacritice) +
+        # temele din reguli si 1-2 generale (#fyp) care inainte cadeau la numaratoare
+        ai = [hashtag_curat(t) for t in meta_ai.get("hashtaguri") or []]
+        generale = [t for t in tags if t.lower() in {g.lower() for g in GENERALE.get(limba, [])}]
+        restul = [t for t in tags if t not in generale]
         amestec, vazute = [], set()
-        for t in obligatorii + list(meta_ai.get("hashtaguri") or []) + tags:
-            if t and t.lower() not in vazute:
-                vazute.add(t.lower())
+        for t in obligatorii + [t for t in ai if t][:5] + restul:
+            if t and curat(t).lower() not in vazute:
+                vazute.add(curat(t).lower())
                 amestec.append(t)
-        tags = amestec[:MAX_HASHTAGURI]
+        loc = MAX_HASHTAGURI - min(len(generale), 2)
+        tags = amestec[:max(loc, len(obligatorii))] + [
+            g for g in generale[:2] if curat(g).lower() not in vazute]
+        tags = tags[:MAX_HASHTAGURI]
         for t in obligatorii:                   # regula campaniei: hashtagul obligatoriu nu se pierde
             if t.lower() not in {x.lower() for x in tags}:
                 tags = tags[:MAX_HASHTAGURI - 1] + [t]

@@ -430,26 +430,48 @@ def momente(cuvinte: list, cfg: dict, n: int, ocupate=(), cerinta: str = "",
 # ----------------------------------------------------------------------------------------
 # 2. Titlu pe ecran + descriere
 # ----------------------------------------------------------------------------------------
+MAX_TAG = 24          # caractere, cu tot cu "#": hashtagurile lungi nu le cauta nimeni
+
+
+def hashtag_curat(t) -> str:
+    """"#PilotGarageRomânia" -> "#PilotGarageRomania": fara diacritice (oamenii cauta fara ele),
+    fara spatii/semne; "" daca e prea scurt, prea lung sau un numar ("#156015")."""
+    import unicodedata                   # pastreaza majusculele (lexicon.fara_diacritice nu)
+    t = "".join(c for c in unicodedata.normalize("NFKD", str(t or ""))
+                if not unicodedata.combining(c))
+    t = "#" + re.sub(r"[^\w]", "", t.lstrip("#"), flags=re.U)
+    if re.search(r"\d{3,}", t) or not 3 <= len(t) <= MAX_TAG:
+        return ""
+    return t
+
+
 def titlu_descriere(text: str, limba: str = "ro", titlu_sursa: str = "", cerinta: str = "",
-                    hashtaguri_obligatorii=()) -> dict:
+                    hashtaguri_obligatorii=(), motiv: str = "") -> dict:
     """{titlu, descriere, hashtaguri, cuvinte_cheie} scrise de LLM pentru un clip, sau None.
-    Nu inventeaza fapte: se bazeaza strict pe textul clipului."""
+    Nu inventeaza fapte: se bazeaza strict pe textul clipului. `motiv` = de ce a ales botul
+    clipul (motivul WOW), ca descrierea sa scoata in fata exact partea interesanta."""
     model = disponibil(afiseaza=False)
     if not model:
         return None
     obligatorii = [h for h in hashtaguri_obligatorii if h]
+    # Descrierea veche era un rezumat sec („X explică procesul de...”); acum: carlig + intrebare
+    # pentru comentarii, pe limba tinerilor care dau scroll (6 dec 2026, cererea utilizatorului).
     prompt = (
-        f"Ești social media manager pentru Shorts/Reels/TikTok. Limba clipului: {limba}. "
-        "Scrie în aceeași limbă. Pe baza textului de mai jos (și NUMAI pe el, fără să inventezi "
-        "fapte, cifre sau citate) creează:\n"
+        f"Ești social media manager pentru TikTok/Reels/Shorts, public: tineri din România sub "
+        f"25 de ani care dau scroll. Limba clipului: {limba}; scrie în aceeași limbă. Pe baza "
+        "textului de mai jos (NUMAI pe el, fără fapte, cifre sau citate inventate) creează:\n"
         '- "titlu": titlu de ecran, 3-8 cuvinte, care face curios, fără clickbait fals, fără '
         "emoji, fără ghilimele; cifrele și sumele exact ca în text;\n"
-        '- "descriere": 1-2 propoziții scurte pentru postare, cu maxim 2 emoji potrivite, fără '
+        '- "descriere": 2 rânduri scurte. Rândul 1: un cârlig care stârnește curiozitatea sau '
+        "o reacție, fără să dezvăluie finalul; NU un rezumat de tipul «X explică/vorbește despre». "
+        "Rândul 2: o întrebare scurtă pentru comentarii. Natural, ca un om, maxim 2 emoji, fără "
         "linkuri;\n"
-        '- "hashtaguri": 4-6 hashtag-uri relevante (fără spații în ele)'
-        + (f', care să includă OBLIGATORIU: {" ".join(obligatorii)}' if obligatorii else "") + ";\n"
+        '- "hashtaguri": 5-6 hashtag-uri fără diacritice și fără spații, scurte: 2-3 exact despre '
+        "subiect (nume, locuri, branduri din text) și 2-3 teme generale pe care le caută românii"
+        + (f'; OBLIGATORIU și: {" ".join(obligatorii)}' if obligatorii else "") + ";\n"
         '- "cuvinte_cheie": până la 6 cuvinte EXACT din text care merită evidențiate.\n'
         f'Titlul videoului sursă (context): {titlu_sursa[:120]}\n'
+        + (f"De ce e interesant clipul: {motiv[:160]}\n" if motiv else "")
         + (f'Cerința utilizatorului: {cerinta[:160]}\n' if cerinta else "")
         + 'Răspunde STRICT JSON: {"titlu":"","descriere":"","hashtaguri":[""],'
         '"cuvinte_cheie":[""]}\n\nTEXT CLIP:\n' + text[:3500])
@@ -464,14 +486,14 @@ def titlu_descriere(text: str, limba: str = "ro", titlu_sursa: str = "", cerinta
         return None
     tags = []
     for t in r.get("hashtaguri") or []:
-        t = "#" + re.sub(r"[^\w]", "", str(t).lstrip("#"), flags=re.U)
-        if re.search(r"\d{3,}", t):            # "#156015": suma din titlu, stricata
-            continue
-        if 3 <= len(t) <= 30 and t.lower() not in [x.lower() for x in tags]:
+        t = hashtag_curat(t)
+        if t and t.lower() not in [x.lower() for x in tags]:
             tags.append(t)
+    descriere = re.sub(r"https?://\S+|www\.\S+", "", r["descriere"])
+    descriere = "\n".join(x.strip() for x in descriere.splitlines() if x.strip())
     return {
         "titlu": re.sub(r"[\"“”„]", "", r["titlu"]).strip()[:80],
-        "descriere": re.sub(r"https?://\S+|www\.\S+", "", r["descriere"]).strip()[:300],
+        "descriere": descriere[:300],
         "hashtaguri": tags[:8],
         "cuvinte_cheie": [str(x).strip() for x in (r.get("cuvinte_cheie") or []) if str(x).strip()][:6],
     }

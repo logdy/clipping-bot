@@ -235,6 +235,42 @@ class TestDescriereAi(unittest.TestCase):
         self.assertLessEqual(len(d["hashtaguri"]), sablon.MAX_HASHTAGURI)
 
 
+    def test_hashtaguri_fara_diacritice_scurte_si_cu_generale(self):
+        from clipbot.copywriter import sablon
+        self.assertEqual(llm.hashtag_curat("#PilotGarageRomânia"), "#PilotGarageRomania")
+        self.assertEqual(llm.hashtag_curat("Bârfă Ș"), "#BarfaS")
+        self.assertEqual(llm.hashtag_curat("#ServiciuGarajPilotGarageRomania"), "")  # prea lung
+        self.assertEqual(llm.hashtag_curat("#156015"), "")
+        cuv = [{"s": 0, "e": 0.3, "t": "Salut."}] * 3
+        m = {"platforma": "liber", "limba": "ro", "hashtaguri": ["#Campanie"], "cenzura": True}
+        d = sablon.descriere(cuv, m, "Titlu", meta_ai={
+            "descriere": "Nu-ți vine să crezi ce găsesc aici 😳\nVoi ați ști?",
+            "hashtaguri": ["#mașini", "#masini", "#PilotGarage", "#service", "#auto", "#garaj",
+                           "#romania", "#reparatii"]})
+        tags = d["hashtaguri"]
+        self.assertEqual(tags[0], "#Campanie")
+        self.assertIn("#masini", tags)
+        self.assertNotIn("#mașini", tags)
+        self.assertEqual(len([t for t in tags if t.lower() == "#masini"]), 1)
+        self.assertIn("#fyp", tags)                     # generalele nu mai cad la numaratoare
+        self.assertLessEqual(len(tags), sablon.MAX_HASHTAGURI)
+        self.assertIn("Voi ați ști?", d["descriere"])
+
+    def test_promptul_cere_carlig_si_intrebare_si_primeste_motivul(self):
+        trimis = {}
+
+        def fals(prompt, *a, **k):
+            trimis["p"] = prompt
+            return {"titlu": "Ce ascunde garajul", "descriere": "Rândul unu 😳\n\nRândul doi?",
+                    "hashtaguri": ["#garaj"], "cuvinte_cheie": []}
+        with mock.patch.object(llm, "disponibil", return_value="qwen3:4b"), \
+                mock.patch.object(llm, "cheama_json", side_effect=fals):
+            d = llm.titlu_descriere("text clip garaj", "ro", motiv="secretul mecanicului")
+        self.assertIn("secretul mecanicului", trimis["p"])
+        self.assertIn("întrebare", trimis["p"])
+        self.assertEqual(d["descriere"], "Rândul unu 😳\nRândul doi?")
+
+
 class TestInstalare(unittest.TestCase):
     def test_procent_din_ollama_si_winget(self):
         self.assertEqual(llm.procent_din_linie("pulling 6e4c: 45% ▕████ ▏ 1.2 GB/2.6 GB"), 45)
