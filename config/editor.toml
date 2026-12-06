@@ -5,6 +5,9 @@ model = "large-v3-turbo"     # pentru engleza: tiny / base / small / medium / la
 model_alt = "large-v3-turbo" # pentru ORICE alta limba (romana etc.). "large-v3" sare bucati intregi cand vorbesc mai multi deodata si e de 3x mai lent
 conditionare = true          # textul deja scris tine diacriticele/punctuatia in ferestrele urmatoare (ca in scripturile vechi)
 umple_goluri = true          # a doua trecere pe frazele sarite (muzica, oameni care vorbesc peste, vorbire rapida)
+corectie_ai = false          # cuvintele nesigure se verifica din context: AI-ul propune ("bine alb" -> "vin alb"), Whisper accepta doar ce se aude
+corectie_marja = 2.0         # cat de mult are voie varianta AI sa "sune" mai slab decat ce a auzit Whisper (pe cuvant schimbat); 0 = aproape niciodata
+corectie_max_min = 20        # peste atatea minute (episod intreg) nu se corecteaza tot, doar clipurile
 cuvinte_youtube = false     # false = textul ramane cel Whisper (cu diacritice); true = ia cuvinte din subtitrarea YouTube
 dispozitiv = "auto"          # "auto" = foloseste placa video (CUDA) daca e pregatita, altfel CPU
 tip = "int8"                 # pe RTX 4050 trece automat in float16 / int8_float16

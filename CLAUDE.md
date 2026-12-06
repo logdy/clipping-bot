@@ -159,7 +159,45 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   emisiuni TV/reality (muzică, oameni care vorbesc peste). `HALUCINATII` scoate „Mulțumesc pentru
   vizionare” etc. din ambele treceri. Titlul videoului intră în promptul Whisper (doar `ro`).
   Test (FLEURS ro + muzică + întreruperi, `large-v3` CPU): WER 15,4% → 11,6%, cuvinte lipsă 35 → 4.
+- **Corectura din context** (6 dec 2026, `editor/corectie.py`, `[transcriere] corectie_ai`, OPRITĂ):
+  qwen3:4b propune variante pentru frazele cu cuvinte nesigure (p < 0.6), iar Whisper le notează pe
+  sunet (`Ascultator.note`, `align` = probabilitatea textului dat). Testat pe CPU (FLEURS ro + voce
+  peste + zgomot, 60 de fraze, apoi 60 în grupuri de 6 pentru context): WER neschimbat (42,2 → 42,1).
+  De ce: (1) AI-ul mic propune rar ceva util (15–23 din 50–62 de fraze, mai ales retușuri); (2) nota
+  Whisper NU e o ureche neutră: preferă textul propriu, așa că a respins o corectură bună
+  („înnoatre” → „înoate”, −7,9) și a lăsat să treacă unele proaste. Idei rămase: AI-ul să ALEAGĂ
+  dintre variantele lui Whisper (n-best), nu să inventeze; model Whisper reantrenat pe română.
 - Separarea vocii cu Demucs (htdemucs) a fost testată și RESPINSĂ: WER 16,7% (artefacte), plus PyTorch.
+- **Lanțul vocal remover → separarea vorbitorilor → Whisper** (6 dec 2026, cererea utilizatorului) testat și
+  RESPINS. 60 de fraze FLEURS ro + a doua voce peste 40–70% din frază + muzică GTZAN, turbo pe CPU:
+  original WER 29,3%; doar vocal remover (UVR-MDX-NET-Voc_FT) 28,8% (diferență în zgomotul măsurării);
+  vocal remover + SepFormer (whamr16k) 43,4% (38,1% chiar alegând ideal pista bună); doar SepFormer 47,0%.
+  Separarea taie bucăți din vorbitorul principal și lasă artefacte, iar Whisper le aude ca alte cuvinte.
+  Whisper e deja antrenat pe voce cu muzică/zgomot, deci vocal removerul nu-i aduce aproape nimic.
+- Modele reantrenate pe română (același test, 60 de fraze): IonGrozea/whisper-large-v3-turbo-ro WER 6,7% curat /
+  40,9% greu față de turbo 8,9% / 42,3%, dar scrie totul cu litere mici și numerele în litere; netestat pe set mare.
+  TransferRapid turbo-ro (27,6%) și readerbench small (18%) sunt mai slabe.
+- **Set de test real din clipurile utilizatorului** (6 dec 2026, `clipbot/verificare/`): REGULA de acum
+  e să nu schimbăm transcrierea botului până nu avem cifre pe acest set.
+  - `4_VERIFICA_SUBTITRARI.bat` = `python -m clipbot verifica`: trece prin toate `missions/*/output/clipuri.json`
+    + `clip_XX.words.json` și găsește ferestre de câteva secunde cu cuvinte p < 0.6 sau unde subtitrarea
+    YouTube (`scan/<video_id>.json`, există doar pe calculatorul care a scanat sursa) scrie altceva.
+    Timp clip → timp material: `clip_la_sursa(t, bucati) + offset_sursa`; alinierea cu YouTube se face
+    în 2 pași (decalaj median, apoi fereastra exactă); diferențele doar de diacritice/despărțire nu contează.
+    Plus 1 fragment „control” sigur pe clip (p ≥ 0.9), ca să vedem dacă o schimbare strică ce era bun.
+    Sunetul se taie din `clip_XX.mp4` (16 kHz WAV, cu ~2 s context) în `data/verificare_transcriere/audio/`.
+    Pagina (`127.0.0.1:8766`) redă exact fereastra; omul scrie textul corect → `raspunsuri.json`.
+    Locurile verificate rămân înghețate (text + sunet) la o nouă căutare.
+  - `5_MASOARA_TRANSCRIEREA.bat` = `python -m clipbot evalueaza-transcriere --model A --model B`:
+    WER pe locurile verificate (cu/fără diacritice, fraze perfecte), pe grupuri (încredere mică,
+    YouTube diferă, control), față de textul botului și de YouTube. Prompt = PROMPT ro + titlu + textul de
+    dinainte (ca în bot); detalii în `verificare_transcriere/rezultate/`. Comparația corectă: modelele între
+    ele în aceeași rulare (botul a avut context lung, aici sunt câteva secunde).
+  - Model Hugging Face în format transformers (IonGrozea/whisper-large-v3-turbo-ro) se convertește o dată în
+    `modele/<nume>-ct2` (float16, `pip install transformers torch` CPU). Repo-ul IonGrozea NU are
+    `tokenizer.json`: fără el faster-whisper ia tokenizerul whisper-tiny (alte ID-uri de limbă la v3) →
+    îl scriem din tokenizerul modelului.
+  - `verifica --alternativa MODEL` pune pe pagină și textul altui model, ca a treia variantă.
 - Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
   (`botii -> booty`) sau manual în editor.
 
