@@ -271,6 +271,40 @@ def umple_goluri(model, audio, cuvinte: list, offset: float, limba, beam: int,
     return sorted(cuvinte + noi, key=lambda w: w["s"])
 
 
+def corecteaza_din_context(cuv: list, audio, profil: dict, t: dict, limba: str,
+                           subiect: str = "") -> list:
+    """Cuvintele nesigure ("bine alb sau roșu") se verifica cu AI-ul local (sens in context) si
+    cu Whisper (se aude asa?). Vezi corectie.py. Fara AI local, textul ramane neschimbat."""
+    from . import corectie, llm
+    prag = float(t.get("corectie_prag", corectie.PRAG))
+    zone = corectie.de_verificat(cuv, prag)
+    if not zone:
+        return cuv
+    model_ai = llm.disponibil(afiseaza=False)
+    if not model_ai:
+        return cuv
+    descarca_model()                 # Whisper iese din VRAM cat lucreaza AI-ul (6 GB)
+    print(f"   verific din context {len(zone)} fraze cu cuvinte nesigure...", flush=True)
+    t0, jurnal = time.time(), []
+    try:
+        noi = corectie.corecteaza(
+            cuv, audio, lambda: _obtine_model(profil)[0],
+            lambda p: llm.cheama_json(p, model_ai, pastreaza=True, max_tokeni=300, timeout=90,
+                                      schema=corectie.SCHEMA),
+            limba=limba, prag=prag, marja=float(t.get("corectie_marja", 2.0)), subiect=subiect,
+            jurnal=jurnal, dupa_ai=lambda: llm.descarca(model_ai))
+    except Exception as e:  # noqa: BLE001 - corectura e optionala
+        print(f"   (corectura din context a eșuat: {e})", flush=True)
+        llm.descarca(model_ai)
+        return cuv
+    for j in jurnal:
+        if j["ales"]:
+            print(f"   corectat: «{j['original']}» -> «{j['variante'][j['ales'] - 1]}»", flush=True)
+    print(f"   corectură din context: {sum(1 for j in jurnal if j['ales'])} din {len(zone)} fraze "
+          f"schimbate ({time.time() - t0:.0f} s)", flush=True)
+    return noi
+
+
 def transcrie(sursa: Path, cfg: dict, limba: str = None, start: float = None,
               durata: float = None, prompt: str = None, rapid: bool = False,
               glosar=None, forteaza: bool = False):
@@ -357,6 +391,13 @@ def transcrie(sursa: Path, cfg: dict, limba: str = None, start: float = None,
         if lungime > 300:
             print(f"  transcris {'rapid ' if rapid else ''}{b / 16000 / 60:.0f} din "
                   f"{lungime / 60:.0f} min ({time.time() - t0:.0f} s)", flush=True)
+
+    if not rapid and limba == "ro" and t.get("corectie_ai", True):
+        if lungime <= float(t.get("corectie_max_min", 20)) * 60:
+            rezultat = corecteaza_din_context(rezultat, audio, profil, t, limba, subiect=prompt or "")
+        else:
+            print("   (material lung: corectura din context se face pe fiecare clip, nu pe tot)",
+                  flush=True)
 
     tmp = cache.with_suffix(".tmp")
     tmp.write_text(json.dumps({"limba": limba, "cuvinte": rezultat}, ensure_ascii=False,
