@@ -140,9 +140,9 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   „intreg”; fundalul lui se face acum la 1/2 din rezoluție cu `gblur` (era 1/4 + `boxblur` → pete).
   Clipurile vechi se repară din editor: Mod încadrare = Auto → re-randare (cere sursa pe calculator).
   - Apoi utilizatorul (crop-ul pe tot ecranul „nu se vede chiar așa bine”, a cerut „zoom out”): modul
-    nou **„larg”** e implicit (`[video] fara_persoane = "larg"`): o bucată de ~842 px din 1920 (în loc
-    de 606), mărită pe lățimea ecranului, umple `[video] zoom_larg = 0.72` din înălțime; sus/jos fundal
-    estompat din aceeași imagine. Parametrul din plan = centrul (x); lățimea o calculează `montaj`.
+    nou **„larg”** e implicit (`[video] fara_persoane = "larg"`): o bucată de ~778 px din 1920 (în loc
+    de 606), mărită pe lățimea ecranului, umple `[video] zoom_larg = 0.78` din înălțime (utilizatorul a
+    ales între 0.72 și 0.85 după o poză de test); sus/jos fundal estompat din aceeași imagine. Parametrul din plan = centrul (x); lățimea o calculează `montaj`.
 
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).

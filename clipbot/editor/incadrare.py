@@ -4,7 +4,7 @@
   stanga, jos persoana din dreapta);
 - "split3": 3 panouri egale una sub alta cand apar 3 persoane (nimeni nu mai ramane pe dinafara);
 - "larg": fara nicio persoana (implicit): o bucata mai lata decat 9:16, marita pe latimea ecranului
-  (umple ~72% din inaltime, `[video] zoom_larg`), cu fundal estompat sus si jos; parametrul = centrul;
+  (umple ~78% din inaltime, `[video] zoom_larg`), cu fundal estompat sus si jos; parametrul = centrul;
 - "fit": imaginea intreaga pe fundal blurat (4+ persoane, sau fara fata cand
   `fara_persoane = "fit"`);
 - "stream": facecam-ul streamerului sus, jocul jos (fata mica si fixa intr-un colt)."""

@@ -41,7 +41,7 @@ ascutire = 0.6
 # "crop" = imaginea umple tot ecranul vertical; "fit" = imaginea 16:9 intreaga pe fundal estompat
 fara_persoane = "larg"
 # la "larg": cat din inaltimea ecranului umple imaginea (1.0 = tot; mai mic = se vede mai mult din lateral)
-zoom_larg = 0.72
+zoom_larg = 0.78
 
 [subtitrari]
 pe_video = false             # clipurile noi ies FARA subtitrari/titlu arse pe video; se pun cu butonul din Studio

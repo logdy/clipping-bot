@@ -113,9 +113,9 @@ class TestSplit3Persoane(unittest.TestCase):
         self.assertIn("gblur", f)
         self.assertNotIn("boxblur", f)
         self.assertIn("scale=540:960", f)
-        # larg: 607/0.72 = 842 px din sursa, centrat; la margine nu iese din imagine
-        self.assertIn("crop=842:1080:538:0", montaj._filtru("larg", 960, 1920, 1080, 1080, 1920, 30))
-        self.assertIn("crop=842:1080:1078:0", montaj._filtru("larg", 1900, 1920, 1080, 1080, 1920, 30))
+        # larg: 607/0.78 = 778 px din sursa, centrat; la margine nu iese din imagine
+        self.assertIn("crop=778:1080:570:0", montaj._filtru("larg", 960, 1920, 1080, 1080, 1920, 30))
+        self.assertIn("crop=778:1080:1142:0", montaj._filtru("larg", 1900, 1920, 1080, 1080, 1920, 30))
         self.assertIn("crop=606:1080:", montaj._filtru("larg", 960, 1920, 1080, 1080, 1920, 30,
                                                        zoom=1.0))
 

@@ -28,7 +28,7 @@ def _par(x: int) -> int:
     return int(x) // 2 * 2
 
 
-ZOOM_LARG = 0.72   # modul "larg": cat din inaltimea ecranului umple imaginea (1 = tot ecranul)
+ZOOM_LARG = 0.78   # modul "larg": cat din inaltimea ecranului umple imaginea (1 = tot ecranul)
 
 
 def ascutire_pentru(h: int, cfg_v: dict) -> float:
