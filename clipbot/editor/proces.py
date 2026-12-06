@@ -468,6 +468,30 @@ def _fara_momente(L: _Lucru, durata: float, ocupate: list) -> str:
     return mesaj + " Încearcă o durată minimă mai mică (de ex. 30-90) sau alt video."
 
 
+def _prag_combinare(cfg: dict):
+    """[transcriere] combina_youtube: cuvintele nesigure se iau de la subtitrarea YouTube."""
+    t = cfg.get("transcriere") or {}
+    return float(t.get("combina_prag", 0.6)) if t.get("combina_youtube", True) else None
+
+
+def _combina_clip_cu_youtube(L: _Lucru, rec: dict, cuvinte: list) -> list:
+    """Aceeasi combinatie ca la clipurile noi, pe cuvintele unui clip existent (dupa retranscriere),
+    daca pe acest calculator exista subtitrarea YouTube a sursei (scan/)."""
+    prag = _prag_combinare(L.cfg)
+    if prag is None or not rec.get("video_id"):
+        return cuvinte
+    from ..verificare import cauta, combinare
+    yt = cauta.cuvinte_youtube(L.folder, rec["video_id"])
+    al = cauta.aliniere_youtube(cuvinte, rec, yt) if yt else None
+    if not al:
+        return cuvinte
+    noi = combinare.combina(cuvinte, al, prag)
+    luate = sum(1 for w in noi if w.get("src") == "yt")
+    if luate:
+        print(f"   {luate} cuvinte nesigure luate din subtitrarea YouTube", flush=True)
+    return noi
+
+
 def mod_rapid(L: _Lucru, url: str, titlu: str, numar: int) -> int:
     L.progres(8, "1/4 Scanez materialul online (subtitrări + analiză prosodică a vocii)...")
     sc = scanare.scaneaza(L.mid, url, limba=L.m.get("limba") or "auto", cu_energie=True)
@@ -524,7 +548,8 @@ def mod_rapid(L: _Lucru, url: str, titlu: str, numar: int) -> int:
             L.actualizeaza(limba_detectata=lb)
         cuvinte, decalaj = aliniere.aliniaza(
             cuvinte, sc["cuvinte"], int(s["start"]), limba=L.limba,
-            cuvinte_youtube=bool(L.cfg["transcriere"].get("cuvinte_youtube", False)))
+            cuvinte_youtube=bool(L.cfg["transcriere"].get("cuvinte_youtube", False)),
+            combina_prag=_prag_combinare(L.cfg))
         cuvinte = transcriere.aplica_glosar(cuvinte, L.glosar)
         return sursa, cuvinte, decalaj if decalaj is not None else int(s["start"])
 
@@ -694,6 +719,19 @@ def seteaza_subtitrari(mid: str, n: int, pe_video: bool) -> dict:
     return L.recs[cheie]
 
 
+def marcheaza_corectate(vechi: list, noi: list) -> list:
+    """Cuvintele schimbate de mana in editor devin sigure (p = 1, "manual"): nu mai apar colorate
+    ca nesigure si nicio combinatie automata (YouTube) nu le mai schimba."""
+    if len(vechi) != len(noi):
+        return noi
+    rezultat = []
+    for v, w in zip(vechi, noi):
+        if (w.get("t") or "").strip() != (v.get("t") or "").strip():
+            w = {**w, "p": 1.0, "manual": True}
+        rezultat.append(w)
+    return rezultat
+
+
 def editeaza_si_refa(mid: str, n: int, cuvinte_noi: list = None,
                      delta_start: float = 0.0, delta_end: float = 0.0,
                      stil_subtitrari: dict = None, mod_incadrare: str = None,
@@ -706,9 +744,10 @@ def editeaza_si_refa(mid: str, n: int, cuvinte_noi: list = None,
         raise EroareClip(f"Nu există clip_{n:02} în misiunea {mid}.")
     rec = dict(L.recs[cheie])
     cale_cuv = (L.out / f"clip_{n:02}").with_suffix(".words.json")
-    cuvinte = cuvinte_noi if cuvinte_noi is not None else json.loads(
-        cale_cuv.read_text(encoding="utf-8-sig")
-    )
+    vechi = json.loads(cale_cuv.read_text(encoding="utf-8-sig")) if cale_cuv.exists() else []
+    cuvinte = cuvinte_noi if cuvinte_noi is not None else vechi
+    if cuvinte_noi is not None:
+        cuvinte = marcheaza_corectate(vechi, cuvinte_noi)
 
     sursa = _rezolva_sursa(L.folder, rec["fisier_sursa"])
     info = info_video(sursa)
@@ -815,6 +854,7 @@ def retranscrie(mid: str, n: int, progres_cb=None) -> dict:
     noi = selectie.remapeaza(absolut, 0, len(absolut) - 1, bucati) if absolut else []
     if not noi:
         raise EroareClip("Nu am găsit vorbire în clip la retranscriere.")
+    noi = _combina_clip_cu_youtube(L, rec, noi)
     _scrie_json((L.out / f"clip_{n:02}").with_suffix(".words.json"), noi)
     rec["meta_ai"] = None            # descrierea se rescrie pe textul corect; titlul ramane
     L.progres(70, "Re-randez clipul cu textul nou...")

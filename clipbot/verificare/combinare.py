@@ -17,48 +17,17 @@ from .. import store
 from . import cauta
 
 PRAG = 0.6
-MAX_BLOC = 3                       # cel mult atatea cuvinte schimbate dintr-o data
-_PUNCT = re.compile(r"[.,!?…;:]+$")
-_CEDILA = str.maketrans({"ş": "ș", "ţ": "ț", "Ş": "Ș", "Ţ": "Ț"})
-
-
-def _cu_punctuatia(nou: str, vechi: str) -> str:
-    semn = _PUNCT.search(vechi)
-    return _PUNCT.sub("", nou) + (semn.group(0) if semn else "")
-
-
 def combina(cuv: list, aliniere, prag: float = PRAG) -> list:
-    """Cuvintele clipului cu cuvintele nesigure inlocuite de cele YouTube (vezi docstring).
-    Cuvintele luate de la YouTube au "src": "yt"."""
+    """Cuvintele clipului cu cuvintele nesigure inlocuite de cele YouTube, cu ACEEASI regula ca in
+    bot (`editor.aliniere.bloc_combinat`). Cuvintele luate de la YouTube au "src": "yt"."""
+    from ..editor.aliniere import bloc_combinat
     if not aliniere:
         return [dict(w) for w in cuv]
     opcodes, sel = aliniere
-    A = [cauta.norm(w["t"]) for w in cuv]
-    B = [cauta.norm(y["t"]) for y in sel]
     rezultat = []
     for tag, i1, i2, j1, j2 in opcodes:
-        ws = cuv[i1:i2]
-        if tag != "replace":
-            # "insert" (cuvinte doar la YouTube) si "delete" raman ca la Whisper
-            rezultat += [dict(w) for w in ws]
-            continue
-        nesigur = min(w.get("p", 1.0) for w in ws) < prag
-        if (not nesigur or i2 - i1 > MAX_BLOC or j2 - j1 > MAX_BLOC
-                or "".join(A[i1:i2]) == "".join(B[j1:j2])):
-            rezultat += [dict(w) for w in ws]
-            continue
-        ys = [y["t"].translate(_CEDILA) for y in sel[j1:j2]]
-        if len(ys) == len(ws):
-            noi = [{**w, "t": y} for w, y in zip(ws, ys)]
-        else:                                   # alt numar de cuvinte: timpii se impart egal
-            s0, e0 = ws[0]["s"], ws[-1]["e"]
-            pas = (e0 - s0) / len(ys)
-            noi = [{"s": round(s0 + k * pas, 3), "e": round(s0 + (k + 1) * pas, 3), "t": y,
-                    "p": min(w.get("p", 1.0) for w in ws)} for k, y in enumerate(ys)]
-        noi[-1]["t"] = _cu_punctuatia(noi[-1]["t"], ws[-1]["t"])
-        if ws[0]["t"][:1].isupper() and noi[0]["t"][:1].islower():
-            noi[0]["t"] = noi[0]["t"][:1].upper() + noi[0]["t"][1:]
-        rezultat += [{**w, "src": "yt"} for w in noi]
+        nou = bloc_combinat(cuv[i1:i2], sel[j1:j2], prag) if tag == "replace" else None
+        rezultat += nou or [dict(w) for w in cuv[i1:i2]]
     return rezultat
 
 

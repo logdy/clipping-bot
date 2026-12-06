@@ -9,6 +9,8 @@ corectie_ai = false          # cuvintele nesigure se verifica din context: AI-ul
 corectie_marja = 2.0         # cat de mult are voie varianta AI sa "sune" mai slab decat ce a auzit Whisper (pe cuvant schimbat); 0 = aproape niciodata
 corectie_max_min = 20        # peste atatea minute (episod intreg) nu se corecteaza tot, doar clipurile
 cuvinte_youtube = false     # false = textul ramane cel Whisper (cu diacritice); true = ia cuvinte din subtitrarea YouTube
+combina_youtube = true       # doar cuvintele nesigure (sub combina_prag) se iau din subtitrarea YouTube, unde acolo scrie alt cuvant (duel ascultat: castiga 16 la 6)
+combina_prag = 0.6
 dispozitiv = "auto"          # "auto" = foloseste placa video (CUDA) daca e pregatita, altfel CPU
 tip = "int8"                 # pe RTX 4050 trece automat in float16 / int8_float16
 limba = "auto"               # "auto" = detectată din video; sau "ro", "en", "es"...

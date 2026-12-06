@@ -149,9 +149,10 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
 - A doua trecere (`umple_goluri`) adăuga mai ales halucinații pe emisiune („la următoarea mea rețetă!”,
   „din, din, din”, cuvinte izolate). Acum se aruncă buclele (`repetitiv`), rețeta (`HALUCINATII`) și
   bucățile de un singur cuvânt.
-- Textul rămâne cel Whisper (cu diacritice). Cuvintele din subtitrarea YouTube NU se mai folosesc
-  (`[transcriere] cuvinte_youtube = false`): erau fără diacritice și greșite în română. De la YouTube
-  se iau doar timpii și schimbările de vorbitor.
+- Textul rămâne cel Whisper (cu diacritice). Varianta veche, cu cuvintele YouTube luate ori de câte ori
+  Whisper avea p < 0.9 (`[transcriere] cuvinte_youtube = false`), rămâne oprită: aducea texte fără
+  diacritice și greșeli. De la YouTube se iau timpii, schimbările de vorbitor și, din 6 dec 2026, doar
+  cuvintele nesigure prin combinația măsurată (vezi mai jos, `combina_youtube`).
 - `.words.json` păstrează `p` (încrederea); editorul colorează cuvintele cu p < 0.6.
 - `proces.retranscrie()` + buton „Retranscrie” în editor refac textul unui clip existent (cere sursa).
 - `umple_goluri` (`[transcriere] umple_goluri = true`): a doua trecere Whisper, fără VAD, doar pe
@@ -223,7 +224,16 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     Whisper. Alta decât vechea `aliniere._bloc` (`cuvinte_youtube`, SIGUR = 0.9). Măsurare: `7_DUEL_YOUTUBE.bat`
     = `python -m clipbot duel-youtube`: doar bucățile unde combinația schimbă ceva, A/B amestecat (seed = id),
     cuvintele diferite evidențiate, o tastă pe bucată → `duel_raspunsuri.json`; scorul apare în fereastra
-    neagră. Încă NU e în bot; se pune doar dacă textul combinat câștigă clar duelul.
+    neagră.
+  - **Rezultatul duelului (laptop, 6 dec 2026): 49 din 120 de bucăți ascultate → textul combinat 16, botul 6,
+    la fel/amândouă greșite 27** (16 din 22 alegeri clare; din noroc ar ieși ~3% din cazuri). Utilizatorul:
+    sunetul e des greu de înțeles chiar și pentru el, deci multe „la fel”. **Combinația e PORNITĂ în bot**:
+    `[transcriere] combina_youtube = true`, `combina_prag = 0.6`; regula stă în `aliniere.bloc_combinat`
+    (folosită și de `verificare.combinare`), apelată din `aliniere.aliniaza(combina_prag=...)` în
+    `proces.mod_rapid` (nu la marginile secțiunii, doar dacă timpul YouTube se potrivește ±1,5 s) și din
+    `proces.retranscrie` (`_combina_clip_cu_youtube`, dacă `scan/` există pe calculator). Clipurile existente
+    NU au fost schimbate. Cuvintele corectate în editor primesc `p = 1` + `manual` (`marcheaza_corectate`)
+    și nu se ating niciodată (înainte editorul păstra p-ul vechi).
   - Rămas de făcut: nume proprii/străine („Mykonos” scris ca un cuvânt românesc și de Whisper, și de YouTube).
 - Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
   (`botii -> booty`) sau manual în editor.
