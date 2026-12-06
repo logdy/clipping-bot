@@ -1,4 +1,5 @@
-"""Comenzi: studio | clip | cauta | import | lista | fetch | make | refa | login | scan"""
+"""Comenzi: studio | clip | cauta | import | lista | fetch | make | refa | login | scan |
+verifica | evalueaza-transcriere"""
 import argparse
 import sys
 from pathlib import Path
@@ -58,6 +59,28 @@ def main() -> None:
     rf = sub.add_parser("refa", help="refă un clip după corectarea subtitrării")
     rf.add_argument("misiune")
     rf.add_argument("numar", type=int)
+    vf = sub.add_parser("verifica", help="pagina cu cuvintele suspecte din clipuri: asculți și "
+                                         "scrii textul corect (set de test pentru transcriere)")
+    vf.add_argument("--port", type=int, default=8766)
+    vf.add_argument("--prag", type=float, default=0.6,
+                    help="cuvintele cu încredere sub prag sunt suspecte (implicit 0.6)")
+    vf.add_argument("--misiune", help="doar acest proiect (ID-ul folderului din data/missions)")
+    vf.add_argument("--control", type=int, default=1,
+                    help="câte fragmente sigure de control pe clip (implicit 1; 0 = fără)")
+    vf.add_argument("--alternativa", metavar="MODEL",
+                    help="a treia variantă pe pagină, de la alt model Whisper "
+                         "(ex. IonGrozea/whisper-large-v3-turbo-ro)")
+    vf.add_argument("--fara-browser", action="store_true")
+    ev = sub.add_parser("evalueaza-transcriere",
+                        help="măsoară modele Whisper pe locurile verificate în pagina „verifica”")
+    ev.add_argument("--model", action="append", default=[],
+                    help="model de măsurat (se poate repeta); implicit large-v3-turbo")
+    ev.add_argument("--fara-context", action="store_true",
+                    help="fără textul de dinainte în prompt (implicit e pus, ca în bot)")
+    ev.add_argument("--audio-context", action="store_true",
+                    help="transcrie și secundele din jur, apoi păstrează doar fereastra")
+    ev.add_argument("--beam", type=int, default=5)
+    ev.add_argument("--cpu", action="store_true", help="forțează procesorul (fără placa video)")
     for nume in ("login", "scan"):
         sub.add_parser(nume).add_argument("platforma")
     args = ap.parse_args()
@@ -65,6 +88,17 @@ def main() -> None:
     if args.cmd == "studio":
         from .studio.server import porneste_server
         porneste_server(port=args.port, deschide_browser=not args.fara_browser)
+        return
+    if args.cmd == "verifica":
+        from .verificare import server
+        server.porneste(args.port, not args.fara_browser, args.prag, args.misiune, args.control,
+                        args.alternativa)
+        return
+    if args.cmd == "evalueaza-transcriere":
+        from .verificare import evaluare
+        evaluare.evalueaza(args.model or ["large-v3-turbo"], context=not args.fara_context,
+                           beam=args.beam, audio_context=args.audio_context,
+                           dispozitiv="cpu" if args.cpu else None)
         return
     if args.cmd == "cauta":
         from .fetcher import scan

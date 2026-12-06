@@ -158,6 +158,27 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
 - Modele reantrenate pe română (același test, 60 de fraze): IonGrozea/whisper-large-v3-turbo-ro WER 6,7% curat /
   40,9% greu față de turbo 8,9% / 42,3%, dar scrie totul cu litere mici și numerele în litere; netestat pe set mare.
   TransferRapid turbo-ro (27,6%) și readerbench small (18%) sunt mai slabe.
+- **Set de test real din clipurile utilizatorului** (6 dec 2026, `clipbot/verificare/`): REGULA de acum
+  e să nu schimbăm transcrierea botului până nu avem cifre pe acest set.
+  - `4_VERIFICA_SUBTITRARI.bat` = `python -m clipbot verifica`: trece prin toate `missions/*/output/clipuri.json`
+    + `clip_XX.words.json` și găsește ferestre de câteva secunde cu cuvinte p < 0.6 sau unde subtitrarea
+    YouTube (`scan/<video_id>.json`, există doar pe calculatorul care a scanat sursa) scrie altceva.
+    Timp clip → timp material: `clip_la_sursa(t, bucati) + offset_sursa`; alinierea cu YouTube se face
+    în 2 pași (decalaj median, apoi fereastra exactă); diferențele doar de diacritice/despărțire nu contează.
+    Plus 1 fragment „control” sigur pe clip (p ≥ 0.9), ca să vedem dacă o schimbare strică ce era bun.
+    Sunetul se taie din `clip_XX.mp4` (16 kHz WAV, cu ~2 s context) în `data/verificare_transcriere/audio/`.
+    Pagina (`127.0.0.1:8766`) redă exact fereastra; omul scrie textul corect → `raspunsuri.json`.
+    Locurile verificate rămân înghețate (text + sunet) la o nouă căutare.
+  - `5_MASOARA_TRANSCRIEREA.bat` = `python -m clipbot evalueaza-transcriere --model A --model B`:
+    WER pe locurile verificate (cu/fără diacritice, fraze perfecte), pe grupuri (încredere mică,
+    YouTube diferă, control), față de textul botului și de YouTube. Prompt = PROMPT ro + titlu + textul de
+    dinainte (ca în bot); detalii în `verificare_transcriere/rezultate/`. Comparația corectă: modelele între
+    ele în aceeași rulare (botul a avut context lung, aici sunt câteva secunde).
+  - Model Hugging Face în format transformers (IonGrozea/whisper-large-v3-turbo-ro) se convertește o dată în
+    `modele/<nume>-ct2` (float16, `pip install transformers torch` CPU). Repo-ul IonGrozea NU are
+    `tokenizer.json`: fără el faster-whisper ia tokenizerul whisper-tiny (alte ID-uri de limbă la v3) →
+    îl scriem din tokenizerul modelului.
+  - `verifica --alternativa MODEL` pune pe pagină și textul altui model, ca a treia variantă.
 - Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
   (`botii -> booty`) sau manual în editor.
 
