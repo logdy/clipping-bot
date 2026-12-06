@@ -1043,14 +1043,12 @@ function randeazaListaProiecte() {
   `).join('');
 }
 
+// toate modurile folosite in clip (ex. „👥 Split 50/50 + 🖼️ Fit”): dintr-o captura se vede ce a ales botul
+const NUME_MOD = { split3: '👥 Split 3', split2: '👥 Split 50/50', stream: '🎮 Stream',
+                   crop: '👤 Crop Față', larg: '🏞️ Imagine lată', fit: '🖼️ Fit' };
 function etichetaMod(lista) {
   if (!lista || !lista.length) return '9:16';
-  if (lista.includes('split3')) return '👥 Split 3 persoane';
-  if (lista.includes('split2')) return '👥 Split 50/50';
-  if (lista.includes('stream')) return '🎮 Stream';
-  if (lista.includes('crop')) return '👤 Crop Față';
-  if (lista.includes('larg')) return '🏞️ Imagine lată';
-  return '🖼️ Fit';
+  return Object.keys(NUME_MOD).filter(m => lista.includes(m)).map(m => NUME_MOD[m]).join(' + ') || '9:16';
 }
 
 // "azi, 21:14" / "ieri, 09:05" / "3 dec 2026, 18:40" din secunde Unix
