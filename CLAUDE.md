@@ -153,6 +153,21 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   `sablon.descriere`: campania (exact) + max 5 AI + teme din reguli + 2 generale, dedup fără diacritice.
   Netestat cu qwen3:4b real (nu e Ollama în cloud). Clipurile vechi: butonul 🔄 de lângă „Salvează”.
 
+- **Mai multe clipuri gata de dublaj din primele 3 (6 dec 2026, după o recenzie):** ideea = să aflăm
+  unde se pierde un clip bun (preselecție / clasament / tăieturi) înainte de reparații mari.
+  - **Verdicte în Studio:** pe fiecare card ✅ Gata de dublaj / ❌ Moment slab / ✂️ Început / ✂️ Final
+    (al doilea clic șterge). Stau în `output/verdicte.json` (nu în `clipuri.json`, ca o rulare să nu le
+    șteargă), modul `clipbot/verdicte.py`. Antetul proiectului arată rezumatul + diagnosticul (câte din
+    primele 3 ale fiecărei generări, după WOW, sunt gata; unde se pierde mai des);
+    `python -m clipbot verdicte` = la fel pe toate proiectele. Utilizatorul NU vrea evaluări lungi de mână:
+    verdictul e un clic dat când oricum se uită la clip.
+  - **Tăieturi alternative:** din fiecare secțiune ajungea la `_clasament_final` o singură tăietură
+    (`selectie.alege(..., 1)`). Acum `alege(alternative=k)` pune în `c["alternative"]` alte tăieturi ale
+    aceluiași moment (IoU ≥ 0.5, început sau final diferit cu ≥ 1,5 s), `[selectie] alternative = 1`.
+    AI-ul compară cel mult 8 (`MAX_COMPARATE`): rămân toate momentele, locurile rămase merg la cele mai
+    bune alternative (`_limiteaza_comparate`). Pe clip se salvează `loc_clasament`, `variante_comparate`,
+    `e_alternativa` (pentru diagnostic). Netestat pe emisiune reală.
+
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).
   Transcrierea fină rulează cu `condition_on_previous_text=True` (`[transcriere] conditionare`).

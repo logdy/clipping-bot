@@ -19,6 +19,9 @@ fire = 0                     # 0 = toate nucleele
 prompt = "Podcast în limba română despre imobiliare, antreprenoriat și bani."  # doar pentru misiunile Farmos în română
 
 [selectie]
+# cate taieturi in plus (alt inceput / alt final) ale fiecarui moment se compara in clasamentul
+# final; 0 = doar prima taietura (ca inainte)
+alternative = 1
 clipuri = 3                  # cate clipuri face o rulare
 durata_min = 25              # secunde, dupa taierea pauzelor (regula campaniei)
 durata_max = 75              # mai mult loc pentru context; ideea se termina, nu se taie
