@@ -23,6 +23,7 @@ LATIME_ANALIZA = 640
 # „crop” pe tot ecranul arata prea putin din imagine): "larg" = bucata mai lata, aproape tot ecranul;
 # "crop" = tot ecranul 9:16; "fit" = imaginea 16:9 intreaga pe fundal blurat (vechiul mod).
 FARA_PERSOANE = "larg"
+SCOR_PERSOANA = 0.75   # sub atat o detectie nu conteaza ca persoana la incadrare
 SUS = 0.40          # cat din inaltimea clipului ia facecam-ul in modul "stream"
 
 
@@ -268,6 +269,15 @@ def _decide(aici: list, w: int, h: int, mod: str, latime_crop: int,
 
     if toate and cadre_cu_fata >= max(1, len(aici) // 3):
         oameni = persoane(aici, w)
+        # cati oameni se vad DEODATA intr-un cadru: o „fata” falsa care se misca (fata unei
+        # masini: faruri + grila) apare in locuri diferite si parea 2-4 persoane -> split sau
+        # imaginea 16:9 mica (utilizatorul, 6 dec 2026: masina pe autostrada iesea „fit”)
+        deodata = sorted(len(lista) for lista in aici if lista)
+        deodata = deodata[int(len(deodata) * 0.8)] if deodata else 0   # ignora 20% clipiri
+        if len(oameni) >= 4 and deodata < 3:
+            return _fara_persoane(toate, w, latime_crop, fara_persoane)
+        if len(oameni) in (2, 3) and deodata < 2:
+            oameni = [max(oameni, key=len)]
         if doar_unul or len(oameni) == 1:
             principal = max(oameni, key=lambda g: len(g) * float(np.median([x[1] for x in g])))
             cx = float(np.median([x[0] for x in principal]))
@@ -386,8 +396,10 @@ def plan(sursa: Path, start: float, durata: float, w: int, h: int, mod: str = "a
         if cam:
             return [(0.0, round(durata, 3), "stream", cam)]
 
-    # fetele prea mici (public, fundal) nu conteaza ca persoane
-    detectii = [(t, [f for f in lista if f[1] >= w * 0.035]) for t, lista in detectii]
+    # fetele prea mici (public, fundal) nu conteaza ca persoane, nici cele nesigure (scorul
+    # detectorului: fetele reale trec de ~0.85; „fetele” de pe masini/afise stau mai jos)
+    detectii = [(t, [f for f in lista if f[1] >= w * 0.035 and f[2] >= SCOR_PERSOANA])
+                for t, lista in detectii]
     limite = [0.0] + taieturi + [durata]
     rezultat = []
     for a, b in zip(limite, limite[1:]):

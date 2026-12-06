@@ -143,6 +143,13 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     nou **„larg”** e implicit (`[video] fara_persoane = "larg"`): o bucată de ~778 px din 1920 (în loc
     de 606), mărită pe lățimea ecranului, umple `[video] zoom_larg = 0.78` din înălțime (utilizatorul a
     ales între 0.72 și 0.85 după o poză de test); sus/jos fundal estompat din aceeași imagine. Parametrul din plan = centrul (x); lățimea o calculează `montaj`.
+  - Utilizatorul a trimis apoi o mașină pe autostradă tot ca „fit” (16:9 mic) într-un clip marcat
+    „Split 50/50”. „fit” mai iese doar la 4+ persoane. Cauze posibile: (a) Studio pornit înainte de
+    actualizare (serverul nu reîncarcă codul: trebuie închisă fereastra neagră și repornit
+    `3_PORNESTE_SITE.bat`); (b) „fețe” false pe mașini (faruri + grilă). Pentru (b): `_decide` cere
+    acum ≥3 fețe DEODATĂ (percentila 80 pe cadre) pentru grupul 4+ (altfel „larg”) și ≥2 deodată
+    pentru split (altfel o persoană); detecțiile cu scor < `SCOR_PERSOANA = 0.75` nu contează la
+    încadrare. Neverificat pe clipul utilizatorului (sursa e pe calculatorul lui).
 
 - **Descriere + hashtaguri (6 dec 2026, cererea utilizatorului):** descrierea AI ieșea rezumat sec
   („Pilot Garage România explică procesul de serviciu…”), hashtagurile cu diacritice și lungi
