@@ -126,3 +126,41 @@ def test_text_youtube_exact_pe_fereastra():
     assert all(x["youtube_text"] and "vin" in x["youtube_text"]
                for x in itemi if "youtube" in x["motive"])
     assert cauta.youtube_fereastra(None, 0, 3) is None
+
+
+def test_combina_ia_de_la_youtube_doar_cuvantul_nesigur():
+    from clipbot.verificare import combinare
+    rec = {"bucati": [[100.0, 120.0, "crop", 0]], "offset_sursa": 500.0}
+    yt = _youtube(600.0)
+    yt[1]["t"] = "acu"            # YouTube greseste si un cuvant sigur: ramane cel Whisper
+    cuv = _cuvinte()
+    nou = combinare.combina(cuv, cauta.aliniere_youtube(cuv, rec, yt))
+    assert cauta.text(nou) == cauta.text(cuv).replace("bine alb", "vin alb")
+    assert [w["t"] for w in nou if w.get("src") == "yt"] == ["vin"]
+    assert "roșu," in cauta.text(nou) and "acum" in cauta.text(nou)   # diacriticele raman
+    sigur = _cuvinte(p_mic=())    # Whisper sigur pe "bine": nu se schimba nimic
+    assert cauta.text(combinare.combina(sigur, cauta.aliniere_youtube(sigur, rec, yt))) == \
+        cauta.text(sigur)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="cere ffmpeg")
+def test_duel_pe_disc(tmp_path: Path):
+    from clipbot.verificare import combinare
+    out = tmp_path / "missions" / "liber-abc" / "output"
+    (out.parent / "scan").mkdir(parents=True)
+    out.mkdir()
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=12",
+                    "-c:a", "aac", str(out / "clip_01.mp4")], check=True)
+    (out / "clip_01.words.json").write_text(json.dumps(_cuvinte(("bine", "toată")),
+                                                       ensure_ascii=False), "utf-8")
+    (out / "clipuri.json").write_text(json.dumps({"1": {
+        "video_id": "VID", "bucati": [[100.0, 112.0, "crop", 0]], "offset_sursa": 500.0}}), "utf-8")
+    (out.parent / "scan" / "VID.json").write_text(json.dumps({"cuvinte": _youtube(600.0)}), "utf-8")
+    cauta.actualizeaza_set(data=tmp_path, control=0, progres=lambda m: None)
+    st = combinare.pregateste_duel(data=tmp_path)
+    assert st["duel"] == 1                      # doar bucata cu "bine" -> "vin"; "toată" e la fel
+    d = json.loads((cauta.folder_set(tmp_path) / "duel.json").read_text("utf-8"))[0]
+    bot, comb = (d["A"], d["B"]) if d["bot"] == "A" else (d["B"], d["A"])
+    assert "bine alb" in bot and "vin alb" in comb
+    r = combinare.salveaza_alegere(d["id"], "B" if d["bot"] == "A" else "A", tmp_path)
+    assert r == {"total": 1, "facute": 1, "bot": 0, "combinat": 1, "egal": 0}
