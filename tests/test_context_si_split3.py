@@ -108,6 +108,23 @@ class TestSplit3Persoane(unittest.TestCase):
                                   "auto", 606)
         self.assertTrue(tr and all(t[2] == "larg" for t in tr))
 
+    def test_fata_falsa_care_se_misca_nu_e_grup(self):
+        # „fata” unei masini (faruri + grila) care traverseaza cadrul: cate UNA pe cadru, in
+        # locuri diferite. Inainte: 4+ „persoane” -> imaginea 16:9 mica; acum imagine lata.
+        # doua „fete” pe cadru (doua masini), care isi schimba locul de la un cadru la altul
+        miscare = [[(x, 120, 0.8, 500, 140) for x in ((200, 1200) if k % 2 else (700, 1700))]
+                   for k in range(12)]
+        self.assertEqual(len(incadrare.persoane(miscare, self.W)), 4)
+        tip, _ = incadrare._decide(miscare, self.W, self.H, "auto", 606)
+        self.assertEqual(tip, "larg")
+        # doua pozitii alternative, niciodata deodata: nu e split-screen
+        doua = [[(400 if k % 2 else 1500, 300, 0.9, 400, 180)] for k in range(12)]
+        self.assertEqual(len(incadrare.persoane(doua, self.W)), 2)
+        self.assertEqual(incadrare._decide(doua, self.W, self.H, "auto", 606)[0], "crop")
+        # un grup real de 4 (toti deodata) ramane imaginea intreaga
+        self.assertEqual(incadrare._decide(self._fete([200, 700, 1200, 1700]), self.W, self.H,
+                                           "auto", 606)[0], "fit")
+
     def test_fundal_estompat_lin_si_imagine_lata(self):
         f = montaj._filtru("fit", 0, 1920, 1080, 1080, 1920, 30)
         self.assertIn("gblur", f)
