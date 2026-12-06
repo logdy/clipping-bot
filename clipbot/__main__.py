@@ -50,7 +50,8 @@ def main() -> None:
     f = sub.add_parser("fetch", help="descarcă un material al misiunii în raw/")
     f.add_argument("misiune")
     f.add_argument("sursa", help="link (YouTube, Instagram...) sau cale către un fișier video")
-    f.add_argument("--inaltime", type=int, default=1080)
+    f.add_argument("--inaltime", type=int, default=None,
+                   help="calitatea maximă descărcată (implicit [video] sursa_max = 2160)")
     mk = sub.add_parser("make", help="face clipurile, descrierile și hashtagurile")
     mk.add_argument("misiune")
     mk.add_argument("--clipuri", type=int, help="câte clipuri (implicit din config/editor.toml)")

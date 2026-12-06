@@ -28,9 +28,19 @@ def _par(x: int) -> int:
     return int(x) // 2 * 2
 
 
+def ascutire_pentru(h: int, cfg_v: dict) -> float:
+    """Cat de tare se accentueaza detaliile dupa marire (filtrul unsharp). Doar la surse sub
+    1440p: acolo fata decupata se mareste de ~1,5-1,9 ori si iese moale. O sursa 4K se
+    micsoreaza (lanczos o tine clara), iar accentuarea ar scoate doar zgomotul compresiei."""
+    return float(cfg_v.get("ascutire", 0.6)) if h < 1440 else 0.0
+
+
 def _filtru(mod: str, x, w: int, h: int, W: int, H: int, fps: float,
-            intrare: str = "[0:v]", iesire: str = "[v]", sufix: str = "") -> str:
+            intrare: str = "[0:v]", iesire: str = "[v]", sufix: str = "",
+            ascutire: float = 0.0) -> str:
     final = f"setsar=1,fps={fps},format=yuv420p{iesire}"
+    if ascutire > 0 and mod != "fit":   # fit micsoreaza imaginea: nu are ce accentua
+        final = f"unsharp=5:5:{ascutire:.2f}:5:5:0," + final
     if mod == "crop":
         lc = min(int(h * 9 / 16) // 2 * 2, _par(w))
         return f"{intrare}crop={lc}:{h}:{x}:0,scale={W}:{H}:flags=lanczos,{final}"
@@ -144,7 +154,8 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
             )
             linii_filtru.append(
                 _filtru(mod, x, info["w"], info["h"], W, H, fps,
-                        intrare=vtrim, iesire=f"[vf{i}]", sufix=f"_{i}")
+                        intrare=vtrim, iesire=f"[vf{i}]", sufix=f"_{i}",
+                        ascutire=ascutire_pentru(info["h"], v))
             )
             linii_filtru.append(f"[vf{i}]trim=end_frame={cadre},setpts=PTS-STARTPTS{vout_seg}")
             linii_filtru.append(
