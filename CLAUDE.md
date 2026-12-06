@@ -124,6 +124,15 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     (~400, `text_pentru_clasament`), iar promptul cere aceleași 3 criterii (cârlig, conținut, final).
   - `_finalizeaza` ștergea `clip_XX.curat.mp4` înainte de randare; acum doar după o randare reușită.
 
+- **Calitatea imaginii (6 dec 2026, clip split2 „moale” trimis de utilizator):** codarea era bună
+  (NVENC ~9 Mbps); cauza era mărirea. Sursa se descărca H.264 (avc1) ≤1080p — cea mai slabă variantă
+  YouTube — iar un panou split2 lua ~580×520 px și îl mărea de ~1,9 ori. Acum: `download.FORMAT` ia
+  cea mai bună imagine până la `[video] sursa_max = 2160` (yt-dlp preferă AV1 > VP9 > H.264), fără HDR
+  (`SORTARE = ["+hdr"]`, HDR la yuv420p iese spălat); secțiunile noi au sufixul `_2160p` în `raw/`
+  (cele vechi 1080p nu se refolosesc). `incadrare.PANOU_MIN = 0.60` (era 0.48): zoom ~1,5× la 1080p.
+  `montaj.ascutire_pentru`: `unsharp` discret (`[video] ascutire = 0.6`) doar la surse < 1440p și
+  nu în „fit”. Netestat încă pe Windows: decodarea AV1 4K (ffmpeg are dav1d, RTX 4050 decodează AV1).
+
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).
   Transcrierea fină rulează cu `condition_on_previous_text=True` (`[transcriere] conditionare`).

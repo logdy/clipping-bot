@@ -176,6 +176,9 @@ def facecam(detectii: list, w: int, h: int, W: int = 1080, H: int = 1920):
     return None
 
 
+PANOU_MIN = 0.60     # inaltimea minima a unui panou split, ca parte din inaltimea cadrului
+
+
 def cutie_split(grup: list, w: int, h: int, distanta_x: float = None,
                 W: int = 1080, H: int = 1920, panouri: int = 2) -> list:
     """Calculeaza [x, y, cw, ch] pentru un panou (1080 x H/panouri) din Split-Screen:
@@ -184,7 +187,9 @@ def cutie_split(grup: list, w: int, h: int, distanta_x: float = None,
     cx = float(np.median([f[0] for f in grup]))
     cy = float(np.median([f[3] for f in grup]))
     fh = float(np.median([f[4] for f in grup]))
-    ch = min(max(fh * 3.6, h * 0.48 * (2 / panouri) ** 0.5), float(h))
+    # panoul cuprinde macar 60% din inaltimea cadrului (inainte 48%): la o sursa 1080p fata se
+    # marea de ~1,9 ori si iesea moale; acum ~1,5 ori (la 4K imaginea se micsoreaza)
+    ch = min(max(fh * 3.6, h * PANOU_MIN * (2 / panouri) ** 0.5), float(h))
     cw = ch * raport
     if distanta_x is not None:
         cw_max = min(float(w), max(distanta_x * 1.25, w * 0.36))

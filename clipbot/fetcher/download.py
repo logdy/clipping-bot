@@ -15,8 +15,19 @@ EXT_VIDEO = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".flv", ".wmv", ".
              ".m2ts", ".mpg", ".mpeg", ".3gp", ".ogv", ".vob", ".mxf", ".gif"}
 
 
-FORMAT = ("bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={h}][ext=mp4]+ba[ext=m4a]/"
-          "bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b")
+# Cea mai buna imagine pana la {h} (implicit 2160p, `[video] sursa_max`). Inainte se cerea H.264
+# (avc1) pana la 1080p: varianta cea mai slaba de pe YouTube, iar la 9:16 fata decupata se marea de
+# ~1,9 ori. yt-dlp prefera singur AV1 > VP9 > H.264 la aceeasi rezolutie.
+FORMAT = ("bv*[height<={h}]+ba[ext=m4a]/bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b")
+# HDR convertit la yuv420p iese cu culori spalate: se ia varianta SDR (YouTube o are mereu)
+SORTARE = ["+hdr"]
+
+
+def inaltime_sursa(inaltime_max: int = None) -> int:
+    if inaltime_max:
+        return int(inaltime_max)
+    from ..comun import config
+    return int((config().get("video") or {}).get("sursa_max", 2160))
 
 
 class EroareFetch(Exception):
@@ -119,7 +130,7 @@ def _inregistreaza(cale_json: Path, url: str, titlu: str, fisier: Path) -> None:
     tmp.replace(cale_json)
 
 
-def descarca(mid: str, url: str, inaltime_max: int = 1080) -> Path:
+def descarca(mid: str, url: str, inaltime_max: int = None) -> Path:
     import yt_dlp
     cale_json = _misiune(mid)
     if urlparse(url).scheme not in ("http", "https") and not url.startswith("ytsearch"):
@@ -128,7 +139,8 @@ def descarca(mid: str, url: str, inaltime_max: int = 1080) -> Path:
     raw.mkdir(exist_ok=True)
     optiuni = {
         **optiuni_baza(url),
-        "format": FORMAT.format(h=inaltime_max),
+        "format": FORMAT.format(h=inaltime_sursa(inaltime_max)),
+        "format_sort": SORTARE,
         "merge_output_format": "mp4",
         "outtmpl": str(raw / "%(id)s.%(ext)s"),
         "restrictfilenames": True,

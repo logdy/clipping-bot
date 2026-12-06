@@ -7,7 +7,8 @@ import re
 from pathlib import Path
 
 from ..editor import analiza_wow
-from .download import FORMAT, EroareFetch, _inregistreaza, _misiune, optiuni_baza
+from .download import (FORMAT, SORTARE, EroareFetch, _inregistreaza, _misiune, inaltime_sursa,
+                       optiuni_baza)
 
 VERSIUNE = 2
 _CENZURAT = re.compile(r"^_+[.,!?]*$")       # YouTube scrie injuraturile ca "[ __ ]"
@@ -207,19 +208,23 @@ def scaneaza(mid: str, url: str, reia: bool = False, limba: str = "auto",
     return rezultat
 
 
-def descarca_sectiuni(mid: str, scan: dict, sectiuni: list, inaltime_max: int = 1080) -> list:
+def descarca_sectiuni(mid: str, scan: dict, sectiuni: list, inaltime_max: int = None) -> list:
     """Descarca doar intervalele [(start, end)] din video. Intoarce caile fisierelor."""
     from yt_dlp.utils import download_range_func
     cale_json = _misiune(mid)
     raw = cale_json.parent / "raw"
     raw.mkdir(exist_ok=True)
     rezultat = []
+    h = inaltime_sursa(inaltime_max)
+    # sectiunile vechi (1080p) au alt nume: nu se refolosesc la o calitate mai mare
+    calitate = f"_{h}p" if h != 1080 else ""
     for a, b in sectiuni:
         a, b = int(max(a, 0)), int(min(b, scan["durata"] or b))
-        tinta = raw / f"{scan['id']}_{a:05}-{b:05}.mp4"
+        tinta = raw / f"{scan['id']}_{a:05}-{b:05}{calitate}.mp4"
         if not tinta.exists():
             optiuni = {
-                "format": FORMAT.format(h=inaltime_max),
+                "format": FORMAT.format(h=h),
+                "format_sort": SORTARE,
                 "merge_output_format": "mp4",
                 "download_ranges": download_range_func(None, [(a, b)]),
                 "outtmpl": str(tinta.with_suffix(".%(ext)s")),

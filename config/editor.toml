@@ -28,6 +28,10 @@ inaltime = 1920
 crf = 20
 preset = "veryfast"
 lufs = -14
+# calitatea maxima descarcata de pe YouTube (2160 = 4K cand exista; 1080 = fisiere mai mici)
+sursa_max = 2160
+# accentuarea detaliilor dupa marire, doar la surse sub 1440p (0 = oprit, 0.6 = discret)
+ascutire = 0.6
 
 [subtitrari]
 pe_video = false             # clipurile noi ies FARA subtitrari/titlu arse pe video; se pun cu butonul din Studio
