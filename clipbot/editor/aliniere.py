@@ -78,13 +78,26 @@ def bloc_combinat(ws: list, ys: list, prag: float):
     if not all(_norm(t) for t in texte):
         return None
     if len(texte) == len(ws):
-        noi = [{**w, "t": t} for w, t in zip(ws, texte)]
-    else:                                   # alt numar de cuvinte: timpii se impart egal
-        s0, e0 = ws[0]["s"], ws[-1]["e"]
-        pas = (e0 - s0) / len(texte)
-        p_min = min(w.get("p", 1.0) for w in ws)
-        noi = [{"s": round(s0 + k * pas, 3), "e": round(s0 + (k + 1) * pas, 3), "t": t, "p": p_min}
-               for k, t in enumerate(texte)]
+        # cuvant cu cuvant: doar cele nesigure se schimba; un vecin pe care Whisper l-a auzit
+        # sigur ramane al lui (inainte un singur cuvant nesigur schimba tot blocul, ex. „Maria”
+        # p 0.98 devenea „Mario”; recenzie 6 dec 2026)
+        noi = []
+        for w, t in zip(ws, texte):
+            if w.get("p", 1.0) >= prag or _norm(t) == _norm(w["t"]):
+                noi.append(dict(w))
+                continue
+            semn = PUNCT.search(w["t"])
+            if w["t"][:1].isupper() and t[:1].islower():
+                t = t[:1].upper() + t[1:]
+            noi.append({**w, "t": t + (semn.group(0) if semn else ""), "src": "yt"})
+        return noi if any(n.get("src") == "yt" for n in noi) else None
+    if max(w.get("p", 1.0) for w in ws) >= SIGUR:
+        return None                         # alt numar de cuvinte si un cuvant sigur in bloc
+    s0, e0 = ws[0]["s"], ws[-1]["e"]        # alt numar de cuvinte: timpii se impart egal
+    pas = (e0 - s0) / len(texte)
+    p_min = min(w.get("p", 1.0) for w in ws)
+    noi = [{"s": round(s0 + k * pas, 3), "e": round(s0 + (k + 1) * pas, 3), "t": t, "p": p_min}
+           for k, t in enumerate(texte)]
     semn = PUNCT.search(ws[-1]["t"])
     noi[-1]["t"] += semn.group(0) if semn else ""
     if ws[0]["t"][:1].isupper() and noi[0]["t"][:1].islower():

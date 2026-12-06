@@ -187,3 +187,43 @@ def test_editorul_marcheaza_cuvintele_corectate():
     vechi = [{"s": 0, "e": 1, "t": "bine", "p": 0.4}, {"s": 1, "e": 2, "t": "alb", "p": 0.5}]
     noi = marcheaza_corectate(vechi, [{**vechi[0], "t": "vin"}, dict(vechi[1])])
     assert noi[0]["p"] == 1.0 and noi[0]["manual"] and "manual" not in noi[1] and noi[1]["p"] == 0.5
+
+
+def test_combinatia_nu_schimba_vecinul_sigur():
+    from clipbot.editor.aliniere import bloc_combinat
+    ws = [{"s": 0, "e": .3, "t": "Maria", "p": 0.98}, {"s": .3, "e": .6, "t": "bine,", "p": 0.4}]
+    nou = bloc_combinat(ws, [{"t": "Mario"}, {"t": "vin"}], 0.6)
+    assert [w["t"] for w in nou] == ["Maria", "vin,"]
+    assert "src" not in nou[0] and nou[1]["src"] == "yt"
+    # alt numar de cuvinte cu un cuvant sigur in bloc: nu se mai ghiceste
+    assert bloc_combinat(ws, [{"t": "vin"}], 0.6) is None
+    slab = [{**w, "p": 0.4} for w in ws]
+    assert [w["t"] for w in bloc_combinat(slab, [{"t": "vin"}], 0.6)] == ["Vin,"]
+
+
+def test_retranscrierea_esuata_pune_textul_vechi_la_loc(tmp_path: Path, monkeypatch):
+    from types import SimpleNamespace
+    from clipbot.editor import proces
+    out = tmp_path / "output"
+    out.mkdir()
+    cale = out / "clip_01.words.json"
+    cale.write_text('[{"s": 0, "e": 1, "t": "corectat", "p": 1.0, "manual": true}]', "utf-8")
+    sursa = tmp_path / "s.mp4"
+    sursa.write_bytes(b"x")
+    L = SimpleNamespace(recs={"1": {"fisier_sursa": "s.mp4", "bucati": [[0, 5, "crop", 0]]}},
+                        folder=tmp_path, out=out, cfg={}, m={}, limba="ro", prompt="", glosar=[],
+                        progres=lambda *a: None, actualizeaza=lambda **k: None)
+    monkeypatch.setattr(proces, "_Lucru", lambda *a, **k: L)
+    monkeypatch.setattr(proces, "_rezolva_sursa", lambda *a: sursa)
+    monkeypatch.setattr(proces, "info_video", lambda *a: {"durata": 10})
+    monkeypatch.setattr(proces.transcriere, "transcrie",
+                        lambda *a, **k: ([{"s": 1, "e": 2, "t": "nou", "p": 0.9}], "ro"))
+    monkeypatch.setattr(proces.transcriere, "descarca_model", lambda: None)
+    monkeypatch.setattr(proces, "_combina_clip_cu_youtube", lambda L, rec, c: c)
+
+    def esueaza(*a, **k):
+        raise proces.EroareClip("ffmpeg a esuat")
+    monkeypatch.setattr(proces, "_finalizeaza", esueaza)
+    with pytest.raises(proces.EroareClip):
+        proces.retranscrie("m", 1)
+    assert "corectat" in cale.read_text("utf-8")
