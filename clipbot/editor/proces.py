@@ -274,7 +274,7 @@ class _Lucru:
                        *cuvinte[c["i"] + 1:]]
         origine = intervale[0][0]
         plan = incadrare.plan(sursa, origine, intervale[-1][1] - origine, info["w"], info["h"],
-                              self.mod_incadrare)
+                              self.mod_incadrare, _fara_persoane(self.cfg))
         bucati = montaj.bucati_cu_cadre(intervale, plan, origine)
         _scrie_json((self.out / f"clip_{n:02}").with_suffix(".words.json"),
                     selectie.remapeaza(cuvinte, c["i"], c["j"], bucati))
@@ -466,6 +466,11 @@ def _fara_momente(L: _Lucru, durata: float, ocupate: list) -> str:
     if L.scfg.get("cerinta"):
         mesaj += f" Am căutat și după cerința «{L.scfg['cerinta']}»."
     return mesaj + " Încearcă o durată minimă mai mică (de ex. 30-90) sau alt video."
+
+
+def _fara_persoane(cfg: dict) -> str:
+    """[video] fara_persoane: "crop" (tot ecranul) sau "fit" (16:9 pe fundal blurat)."""
+    return (cfg.get("video") or {}).get("fara_persoane") or incadrare.FARA_PERSOANE
 
 
 def _prag_combinare(cfg: dict):
@@ -791,7 +796,8 @@ def editeaza_si_refa(mid: str, n: int, cuvinte_noi: list = None,
                 iv_unite[-1] = (iv_unite[-1][0], b)
             else:
                 iv_unite.append((a, b))
-        plan_nou = incadrare.plan(sursa, origine, span, info["w"], info["h"], mod_incadrare)
+        plan_nou = incadrare.plan(sursa, origine, span, info["w"], info["h"], mod_incadrare,
+                                  _fara_persoane(L.cfg))
         bucati = [list(x) for x in montaj.bucati_cu_cadre(iv_unite, plan_nou, origine)]
 
     rec["bucati"] = bucati
