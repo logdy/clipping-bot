@@ -206,6 +206,16 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     și duelul doar pe bucățile NEalese după YouTube (cele alese pentru că botul diferea de YouTube
     dezavantajează turbo). Transcrierile se țin în `rezultate/transcrieri_<model>.json`. Orientativ:
     YouTube greșește în română; dacă iese strâns, un duel ascultat de om (A/B/0, doar unde diferă).
+  - **Rezultat pe laptop (6 dec 2026, 282 de bucăți, 275 cu YouTube): IonGrozea RESPINS.** Diferență față
+    de YouTube (fără diacritice): textul botului 25,1%, turbo pe bucată 36,0%, IonGrozea 41,3%. Duel unde
+    diferă (259): turbo 139, IonGrozea 88, egal 32 (pe cele 39 nealese după YouTube: 18–15–6). Pe cele 10
+    verificate de om: bot 21,8%, turbo pe bucată 35,8%, IonGrozea 44,1%, YouTube 24,0% (referințele omului
+    sunt parțial varianta YouTube aleasă cu tasta 2). IonGrozea scrie numerele în litere, ceea ce îl
+    penalizează puțin față de YouTube, dar nu explică diferența. Concluzie: rămâne `large-v3-turbo`.
+  - Al doilea rezultat: contextul lung contează mult. Același turbo greșește 36% pe bucăți de câteva
+    secunde și 25% în bot (emisiunea întreagă, `conditionare`). Cifrele din `evalueaza-transcriere`/
+    `compara-youtube` sunt deci pesimiste; compară doar modelele între ele. IonGrozea n-a fost încercat
+    cu context lung (ar cere sursa, adică retranscrierea unui clip).
 - Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
   (`botii -> booty`) sau manual în editor.
 
