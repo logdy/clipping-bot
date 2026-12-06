@@ -140,6 +140,14 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   emisiuni TV/reality (muzică, oameni care vorbesc peste). `HALUCINATII` scoate „Mulțumesc pentru
   vizionare” etc. din ambele treceri. Titlul videoului intră în promptul Whisper (doar `ro`).
   Test (FLEURS ro + muzică + întreruperi, `large-v3` CPU): WER 15,4% → 11,6%, cuvinte lipsă 35 → 4.
+- **Corectura din context** (6 dec 2026, `editor/corectie.py`, `[transcriere] corectie_ai`, OPRITĂ):
+  qwen3:4b propune variante pentru frazele cu cuvinte nesigure (p < 0.6), iar Whisper le notează pe
+  sunet (`Ascultator.note`, `align` = probabilitatea textului dat). Testat pe CPU (FLEURS ro + voce
+  peste + zgomot, 60 de fraze, apoi 60 în grupuri de 6 pentru context): WER neschimbat (42,2 → 42,1).
+  De ce: (1) AI-ul mic propune rar ceva util (15–23 din 50–62 de fraze, mai ales retușuri); (2) nota
+  Whisper NU e o ureche neutră: preferă textul propriu, așa că a respins o corectură bună
+  („înnoatre” → „înoate”, −7,9) și a lăsat să treacă unele proaste. Idei rămase: AI-ul să ALEAGĂ
+  dintre variantele lui Whisper (n-best), nu să inventeze; model Whisper reantrenat pe română.
 - Separarea vocii cu Demucs (htdemucs) a fost testată și RESPINSĂ: WER 16,7% (artefacte), plus PyTorch.
 - Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
   (`botii -> booty`) sau manual în editor.
