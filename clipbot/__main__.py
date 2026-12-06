@@ -1,5 +1,5 @@
 """Comenzi: studio | clip | cauta | import | lista | fetch | make | refa | login | scan |
-verifica | evalueaza-transcriere"""
+verifica | evalueaza-transcriere | compara-youtube"""
 import argparse
 import sys
 from pathlib import Path
@@ -82,6 +82,13 @@ def main() -> None:
                     help="transcrie și secundele din jur, apoi păstrează doar fereastra")
     ev.add_argument("--beam", type=int, default=5)
     ev.add_argument("--cpu", action="store_true", help="forțează procesorul (fără placa video)")
+    cy = sub.add_parser("compara-youtube",
+                        help="verdict automat: care model Whisper scrie mai aproape de YouTube")
+    cy.add_argument("--model", action="append", default=[],
+                    help="implicit: large-v3-turbo și IonGrozea/whisper-large-v3-turbo-ro")
+    cy.add_argument("--fara-context", action="store_true")
+    cy.add_argument("--beam", type=int, default=5)
+    cy.add_argument("--cpu", action="store_true")
     for nume in ("login", "scan"):
         sub.add_parser(nume).add_argument("platforma")
     args = ap.parse_args()
@@ -100,6 +107,12 @@ def main() -> None:
         evaluare.evalueaza(args.model or ["large-v3-turbo"], context=not args.fara_context,
                            beam=args.beam, audio_context=args.audio_context,
                            dispozitiv="cpu" if args.cpu else None)
+        return
+    if args.cmd == "compara-youtube":
+        from .verificare import evaluare
+        evaluare.compara_youtube(
+            args.model or ["large-v3-turbo", "IonGrozea/whisper-large-v3-turbo-ro"],
+            context=not args.fara_context, beam=args.beam, dispozitiv="cpu" if args.cpu else None)
         return
     if args.cmd == "cauta":
         from .fetcher import scan

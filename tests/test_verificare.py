@@ -114,3 +114,15 @@ def test_set_complet_pe_disc(tmp_path: Path):
     test = cauta.set_de_test(tmp_path)
     assert [t["referinta"] for t in test] == ["vin alb sau roșu"]
     assert (folder / test[0]["audio"]).is_file()
+
+
+def test_text_youtube_exact_pe_fereastra():
+    cuv = _cuvinte()
+    rec = {"bucati": [[100.0, 120.0, "crop", 0]], "offset_sursa": 500.0}
+    al = cauta.aliniere_youtube(cuv, rec, _youtube(600.0))
+    # cuvintele 4..8: "să bei, bine alb sau" -> la YouTube "sa bei, vin alb sau"
+    assert cauta.youtube_fereastra(al, 4, 8) == "sa bei, vin alb sau"
+    itemi = cauta.locuri_clip("m", 1, rec, cuv, _youtube(600.0), control=0)
+    assert all(x["youtube_text"] and "vin" in x["youtube_text"]
+               for x in itemi if "youtube" in x["motive"])
+    assert cauta.youtube_fereastra(None, 0, 3) is None

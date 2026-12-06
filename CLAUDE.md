@@ -198,6 +198,14 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     `tokenizer.json`: fără el faster-whisper ia tokenizerul whisper-tiny (alte ID-uri de limbă la v3) →
     îl scriem din tokenizerul modelului.
   - `verifica --alternativa MODEL` pune pe pagină și textul altui model, ca a treia variantă.
+  - Utilizatorul NU vrea să verifice sute de bucăți de mână (a făcut 10 din 282). Verdict automat:
+    `6_COMPARA_CU_YOUTUBE.bat` = `python -m clipbot compara-youtube` (implicit turbo vs IonGrozea; instalează
+    singur transformers+torch pentru conversie). Referința = textul YouTube exact pe bucată
+    (`cauta.aliniere_youtube` + `youtube_fereastra`, recalculat din clip, merge pe `itemi.json` vechi), fără
+    diacritice. Arată diferența față de YouTube, duelul (unde modelele scriu diferit, cine e mai aproape)
+    și duelul doar pe bucățile NEalese după YouTube (cele alese pentru că botul diferea de YouTube
+    dezavantajează turbo). Transcrierile se țin în `rezultate/transcrieri_<model>.json`. Orientativ:
+    YouTube greșește în română; dacă iese strâns, un duel ascultat de om (A/B/0, doar unde diferă).
 - Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
   (`botii -> booty`) sau manual în editor.
 
