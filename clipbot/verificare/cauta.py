@@ -68,15 +68,12 @@ def _aliniaza(A: list, yt: list):
     return difflib.SequenceMatcher(None, A, B, autojunk=False), B
 
 
-def diferente_youtube(cuv: list, rec: dict, yt: list) -> dict:
-    """Compara textul clipului cu subtitrarea YouTube pe aceeasi bucata de material.
-    Intoarce {"blocuri": [(i1, i2, [cuvinte YouTube])], "confirmat": set(indici), "ok": bool}.
-    Bloc (i1, i2): cuvintele Whisper cuv[i1:i2] sunt scrise altfel la YouTube (i1 == i2: YouTube
-    are cuvinte in plus acolo, adica Whisper poate a sarit ceva)."""
-    gol = {"blocuri": [], "confirmat": set(), "ok": False}
+def aliniere_youtube(cuv: list, rec: dict, yt: list):
+    """Alinierea cuvintelor clipului cu subtitrarea YouTube pe aceeasi bucata de material:
+    (opcodes difflib, cuvintele YouTube folosite) sau None daca nu se potrivesc sigur."""
     bucati = rec.get("bucati") or []
     if not cuv or not yt or not bucati:
-        return gol
+        return None
     offset = float(rec.get("offset_sursa") or 0.0)
     mat = [clip_la_sursa(w["s"], bucati) + offset for w in cuv]
     A = [norm(w["t"]) for w in cuv]
@@ -89,17 +86,61 @@ def diferente_youtube(cuv: list, rec: dict, yt: list) -> dict:
     sm, _ = _aliniaza(A, sel)
     dif = [sel[j + k]["s"] - mat[i + k] for i, j, n in sm.get_matching_blocks() for k in range(n)]
     if len(dif) < max(5, 0.3 * len(A)):
-        return gol
+        return None
     delta = statistics.median(dif)
     if abs(delta) > 4.0:
-        return gol
+        return None
     sel = fereastra(delta, 0.6)
-    sm, B = _aliniaza(A, sel)
+    sm, _ = _aliniaza(A, sel)
     potrivite = sum(n for _, _, n in sm.get_matching_blocks())
     if potrivite < max(5, 0.3 * len(A)):
+        return None
+    return sm.get_opcodes(), sel
+
+
+def youtube_fereastra(aliniere, i: int, j: int):
+    """Textul YouTube pentru cuvintele clipului i..j (inclusiv), din aliniere; None daca la
+    margini YouTube nu se potriveste cuvant cu cuvant (nu stiu exact unde incepe/se termina)."""
+    if not aliniere:
+        return None
+    opcodes, sel = aliniere
+    J1 = J2 = None
+    for tag, i1, i2, j1, j2 in opcodes:
+        if tag == "insert":
+            if i < i1 <= j:
+                J1 = j1 if J1 is None else min(J1, j1)
+                J2 = j2 if J2 is None else max(J2, j2)
+            continue
+        if i2 <= i or i1 > j:
+            continue
+        if tag == "equal":
+            a, b = j1 + max(i, i1) - i1, j1 + min(j + 1, i2) - i1
+        else:
+            if i1 < i or i2 > j + 1:
+                return None                  # blocul diferit trece peste marginea ferestrei
+            a, b = j1, j2
+        J1 = a if J1 is None else min(J1, a)
+        J2 = b if J2 is None else max(J2, b)
+    if J1 is None:
+        return None
+    return text(sel[J1:J2])
+
+
+def diferente_youtube(cuv: list, rec: dict, yt: list, aliniere=False) -> dict:
+    """Compara textul clipului cu subtitrarea YouTube pe aceeasi bucata de material.
+    Intoarce {"blocuri": [(i1, i2, [cuvinte YouTube])], "confirmat": set(indici), "ok": bool}.
+    Bloc (i1, i2): cuvintele Whisper cuv[i1:i2] sunt scrise altfel la YouTube (i1 == i2: YouTube
+    are cuvinte in plus acolo, adica Whisper poate a sarit ceva)."""
+    gol = {"blocuri": [], "confirmat": set(), "ok": False}
+    if aliniere is False:
+        aliniere = aliniere_youtube(cuv, rec, yt)
+    if not aliniere:
         return gol
+    opcodes, sel = aliniere
+    A = [norm(w["t"]) for w in cuv]
+    B = [norm(y["t"]) for y in sel]
     rezultat = {"blocuri": [], "confirmat": set(), "ok": True}
-    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+    for tag, i1, i2, j1, j2 in opcodes:
         if tag == "equal":
             rezultat["confirmat"].update(range(i1, i2))
             continue
@@ -192,7 +233,8 @@ def locuri_clip(mid: str, n: int, rec: dict, cuv: list, yt: list, prag: float = 
     """Ferestrele suspecte dintr-un clip (+ `control` ferestre sigure), fara sunet."""
     if not cuv:
         return []
-    dif = diferente_youtube(cuv, rec, yt)
+    al = aliniere_youtube(cuv, rec, yt)
+    dif = diferente_youtube(cuv, rec, yt, al)
     nesigure = {k for k, w in enumerate(cuv) if w.get("p", 1.0) < prag}
     locuri = [(k, k) for k in nesigure]
     for i1, i2, _ in dif["blocuri"]:
@@ -233,6 +275,7 @@ def locuri_clip(mid: str, n: int, rec: dict, cuv: list, yt: list, prag: float = 
                         for k, w in enumerate(cuv[i:j + 1])],
             "youtube": alt,
             "youtube_verificat": dif["ok"],
+            "youtube_text": youtube_fereastra(al, i, j),
             "motive": motive,
             "p_min": round(min(float(w.get("p", 1.0)) for w in cuv[i:j + 1]), 3),
             "context": text(inainte),
