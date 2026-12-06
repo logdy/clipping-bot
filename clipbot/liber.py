@@ -1,6 +1,8 @@
 """Clipuri din orice sursa, fara pagina de misiune: un link (YouTube, TikTok, Instagram,
 Twitch, Kick, X, Facebook si orice alt site suportat de yt-dlp), un fisier video de pe
 calculator sau un text de cautat pe YouTube."""
+import hashlib
+import json
 import re
 import unicodedata
 from pathlib import Path
@@ -14,6 +16,26 @@ from .models import Material, Misiune
 def _slug(text: str, n: int = 40) -> str:
     text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:n].strip("-") or "video"
+
+
+def id_fisier(cale: Path, baza: Path = None) -> str:
+    """ID-ul misiunii pentru un fisier local. Doua `episod.mp4` din foldere diferite NU au voie
+    sa primeasca acelasi ID (importul ar refolosi copia primului din raw/): ID-ul are si un
+    cod scurt din calea completa. O misiune veche fara cod ("fisier-episod") se refoloseste
+    doar daca a fost facuta din exact acelasi fisier."""
+    cale = Path(cale).expanduser().resolve()
+    baza = baza or store.MISIUNI
+    vechi = "fisier-" + _slug(cale.stem)
+    json_vechi = baza / vechi / "mission.json"
+    if json_vechi.exists():
+        try:
+            sursa_veche = json.loads(json_vechi.read_text(encoding="utf-8")).get("sursa") or ""
+            if sursa_veche and Path(sursa_veche).expanduser().resolve() == cale:
+                return vechi
+        except (OSError, ValueError):
+            pass
+    cod = hashlib.sha1(str(cale).lower().encode("utf-8")).hexdigest()[:8]
+    return f"{vechi}-{cod}"
 
 
 def e_link(text: str) -> bool:
@@ -48,8 +70,8 @@ def pregateste(sursa: str, limba: str = "auto", tema: str = "auto", durata: str 
     if cale.is_file():
         if cale.suffix.lower() not in download.EXT_VIDEO:
             raise download.EroareFetch(f"Nu recunosc formatul video: {cale.name}")
-        mid = "fisier-" + _slug(cale.stem)
-        m = Misiune(id=mid, titlu=cale.stem, sursa=str(cale), **comun,
+        mid = id_fisier(cale)
+        m = Misiune(id=mid, titlu=cale.stem, sursa=str(cale.resolve()), **comun,
                     tema=tema if tema != "auto" else detecteaza_tema(cale.stem))
         store.salveaza(m)
         download.copiaza(mid, cale)

@@ -205,6 +205,30 @@ def ollama_activ() -> tuple:
 
 
 LITERE = "ABCDEFGH"
+TEXT_INCEPUT, TEXT_FINAL = 550, 400   # caractere aratate AI-ului din fiecare capat
+
+
+def _taie_la_cuvant(text: str, n: int, de_la_final: bool = False) -> str:
+    if len(text) <= n:
+        return text
+    if de_la_final:
+        bucata = text[-n:]
+        return bucata[bucata.find(" ") + 1:] if " " in bucata[:40] else bucata
+    bucata = text[:n]
+    return bucata[:bucata.rfind(" ")] if " " in bucata[-40:] else bucata
+
+
+def text_pentru_clasament(text: str) -> dict:
+    """Ce vede AI-ul din fiecare candidat la clasamentul final: inceputul (carligul) SI finalul
+    (poanta / reactia). Inainte primea doar primele 650 de caractere si judeca finalul pe un text
+    taiat inainte de poanta. Mijlocul se sare doar cand textul e prea lung."""
+    text = " ".join((text or "").split())
+    if len(text) <= TEXT_INCEPUT + TEXT_FINAL:
+        # textul intreg incape; `final` repeta ultimele ~200 de caractere, ca AI-ul sa gaseasca
+        # acelasi camp la toti candidatii
+        return {"inceput": text, "final": _taie_la_cuvant(text, 200, de_la_final=True)}
+    return {"inceput": _taie_la_cuvant(text, TEXT_INCEPUT) + " [...]",
+            "final": "[...] " + _taie_la_cuvant(text, TEXT_FINAL, de_la_final=True)}
 
 
 def note_din_clasament(clasament: list, n: int) -> dict:
@@ -240,21 +264,24 @@ def rafineaza_cu_llm_local(candidati: list, limba: str = "ro") -> list:
     fragmente = [   # litera = pozitia in lista trimisa (A = primul aratat), nu indexul real
         {"id": LITERE[poz], "durata_s": round(top[idx].get("durata") or
                                               (top[idx]["end"] - top[idx]["start"]), 1),
-         "text": (top[idx].get("text") or "")[:650]}
+         **text_pentru_clasament(top[idx].get("text") or "")}
         for poz, idx in enumerate(prezentare)
     ]
     litere = ", ".join(LITERE[:len(top)])
     prompt = (
         "Ești un editor profesionist de Shorts/Reels/TikTok. Compară fragmentele de mai jos, "
         "extrase dintr-un video, și ordonează-le de la cel mai bun la cel mai slab ca potențial "
-        "viral/WOW (cârlig, poveste, emoție, surpriză, final cu poantă, se înțelege fără context). "
+        "viral/WOW. Judecă FIECARE fragment după aceleași criterii: 1) cârligul din primele "
+        "secunde (`inceput`), 2) conținutul (poveste, emoție, surpriză, se înțelege fără "
+        "context), 3) finalul (`final`): are poantă, reacție sau răspuns la întrebarea de la "
+        "început, sau rămâne în aer? La fragmentele lungi, `[...]` marchează mijlocul sărit. "
         + RUBRICA_WOW + "\n"
         f"Răspunde STRICT în JSON: {{\"clasament\": [toate literele {litere}, în ordine, "
         "cel mai bun primul], \"motive\": {\"<litera>\": \"o propoziție în română cu ce anume "
         "îi va plăcea publicului din acel fragment\"}}\n\n"
         f"Fragmente ({limba}):\n" + json.dumps(fragmente, ensure_ascii=False)
     )
-    date = llm.cheama_json(prompt, model, pastreaza=False, max_tokeni=700, timeout=60,
+    date = llm.cheama_json(prompt, model, pastreaza=False, max_tokeni=700, timeout=90,
                            schema=llm.schema_clasament(LITERE[:len(top)])) or {}
     try:
         if "clasament" in date:
