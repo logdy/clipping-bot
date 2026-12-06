@@ -58,6 +58,40 @@ def _bloc(ws: list, ys: list, a: list, b: list) -> list:
     return rezultat
 
 
+COMBINA_MAX = 3            # cel mult atatea cuvinte luate de la YouTube dintr-o data
+_CEDILA = str.maketrans({"ş": "ș", "ţ": "ț", "Ş": "Ș", "Ţ": "Ț"})
+
+
+def bloc_combinat(ws: list, ys: list, prag: float):
+    """Combinatia Whisper + YouTube pe un bloc diferit (duel ascultat, 6 dec 2026: textul combinat
+    16, Whisper 6, la fel 27): cuvintele YouTube inlocuiesc blocul DOAR daca Whisper nu era sigur
+    (p < prag), blocul e mic si YouTube scrie alt cuvant (nu aceleasi litere fara diacritice).
+    Cuvintele corectate de mana in editor (`manual`) nu se ating niciodata.
+    Diacriticele/punctuatia/majuscula raman ale lui Whisper. None = blocul ramane Whisper."""
+    if not ws or not ys or len(ws) > COMBINA_MAX or len(ys) > COMBINA_MAX:
+        return None
+    if any(w.get("manual") for w in ws) or min(w.get("p", 1.0) for w in ws) >= prag:
+        return None
+    if "".join(_norm(w["t"]) for w in ws) == "".join(_norm(y["t"]) for y in ys):
+        return None
+    texte = [PUNCT.sub("", y["t"].translate(_CEDILA)) for y in ys]
+    if not all(_norm(t) for t in texte):
+        return None
+    if len(texte) == len(ws):
+        noi = [{**w, "t": t} for w, t in zip(ws, texte)]
+    else:                                   # alt numar de cuvinte: timpii se impart egal
+        s0, e0 = ws[0]["s"], ws[-1]["e"]
+        pas = (e0 - s0) / len(texte)
+        p_min = min(w.get("p", 1.0) for w in ws)
+        noi = [{"s": round(s0 + k * pas, 3), "e": round(s0 + (k + 1) * pas, 3), "t": t, "p": p_min}
+               for k, t in enumerate(texte)]
+    semn = PUNCT.search(ws[-1]["t"])
+    noi[-1]["t"] += semn.group(0) if semn else ""
+    if ws[0]["t"][:1].isupper() and noi[0]["t"][:1].islower():
+        noi[0]["t"] = noi[0]["t"][:1].upper() + noi[0]["t"][1:]
+    return [{**w, "src": "yt"} for w in noi]
+
+
 def are_punctuatie(cuvinte: list) -> bool:
     """Subtitrarile automate in engleza vin adesea fara punctuatie si cu litere mici;
     atunci textul Whisper (care are punctuatie) e mai bun."""
@@ -65,9 +99,11 @@ def are_punctuatie(cuvinte: list) -> bool:
 
 
 def aliniaza(whisper: list, youtube: list, offset: float, marja: float = 10.0,
-             limba: str = "ro", cuvinte_youtube: bool = True):
+             limba: str = "ro", cuvinte_youtube: bool = True, combina_prag: float = None):
     """whisper: timpi relativi la fisierul sectiunii; youtube: timpi absoluti in material;
     offset: unde incepe (aproximativ) sectiunea in material.
+    combina_prag: cu cuvinte_youtube=False, cuvintele Whisper sub prag se iau totusi de la
+    YouTube cand acolo scrie alt cuvant (vezi `bloc_combinat`).
     Intoarce (cuvinte corectate, decalajul real al sectiunii) sau (whisper, None)."""
     if not whisper or not youtube:
         return whisper, None
@@ -89,9 +125,19 @@ def aliniaza(whisper: list, youtube: list, offset: float, marja: float = 10.0,
         return whisper, None
     delta = statistics.median(dif)
     if not cuvinte_youtube or not are_punctuatie(yt):
-        # pastram textul Whisper; de la YouTube luam doar schimbarile de vorbitor
+        # pastram textul Whisper; de la YouTube luam schimbarile de vorbitor si, cu combina_prag,
+        # cuvintele unde Whisper nu era sigur
         rezultat = []
         for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            nou = None
+            if combina_prag is not None and tag == "replace" and 0 < i1 and i2 < len(whisper) \
+                    and abs(yt[j1]["s"] - (whisper[i1]["s"] + delta)) < 1.5:
+                # nu la marginile sectiunii (YouTube continua fraza vecina) si doar daca
+                # timpii se potrivesc (acelasi loc din material)
+                nou = bloc_combinat(whisper[i1:i2], yt[j1:j2], combina_prag)
+            if nou:
+                rezultat += nou
+                continue
             for k, w in enumerate(whisper[i1:i2]):
                 y = yt[j1 + k] if tag == "equal" and j1 + k < j2 else None
                 rezultat.append({**w, "v": True} if y is not None and y.get("v") else w)

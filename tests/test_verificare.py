@@ -164,3 +164,26 @@ def test_duel_pe_disc(tmp_path: Path):
     assert "bine alb" in bot and "vin alb" in comb
     r = combinare.salveaza_alegere(d["id"], "B" if d["bot"] == "A" else "A", tmp_path)
     assert r == {"total": 1, "facute": 1, "bot": 0, "combinat": 1, "egal": 0}
+
+
+def test_bot_combina_cuvantul_nesigur_la_transcriere():
+    from clipbot.editor import aliniere
+    cuv = _cuvinte()                       # timpi relativi la sectiune (incepe la 600 s)
+    yt = _youtube(600.0)
+    noi, delta = aliniere.aliniaza(cuv, yt, 600, cuvinte_youtube=False, combina_prag=0.6)
+    assert delta is not None
+    assert cauta.text(noi) == cauta.text(cuv).replace("bine alb", "vin alb")
+    # fara combinatie (sau cu setarea oprita) textul ramane exact cel Whisper
+    vechi, _ = aliniere.aliniaza(cuv, yt, 600, cuvinte_youtube=False)
+    assert cauta.text(vechi) == cauta.text(cuv)
+    # un cuvant corectat de mana nu se mai schimba niciodata
+    manual = [{**w, "manual": True} if w["t"] == "bine" else w for w in cuv]
+    m, _ = aliniere.aliniaza(manual, yt, 600, cuvinte_youtube=False, combina_prag=0.6)
+    assert "bine alb" in cauta.text(m)
+
+
+def test_editorul_marcheaza_cuvintele_corectate():
+    from clipbot.editor.proces import marcheaza_corectate
+    vechi = [{"s": 0, "e": 1, "t": "bine", "p": 0.4}, {"s": 1, "e": 2, "t": "alb", "p": 0.5}]
+    noi = marcheaza_corectate(vechi, [{**vechi[0], "t": "vin"}, dict(vechi[1])])
+    assert noi[0]["p"] == 1.0 and noi[0]["manual"] and "manual" not in noi[1] and noi[1]["p"] == 0.5
