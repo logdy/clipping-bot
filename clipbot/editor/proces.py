@@ -863,10 +863,19 @@ def retranscrie(mid: str, n: int, progres_cb=None) -> dict:
     if not noi:
         raise EroareClip("Nu am găsit vorbire în clip la retranscriere.")
     noi = _combina_clip_cu_youtube(L, rec, noi)
-    _scrie_json((L.out / f"clip_{n:02}").with_suffix(".words.json"), noi)
+    cale = (L.out / f"clip_{n:02}").with_suffix(".words.json")
+    vechi = cale.read_bytes() if cale.is_file() else None
+    _scrie_json(cale, noi)
     rec["meta_ai"] = None            # descrierea se rescrie pe textul corect; titlul ramane
     L.progres(70, "Re-randez clipul cu textul nou...")
-    L.recs[cheie] = _finalizeaza(L.folder, n, rec, L.m, L.cfg)
+    try:
+        L.recs[cheie] = _finalizeaza(L.folder, n, rec, L.m, L.cfg)
+    except Exception:
+        # randarea a esuat: textul vechi (cu corecturile manuale) se pune la loc, ca .words.json
+        # sa se potriveasca in continuare cu clipul si .srt-ul care au ramas (recenzie 6 dec 2026)
+        if vechi is not None:
+            cale.write_bytes(vechi)
+        raise
     _scrie_json(L.jurnal, L.recs)
     _raport(L.folder, L.recs)
     return L.recs[cheie]

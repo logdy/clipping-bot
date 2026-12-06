@@ -254,6 +254,12 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     `proces.retranscrie` (`_combina_clip_cu_youtube`, dacă `scan/` există pe calculator). Clipurile existente
     NU au fost schimbate. Cuvintele corectate în editor primesc `p = 1` + `manual` (`marcheaza_corectate`)
     și nu se ating niciodată (înainte editorul păstra p-ul vechi).
+  - Recenzie (6 dec 2026): `bloc_combinat` schimba tot blocul (≤3 cuvinte) dacă UN cuvânt era nesigur
+    („Maria” p 0.98 → „Mario”). Acum, la același număr de cuvinte, se schimbă doar cuvintele cu p < prag
+    (fiecare își păstrează punctuația); la alt număr de cuvinte, blocul se schimbă doar dacă niciun
+    cuvânt nu are p ≥ 0.9. Regula e mai prudentă decât cea măsurată în duel (care a câștigat 16–6).
+  - `retranscrie`: dacă re-randarea eșuează, `.words.json` vechi se pune la loc (rămânea textul nou
+    lângă MP4/.srt vechi).
   - Rămas de făcut: nume proprii/străine („Mykonos” scris ca un cuvânt românesc și de Whisper, și de YouTube).
 - Cuvinte englezești în vorbire românească („booty”) rămân greu: se rezolvă cu regula din glosar
   (`botii -> booty`) sau manual în editor.
