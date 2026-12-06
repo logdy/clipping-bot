@@ -284,7 +284,8 @@ class _Lucru:
         meta_wow = {
             k: c.get(k) for k in ("scor_wow", "scor_hook", "scor_continut",
                                   "scor_audio", "scor_vizual", "scor_context", "scor_flux",
-                                  "motiv_wow", "scor_retentie", "scor_final", "etichete_wow")
+                                  "motiv_wow", "scor_retentie", "scor_final", "etichete_wow",
+                                  "loc_clasament", "variante_comparate", "e_alternativa")
             if c.get(k) is not None
         }
         rec = {
@@ -332,6 +333,36 @@ def _amesteca_ai(c: dict, hook, continut) -> None:
             c[cheie] = round(0.5 * c.get(cheie, ai) + 0.5 * ai)
 
 
+def _alternative(cfg: dict) -> int:
+    """[selectie] alternative: cate taieturi in plus (alt inceput / alt final) ale fiecarui
+    moment ajung la clasamentul final. 0 = ca inainte (doar prima)."""
+    return int((cfg.get("selectie") or {}).get("alternative", 1) or 0)
+
+
+def _cu_alternative(c: dict) -> list:
+    """[taietura principala] + alternativele ei, marcate cu e_alternativa."""
+    alt = c.pop("alternative", None) or []
+    for x in alt:
+        x.pop("alternative", None)
+        x["e_alternativa"] = True
+    return [c] + alt
+
+
+MAX_COMPARATE = 8     # cate fragmente compara AI-ul deodata (analiza_wow.rafineaza_cu_llm_local)
+
+
+def _limiteaza_comparate(variante: list) -> list:
+    """AI-ul compara cel mult MAX_COMPARATE fragmente; restul ar fi ramas notate doar de reguli,
+    deci altfel decat celelalte. Raman TOATE momentele diferite, iar locurile ramase se dau
+    celor mai bune taieturi alternative (dupa reguli)."""
+    if len(variante) <= MAX_COMPARATE:
+        return variante
+    principale = [v for v in variante if not v["c"].get("e_alternativa")]
+    alt = sorted((v for v in variante if v["c"].get("e_alternativa")),
+                 key=lambda v: -v["c"].get("wow_brut", v["c"].get("scor_wow", 0)))
+    return principale + alt[:max(MAX_COMPARATE - len(principale), 0)]
+
+
 def _clasament_final(L: _Lucru, variante: list, numar: int, cheie: str) -> list:
     """Compara TOATE variantele finale (transcriere fina, cu hook, continut, retentie, voce si
     imagine) si abia apoi alege cele `numar` care se randeaza. Inainte se randa in ordinea
@@ -341,6 +372,7 @@ def _clasament_final(L: _Lucru, variante: list, numar: int, cheie: str) -> list:
         return []
     for v in variante:
         analiza_wow._recalculeaza_total(v["c"])     # include scorurile AI copiate pe candidat
+    variante = _limiteaza_comparate(variante)
     transcriere.descarca_model()                    # Whisper si AI-ul nu incap deodata in VRAM
     if len(variante) > 1:
         L.progres(78, f"Compar {len(variante)} variante finale cu AI-ul local...")
@@ -355,13 +387,16 @@ def _clasament_final(L: _Lucru, variante: list, numar: int, cheie: str) -> list:
         return (relevant, c.get("scor", 0) >= PRAG, c.get("wow_brut", c.get("scor_wow", 0)))
 
     ordonate = sorted(variante, key=cheie_sort, reverse=True)
+    for loc, v in enumerate(ordonate, 1):     # pentru diagnostic (`clipbot verdicte`)
+        v["c"]["loc_clasament"] = loc
+        v["c"]["variante_comparate"] = len(ordonate)
     print(f"   Clasament final ({len(ordonate)} variante):", flush=True)
     alese, ocupat = [], list(L.ocupate(cheie))
     for v in ordonate:
         c = v["c"]
         a, b = v["offset"] + c["start"], v["offset"] + c["end"]
         ok = len(alese) < numar and selectie.liber(a, b, ocupat)
-        print(f"   {'✔' if ok else ' '} {_mmss(a)}-{_mmss(b)}  WOW {c.get('scor_wow', '?')} (brut {c.get('wow_brut', '?')})  "
+        print(f"   {'✔' if ok else ' '} {_mmss(a)}-{_mmss(b)}{' (altă tăietură)' if c.get('e_alternativa') else ''}  WOW {c.get('scor_wow', '?')} (brut {c.get('wow_brut', '?')})  "
               f"(hook {c.get('scor_hook', '?')}, conținut {c.get('scor_continut', '?')}, "
               f"reținere {c.get('scor_retentie', '?')}, final {c.get('scor_final', '?')}, "
               f"voce {c.get('scor_audio', '?')}, imagine {c.get('scor_vizual', '?')})", flush=True)
@@ -407,25 +442,29 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
         # clipurile deja facute si variantele gasite deja (in timpul sectiunii descarcate)
         ocup_rel = ([(a - offset, b - offset) for a, b in L.ocupate(cheie)]
                     + [(v["offset"] + v["c"]["start"] - offset, v["offset"] + v["c"]["end"] - offset)
-                       for v in variante])
+                       for v in variante if not v["c"].get("e_alternativa")])
         alese = selectie.alege(cuvinte, L.scfg, 1, ocupate=ocup_rel, sari_inceput=0, sari_final=0,
                                fara_margini=not pref, serie_audio=ser_aud,
-                               serie_vizual=ser_viz, cu_llm=False, preferat=pref_rel)
+                               serie_vizual=ser_viz, cu_llm=False, preferat=pref_rel,
+                               alternative=_alternative(L.cfg))
         if not alese:
             print(f"   nicio frază completă de {L.scfg['durata_min']}-{L.scfg['durata_max']} s "
                   "aici, trec mai departe", flush=True)
             continue
-        c = alese[0]
-        extra = {"caldura": s.get("caldura"), "energie": s.get("energie")}
-        if pref and c.get("iou_llm", 0) >= 0.4:
-            # clipul urmeaza momentul ales de AI: pastram titlul, cuvintele-cheie si motivul lui
-            extra.update({k: s[k] for k in ("titlu_llm", "cuvinte_cheie") if s.get(k)})
-            _amesteca_ai(c, s.get("scor_hook"), s.get("scor_continut"))
-            for k in ("scor_flux", "motiv_wow"):
-                if s.get(k) is not None:
-                    c[k] = s[k]
-        variante.append({"sursa": sursa, "cuvinte": cuvinte, "c": c, "offset": offset,
-                         "extra": extra})
+        # taietura cea mai buna + alte taieturi ale aceluiasi moment (alt inceput / alt final):
+        # inainte ajungea la clasamentul final doar prima, iar daca ea strica poanta, cea buna
+        # nu mai era comparata deloc (recenzie 6 dec 2026)
+        for c in _cu_alternative(alese[0]):
+            extra = {"caldura": s.get("caldura"), "energie": s.get("energie")}
+            if pref and c.get("iou_llm", 0) >= 0.4:
+                # clipul urmeaza momentul ales de AI: pastram titlul, cuvintele-cheie si motivul
+                extra.update({k: s[k] for k in ("titlu_llm", "cuvinte_cheie") if s.get(k)})
+                _amesteca_ai(c, s.get("scor_hook"), s.get("scor_continut"))
+                for k in ("scor_flux", "motiv_wow"):
+                    if s.get(k) is not None:
+                        c[k] = s[k]
+            variante.append({"sursa": sursa, "cuvinte": cuvinte, "c": c, "offset": offset,
+                             "extra": extra})
     if not variante:
         return -1 if esecuri and esecuri == len(sectiuni) else 0
     alese = _clasament_final(L, variante, numar, cheie)
@@ -584,16 +623,18 @@ def mod_local(L: _Lucru, mat: dict, numar: int) -> int:
         ocup = L.ocupate(cheie_ocupat)
         momente = _momente_llm(L, cuvinte, numar, ocup, ser_aud, 55)
         lista_scurta = numar + 3          # se compara toate inainte de randare
-        cand = []
+        cand, alt = [], _alternative(L.cfg)
         for m in momente:
             gasit = selectie.alege(cuvinte, L.scfg, 1, ocup + [(c["start"], c["end"]) for c in cand],
                                    sari_inceput=0, sari_final=0, serie_audio=ser_aud,
-                                   serie_vizual=ser_viz, preferat=(m["start"], m["end"]))
+                                   serie_vizual=ser_viz, preferat=(m["start"], m["end"]),
+                                   alternative=alt)
             if gasit and gasit[0].get("iou_llm", 0) >= 0.4:
                 c = gasit[0]
-                _amesteca_ai(c, m["hook"], m["valoare"])
-                c.update({"scor_flux": m["flux"], "motiv_wow": m["motiv"] or c.get("motiv_wow"),
-                          "titlu_llm": m["titlu"], "cuvinte_cheie": m["cuvinte_cheie"]})
+                for x in [c] + c.get("alternative", []):
+                    _amesteca_ai(x, m["hook"], m["valoare"])
+                    x.update({"scor_flux": m["flux"], "motiv_wow": m["motiv"] or x.get("motiv_wow"),
+                              "titlu_llm": m["titlu"], "cuvinte_cheie": m["cuvinte_cheie"]})
                 cand.append(c)
             if len(cand) == lista_scurta:
                 break
@@ -601,10 +642,11 @@ def mod_local(L: _Lucru, mat: dict, numar: int) -> int:
             cand += selectie.alege(cuvinte, L.scfg, lista_scurta - len(cand),
                                    ocup + [(c["start"], c["end"]) for c in cand],
                                    sari_inceput=0, sari_final=0,
-                                   serie_audio=ser_aud, serie_vizual=ser_viz, cu_llm=False)
-        variante = [{"sursa": sursa, "cuvinte": cuvinte, "c": c, "offset": 0.0,
-                     "extra": {k: c[k] for k in ("titlu_llm", "cuvinte_cheie") if c.get(k)}}
-                    for c in cand]
+                                   serie_audio=ser_aud, serie_vizual=ser_viz, cu_llm=False,
+                                   alternative=alt)
+        variante = [{"sursa": sursa, "cuvinte": cuvinte, "c": x, "offset": 0.0,
+                     "extra": {k: x[k] for k in ("titlu_llm", "cuvinte_cheie") if x.get(k)}}
+                    for c in cand for x in _cu_alternative(c)]
         alese = _clasament_final(L, variante, numar, cheie_ocupat)
         return _randeaza_alese(L, alese, titlu, cheie_ocupat)
 

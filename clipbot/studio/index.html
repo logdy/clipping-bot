@@ -260,6 +260,12 @@
     padding: 10px 16px; border-radius: 9px; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
   }
   .toast.show { display: block; }
+  .verdict-bar { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0; }
+  .verdict-btn { font-size:0.74rem; padding:3px 8px; opacity:0.75; }
+  .verdict-btn:hover { opacity:1; }
+  .verdict-btn.ales { opacity:1; border-color:#4ade80; background:#14532d; color:#fff; }
+  .verdicte-text { flex-basis:100%; white-space:pre-line; font-size:0.8rem; color:#cbd5e1;
+                   background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 10px; }
 </style>
 </head>
 <body>
@@ -1127,6 +1133,7 @@ function randeazaClipuriProiectActiv() {
       <div class="sort-bar">
         <span>${p.ultimul_clip ? `🕒 Ultimul clip făcut: <strong style="color:#e2e8f0;">${dataOra(p.ultimul_clip)}</strong>` : ''}
           ${p.clipuri_noi ? ` · <strong style="color:#4ade80;">🆕 ${p.clipuri_noi} din ultima generare</strong> (marcate cu NOU)` : ''}</span>
+        <div id="verdicteText" class="verdicte-text" style="${p.verdicte_text ? '' : 'display:none;'}">${esc(p.verdicte_text || '')}</div>
         <label>Ordine:
           <select class="input" style="width:auto;padding:4px 8px;" onchange="schimbaOrdinea(this.value)">
             <option value="wow" ${ORDINE_CLIPURI === 'wow' ? 'selected' : ''}>🔥 Scor WOW (cele mai bune primele)</option>
@@ -1179,6 +1186,8 @@ function randeazaClipuriProiectActiv() {
           ${(c.etichete_wow || []).length ? `<div class="wow-tags">${c.etichete_wow.map(e => `<span>${esc(e)}</span>`).join('')}</div>` : ''}
           ${c.motiv_wow ? `<div class="wow-reason">✨ ${esc(c.motiv_wow)}</div>` : ''}
 
+          <div class="verdict-bar" id="verdict_${escAttr(p.id)}_${c.numar}">${butoaneVerdict(p.id, c.numar, c.verdict)}</div>
+
           <!-- SECTIUNE DEDICATA DESCRIERE + HASHTAGURI -->
           <div class="post-section">
             <div class="post-label">
@@ -1211,6 +1220,36 @@ function randeazaClipuriProiectActiv() {
       </div>
     `;
   }).join('');
+}
+
+// Verdictul pe clip: „L-ai trimite la dublaj așa cum e?” (un clic; al doilea clic îl șterge).
+// Din verdicte botul află unde se pierde un clip bun: la alegerea momentului sau la tăieturi.
+const VERDICTE = [
+  ['ok', '✅ Gata de dublaj', 'Îl trimit la dublaj așa cum e'],
+  ['moment', '❌ Moment slab', 'Momentul ales nu e bun'],
+  ['inceput', '✂️ Început', 'Momentul e bun, dar începe prost'],
+  ['final', '✂️ Final', 'Momentul e bun, dar finalul strică ideea'],
+];
+
+function butoaneVerdict(mid, n, verdict) {
+  return VERDICTE.map(([v, text, titlu]) =>
+    `<button class="btn btn-sm verdict-btn${verdict === v ? ' ales' : ''}" title="${titlu}"
+      onclick="seteazaVerdict('${escAttr(mid)}', ${n}, '${v}', ${verdict === v})">${text}</button>`).join('');
+}
+
+async function seteazaVerdict(mid, n, v, eraAles) {
+  const nou = eraAles ? null : v;
+  try {
+    const r = await api(`/api/missions/${encodeURIComponent(mid)}/clips/${n}/verdict`, 'POST', { verdict: nou });
+    const p = PROIECTE.find(x => x.id === mid);
+    const c = p && p.clipuri.find(x => x.numar === n);
+    if (c) c.verdict = nou;
+    if (p) { p.verdicte = r.rezumat; p.verdicte_text = r.text; }
+    const bara = document.getElementById(`verdict_${mid}_${n}`);
+    if (bara) bara.innerHTML = butoaneVerdict(mid, n, nou);
+    const t = document.getElementById('verdicteText');
+    if (t && mid === PROIECT_ACTIV) { t.textContent = r.text; t.style.display = r.text ? '' : 'none'; }
+  } catch (e) { alert('Nu am putut salva verdictul: ' + e.message); }
 }
 
 async function maiMulteClipuri(mid, index) {

@@ -1,6 +1,6 @@
 """Comenzi: studio | clip | cauta | import | lista | fetch | make | refa | login | scan |
 verifica | evalueaza-transcriere | compara-youtube |
-duel-youtube"""
+duel-youtube | verdicte"""
 import argparse
 import sys
 from pathlib import Path
@@ -96,6 +96,8 @@ def main() -> None:
     dy.add_argument("--prag", type=float, help="cuvintele cu încredere sub prag se pot lua de "
                                                 "la YouTube (implicit 0.6)")
     dy.add_argument("--fara-browser", action="store_true")
+    sub.add_parser("verdicte", help="ce spun verdictele tale din Studio (✅/❌/✂️): câte clipuri "
+                                    "sunt gata de dublaj și unde se pierd cele bune")
     for nume in ("login", "scan"):
         sub.add_parser(nume).add_argument("platforma")
     args = ap.parse_args()
@@ -114,6 +116,10 @@ def main() -> None:
         evaluare.evalueaza(args.model or ["large-v3-turbo"], context=not args.fara_context,
                            beam=args.beam, audio_context=args.audio_context,
                            dispozitiv="cpu" if args.cpu else None)
+        return
+    if args.cmd == "verdicte":
+        from . import verdicte
+        print(verdicte.text_rezumat(verdicte.rezumat_tot()))
         return
     if args.cmd == "duel-youtube":
         from .verificare import server

@@ -22,7 +22,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .. import hardware, liber, store
+from .. import hardware, liber, store, verdicte
 from ..comun import ASSETS, RADACINA, config
 from ..copywriter import sablon
 from ..editor import analiza_wow, proces
@@ -297,6 +297,7 @@ def lista_proiecte_cu_clipuri() -> list:
             except Exception:  # noqa: BLE001
                 recs = {}
         clipuri = []
+        verd = verdicte.citeste(folder)
         for k, r in sorted(recs.items(), key=lambda x: int(x[0])):
             n = int(k)
             mp4 = folder / "output" / f"clip_{n:02}.mp4"
@@ -320,13 +321,17 @@ def lista_proiecte_cu_clipuri() -> list:
                 "descriere": postare_completa,
                 "creat": creat,
                 "creat_estimat": estimat,
+                "verdict": (verd.get(k) or {}).get("v"),
             })
         marcheaza_noi(clipuri)
         # cele mai noi primele (site-ul poate sorta si dupa scorul WOW)
         clipuri.sort(key=lambda c: (c["creat"], c["numar"]), reverse=True)
+        rez_v = verdicte.rezumat_misiune(folder, recs)
         rezultat.append({
             "id": m["id"],
             "titlu": m.get("titlu") or m["id"],
+            "verdicte": rez_v,
+            "verdicte_text": verdicte.text_rezumat(rez_v) if rez_v["total"] else "",
             "platforma": m.get("platforma", "liber"),
             "canal": m.get("canal", ""),
             "sursa": m.get("sursa", ""),
@@ -913,6 +918,22 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._json({"job_id": jid})
             return
 
+        # Verdictul omului pe clip (✅ gata de dublaj / ❌ moment slab / ✂️ inceput / ✂️ final)
+        m_verd = re.fullmatch(r"/api/missions/([^/]+)/clips/(\d+)/verdict", cale_url)
+        if m_verd:
+            folder = store.MISIUNI / urllib.parse.unquote(m_verd.group(1))
+            if not (folder / "mission.json").exists():
+                self._json({"eroare": "Proiect inexistent."}, 404)
+                return
+            try:
+                verdicte.salveaza(folder, int(m_verd.group(2)), date.get("verdict") or None)
+            except ValueError as e:
+                self._json({"eroare": str(e)}, 400)
+                return
+            r = verdicte.rezumat_misiune(folder)
+            self._json({"ok": True, "rezumat": r, "text": verdicte.text_rezumat(r)})
+            return
+
         # 4. Salvare / Regenerare Descriere + Hashtaguri pe un clip
         m_meta = re.fullmatch(r"/api/missions/([^/]+)/clips/(\d+)/meta", cale_url)
         if m_meta:
@@ -1077,6 +1098,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 recs = json.loads(jurnal.read_text(encoding="utf-8"))
                 recs.pop(str(n), None)
                 jurnal.write_text(json.dumps(recs, indent=2, ensure_ascii=False), encoding="utf-8")
+            if str(n) in verdicte.citeste(out.parent):
+                verdicte.salveaza(out.parent, n, None)
             self._json({"ok": True})
             return
 

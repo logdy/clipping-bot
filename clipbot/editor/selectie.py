@@ -236,10 +236,13 @@ def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
 
 def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=0, sari_final=0,
           fara_margini: bool = False, serie_audio: list = None,
-          serie_vizual: list = None, cu_llm: bool = False, preferat: tuple = None) -> list:
+          serie_vizual: list = None, cu_llm: bool = False, preferat: tuple = None,
+          alternative: int = 0) -> list:
     """Alege cele mai captivante n momente complete din cuvinte.
     preferat = (start, end) in secunde: momentul ales de LLM; ferestrele care il acopera
-    primesc un bonus mare (granitele se rafineaza pe transcrierea fina, pe fraze intregi)."""
+    primesc un bonus mare (granitele se rafineaza pe transcrierea fina, pe fraze intregi).
+    alternative = cate taieturi diferite ale ACELUIASI moment se pastreaza in c["alternative"]
+    (alt inceput sau alt final), ca sa le compare clasamentul final, nu doar prima."""
     if not cuvinte:
         return []
     fr = fraze(cuvinte)
@@ -286,7 +289,31 @@ def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=0, sari_fin
             alese.append(c)
             if len(alese) == n:
                 break
+    if alternative:
+        for c in alese:
+            c["alternative"] = alte_taieturi(c, candidati, ocupate, alternative)
     return sorted(alese, key=lambda c: c["start"])
+
+
+ALT_MIN = 1.5      # s: o alta taietura trebuie sa inceapa sau sa se termine macar atat de diferit
+
+
+def alte_taieturi(c: dict, candidati: list, ocupate, k: int) -> list:
+    """Cele mai bune k taieturi ale aceluiasi moment (se suprapun mult cu c), dar cu alt inceput
+    sau alt final: daca prima taietura strica poanta, clasamentul final o vede si pe cealalta."""
+    vazute, rez = [(c["start"], c["end"])], []
+    for x in candidati:
+        if len(rez) >= k:
+            break
+        if x is c or _iou((x["start"], x["end"]), (c["start"], c["end"])) < 0.5:
+            continue
+        if not liber(x["start"], x["end"], list(ocupate)):
+            continue
+        if any(abs(x["start"] - a) < ALT_MIN and abs(x["end"] - b) < ALT_MIN for a, b in vazute):
+            continue
+        vazute.append((x["start"], x["end"]))
+        rez.append(x)
+    return rez
 
 
 def _iou(a: tuple, b: tuple) -> float:
