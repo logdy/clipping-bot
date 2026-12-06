@@ -51,10 +51,14 @@ class TestPlanuriScurte(unittest.TestCase):
         self.assertEqual(rez[1][3], incadrare._decide([l for _, l in det], self.W, self.H,
                                                       "fata", 606)[1])
 
-    def test_plan_scurt_fara_fete_nu_e_fortat_pe_crop(self):
+    def test_plan_scurt_fara_fete(self):
+        # fara oameni imaginea umple ecranul (crop pe centru); cu fara_persoane="fit" ramane fit
         plan = [(-3.0, 0.0, "crop", 600), (0.0, 1.0, "fit", 0), (1.0, 4.0, "crop", 600)]
         rez = incadrare._netezeste_scurte(plan, [(0.0, []), (0.5, [])], self.W, self.H,
                                           "auto", 606)
+        self.assertEqual(rez[1][2:], ("crop", (self.W - 606) // 2 // 2 * 2))
+        rez = incadrare._netezeste_scurte(plan, [(0.0, []), (0.5, [])], self.W, self.H,
+                                          "auto", 606, "fit")
         self.assertEqual(rez[1][2], "fit")
 
     def test_plan_lung_sau_vecini_diferiti_raman(self):

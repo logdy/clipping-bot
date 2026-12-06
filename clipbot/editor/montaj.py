@@ -77,10 +77,15 @@ def _filtru(mod: str, x, w: int, h: int, W: int, H: int, fps: float,
                 f"{a}crop={fw}:{fh}:{fx}:{fy},scale={W}:{Hs}:flags=lanczos{sus};"
                 f"{b}crop={jw}:{h}:{jx}:0,scale={W}:{Hj}:flags=lanczos{jos};"
                 f"{sus}{jos}vstack,{final}")
+    # fundalul: imaginea marita pe tot ecranul si estompata. Inainte se facea la 1/4 din
+    # rezolutie cu boxblur si iesea in pete de culoare ("fundalul e nașpa", 6 dec 2026);
+    # acum la 1/2 din rezolutie, cu estompare gaussiana lina si culori putin stinse.
+    Wf, Hf, sigma = _par(W // 2), _par(H // 2), max(round(W / 54), 8)
     a, b, bg, fg = f"[fa{sufix}]", f"[fb{sufix}]", f"[bg{sufix}]", f"[fg{sufix}]"
     return (f"{intrare}split{a}{b};"
-            f"{a}scale={W // 4}:{H // 4}:force_original_aspect_ratio=increase,"
-            f"crop={W // 4}:{H // 4},boxblur=12:2,scale={W}:{H},eq=brightness=-0.12{bg};"
+            f"{a}scale={Wf}:{Hf}:force_original_aspect_ratio=increase,"
+            f"crop={Wf}:{Hf},gblur=sigma={sigma}:steps=3,scale={W}:{H}:flags=bicubic,"
+            f"eq=brightness=-0.10:saturation=0.85{bg};"
             f"{b}scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos{fg};"
             f"{bg}{fg}overlay=(W-w)/2:(H-h)/2,{final}")
 

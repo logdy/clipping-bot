@@ -133,6 +133,13 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
   `montaj.ascutire_pentru`: `unsharp` discret (`[video] ascutire = 0.6`) doar la surse < 1440p și
   nu în „fit”. Netestat încă pe Windows: decodarea AV1 4K (ffmpeg are dav1d, RTX 4050 decodează AV1).
 
+- **Cadre fără nicio persoană (6 dec 2026, campania nouă):** ieșeau „fit” = imaginea 16:9 mică pe un
+  fundal estompat urât, în loc să umple ecranul. Acum `incadrare._fara_persoane`: fără fețe (sau fețe în
+  < 1/3 din cadre) → „crop” pe centru (ori pe fețele văzute rar), tot ecranul 9:16. Setarea
+  `[video] fara_persoane = "crop"` („fit” = vechiul mod). „fit” rămâne la 4+ persoane și la modul
+  „intreg”; fundalul lui se face acum la 1/2 din rezoluție cu `gblur` (era 1/4 + `boxblur` → pete).
+  Clipurile vechi se repară din editor: Mod încadrare = Auto → re-randare (cere sursa pe calculator).
+
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).
   Transcrierea fină rulează cu `condition_on_previous_text=True` (`[transcriere] conditionare`).
