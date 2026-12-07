@@ -25,7 +25,7 @@ from pathlib import Path
 from .. import hardware, liber, store, verdicte
 from ..comun import ASSETS, RADACINA, config
 from ..copywriter import sablon
-from ..editor import analiza_wow, proces
+from ..editor import analiza_wow, gemini, proces
 from ..editor.lexicon import FILTRE_LIBER, TOATE_FILTRELE
 from ..fetcher import download, scan as scanare
 from ..models import Material, Misiune
@@ -532,6 +532,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 "local_url": f"http://localhost:{port}",
                 "fonturi": fonturi_disponibile(),
                 "config_implicit": config(),
+                # doar DACA exista cheia, niciodata cheia (repo-ul e public, site-ul e pe Wi-Fi)
+                "gemini": gemini.stare(),
             })
             return
 
@@ -1059,6 +1061,22 @@ class StudioHandler(BaseHTTPRequestHandler):
                 lista.append(profil_nou)
             salveaza_profile(lista)
             self._json({"profiles": lista, "salvat": profil_nou})
+            return
+
+        if cale_url == "/api/gemini/cheie":
+            # cheia intra, nu iese: raspunsul spune doar daca e salvata
+            try:
+                gemini.salveaza_cheie(str(date.get("cheie") or ""))
+            except ValueError as e:
+                self._json({"ok": False, "eroare": str(e)}, 400)
+                return
+            gemini.reseteaza()
+            self._json({"ok": True, "gemini": gemini.stare()})
+            return
+
+        if cale_url == "/api/gemini/test":
+            gemini.reseteaza()
+            self._json({**gemini.test_cheie(), "gemini": gemini.stare()})
             return
 
         if cale_url == "/api/ai/setup":

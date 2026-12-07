@@ -65,3 +65,13 @@ model = "auto"               # "auto" = qwen3:4b pe 6 GB VRAM; sau "qwen3.5:4b",
 ctx = 8192                   # context (mai mare = mai multa VRAM)
 minute_bucata = 7            # cate minute de transcript citeste LLM-ul dintr-o data
 temperatura = 0.2
+
+[gemini]
+# Gemini API (Google), nivelul gratuit. Cheia: variabila GEMINI_API_KEY sau fisierul
+# gemini_key.txt din folderul de date (se pune din Studio). Fara cheie / la limita atinsa
+# botul merge pe AI-ul local (Ollama) si pe reguli, ca inainte.
+activ = true
+model = "gemini-3.8-flash"           # gratuit, primeste imagini
+model_rezerva = "gemini-4-hydrogen"  # incercat cand primul da limita sau nu exista
+temperatura = 0.4
+timeout = 180

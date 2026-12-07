@@ -683,6 +683,16 @@
       <p class="sub" style="margin-bottom:10px;">AI-ul citește transcrierea, alege momentele cu început și final complet, scrie titlul și descrierea. Pe placa ta de 6 GB folosește automat <strong>Qwen3 4B</strong>; fără AI, botul alege doar pe reguli.</p>
       <div id="statusOllamaBox"></div>
     </div>
+    <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px;">
+      <h3 style="font-size:0.95rem;margin-bottom:6px;">✨ Gemini (Google, gratuit)</h3>
+      <p class="sub" style="margin-bottom:10px;">Alege momentele, le compară cu imagini din clip și scrie titlul hook. Fără cheie sau când se termină limita zilnică, botul folosește AI-ul local de mai sus. Cheia o iei de pe <strong>aistudio.google.com/apikey</strong> și se păstrează doar pe calculatoarele tale (folderul de date), nu pe GitHub.</p>
+      <div id="statusGeminiBox" style="margin-bottom:8px;"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <input id="inpCheieGemini" type="password" autocomplete="off" placeholder="Lipește aici cheia Gemini" style="flex:1;min-width:200px;">
+        <button class="btn btn-primary btn-sm" onclick="salveazaCheieGemini()">💾 Salvează</button>
+        <button class="btn btn-sm" onclick="testeazaGemini()">🔌 Testează</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -741,6 +751,7 @@ async function incarcaSistem() {
            <button class="btn btn-primary btn-sm" style="margin-left:8px;" onclick="instaleazaAiLocal()">⚡ Instalează / Activează ${SYS.llm_recomandat}</button>
          </div>`;
   }
+  afiseazaGemini(SYS.gemini);
   const box = document.getElementById('statusOllamaBox');
   if (SYS.ollama_model) {
     const potrivit = SYS.ollama_model.startsWith(SYS.llm_recomandat.split(':')[0]);
@@ -749,6 +760,38 @@ async function incarcaSistem() {
   } else {
     box.innerHTML = `<button class="btn btn-primary btn-sm" onclick="instaleazaAiLocal()">⚡ Instalează / Activează ${SYS.llm_recomandat} (1-Click)</button>`;
   }
+}
+
+function afiseazaGemini(g, mesaj) {
+  g = g || {};
+  const box = document.getElementById('statusGeminiBox');
+  if (box) {
+    let t = !g.activ ? '⏸️ Oprit din config ([gemini] activ = false).'
+      : !g.are_cheie ? '🔑 Nu e pusă nicio cheie: se folosește AI-ul local.'
+      : `<span class="badge-local">Cheie salvată · ${esc(g.model || '')}</span>`;
+    if (g.problema) t += `<div style="color:var(--warn,#f5a524);margin-top:6px;">⚠️ Ultima rulare: ${esc(g.problema)}; am folosit AI-ul local.</div>`;
+    if (mesaj) t += `<div style="margin-top:6px;">${esc(mesaj)}</div>`;
+    box.innerHTML = t;
+  }
+  const pill = document.getElementById('pillAi');
+  if (pill && g.activ && g.are_cheie) pill.innerHTML = `AI: <strong>Gemini</strong> + ${SYS.ollama_model ? 'Ollama' : 'reguli'}`;
+}
+
+async function salveazaCheieGemini() {
+  const inp = document.getElementById('inpCheieGemini');
+  try {
+    const r = await api('/api/gemini/cheie', 'POST', { cheie: inp.value.trim() });
+    SYS.gemini = r.gemini;
+    afiseazaGemini(r.gemini, 'Salvată. Apasă „Testează” ca să verifici.');
+  } catch (e) { afiseazaGemini(SYS.gemini, e.message); }
+  inp.value = '';
+}
+
+async function testeazaGemini() {
+  afiseazaGemini(SYS.gemini, 'Testez...');
+  const r = await api('/api/gemini/test', 'POST', {});
+  if (r && r.gemini) SYS.gemini = r.gemini;
+  afiseazaGemini(SYS.gemini, r ? r.mesaj : 'Eroare');
 }
 
 function deschideModalWifi() {
