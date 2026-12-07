@@ -1226,6 +1226,7 @@ function randeazaClipuriProiectActiv() {
           </div>
           ${(c.etichete_wow || []).length ? `<div class="wow-tags">${c.etichete_wow.map(e => `<span>${esc(e)}</span>`).join('')}</div>` : ''}
           ${c.motiv_wow ? `<div class="wow-reason">✨ ${esc(c.motiv_wow)}</div>` : ''}
+          ${aiFluxHtml(c.ai_flux)}
 
           <div class="verdict-bar" id="verdict_${escAttr(p.id)}_${c.numar}">${butoaneVerdict(p.id, c.numar, c.verdict)}</div>
 
@@ -1667,6 +1668,17 @@ function copiazaText(txt, toastMsg = '✓ Copiat!') {
     ta.remove();
     arataToast(toastMsg);
   }
+}
+
+function aiFluxHtml(f) {
+  if (!f || !Object.keys(f).length) return '';
+  const nume = { gemini: 'Gemini', local: 'AI local', reguli: 'reguli' };
+  const parti = [];
+  if (f.momente) parti.push(`momente: ${nume[f.momente] || f.momente}`);
+  if (f.clasament) parti.push(`clasament: ${nume[f.clasament] || f.clasament}`);
+  if (f.titlu) parti.push(`titlu: ${nume[f.titlu] || f.titlu}`);
+  const av = (f.avertismente || []).map(a => `<div style="color:#f5a524;">⚠️ ${esc(a)} → am folosit AI-ul local</div>`).join('');
+  return `<div class="sub" style="font-size:0.75rem;margin-top:4px;">🧠 ${parti.join(' · ')}${av}</div>`;
 }
 
 function esc(s) {

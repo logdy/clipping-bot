@@ -16,8 +16,8 @@ from .. import store
 from ..comun import EroareClip, config, info_video
 from ..copywriter import sablon
 from ..fetcher import download, scan as scanare
-from . import (aliniere, analiza_wow, incadrare, inceput, llm, montaj, selectie, subtitrari,
-               transcriere)
+from . import (aliniere, analiza_wow, gemini, incadrare, inceput, llm, momente_gemini, montaj,
+               selectie, subtitrari, transcriere)
 from . import lexicon
 from .lexicon import TOATE_FILTRELE, detecteaza_tema
 
@@ -213,9 +213,23 @@ class _Lucru:
         self._cb = progres_cb
         self.lot = int(time.time())    # toate clipurile facute in aceasta rulare (pentru "NOU")
         self.titlu_sursa = ""          # titlul videoului: ajuta Whisper la nume si subiect
+        # cine a ales momentele / a facut clasamentul ("gemini" / "local" / "reguli") si de ce
+        # nu Gemini; se salveaza pe fiecare clip ca site-ul sa spuna clar
+        self.ai = {}
+
+    def ai_esec(self, etapa: str, e: Exception) -> None:
+        mesaj = gemini.MESAJE.get(getattr(e, "motiv", ""), str(e))
+        self.ai.setdefault("avertismente", [])
+        if mesaj not in self.ai["avertismente"]:
+            self.ai["avertismente"].append(mesaj)
+            if getattr(e, "motiv", "") != "oprit":
+                self.progres(-1, f"   ⚠️ Gemini ({etapa}): {mesaj}. Folosesc AI-ul local.")
 
     def progres(self, pct: int, mesaj: str) -> None:
         print(mesaj, flush=True)
+        if pct < 0:                    # doar mesaj, fara sa mute bara de progres
+            pct = getattr(self, "_ultim_pct", 0)
+        self._ultim_pct = pct
         if self._cb:
             try:
                 self._cb(pct, mesaj)
@@ -285,7 +299,9 @@ class _Lucru:
             k: c.get(k) for k in ("scor_wow", "scor_hook", "scor_continut",
                                   "scor_audio", "scor_vizual", "scor_context", "scor_flux",
                                   "motiv_wow", "scor_retentie", "scor_final", "etichete_wow",
-                                  "loc_clasament", "variante_comparate", "e_alternativa")
+                                  "loc_clasament", "variante_comparate", "e_alternativa",
+                                  "loc_gemini", "gemini_primele_2s", "gemini_o_idee",
+                                  "gemini_fara_context", "gemini_final")
             if c.get(k) is not None
         }
         rec = {
@@ -302,6 +318,7 @@ class _Lucru:
             "lot": self.lot,
             # subtitrari + titlu arse pe video: implicit NU (dublaj ElevenLabs); buton in Studio
             "subtitrari_pe_video": bool((self.cfg.get("subtitrari") or {}).get("pe_video", False)),
+            "ai_flux": {**self.ai, "clasament": c.get("ai_clasament") or self.ai.get("clasament")},
             **meta_wow,
             **(extra or {}),
         }
@@ -348,19 +365,19 @@ def _cu_alternative(c: dict) -> list:
     return [c] + alt
 
 
-MAX_COMPARATE = 8     # cate fragmente compara AI-ul deodata (analiza_wow.rafineaza_cu_llm_local)
+MAX_COMPARATE = 8     # cate fragmente compara AI-ul local deodata (analiza_wow.rafineaza_cu_llm_local)
 
 
-def _limiteaza_comparate(variante: list) -> list:
+def _limiteaza_comparate(variante: list, maxim: int = MAX_COMPARATE) -> list:
     """AI-ul compara cel mult MAX_COMPARATE fragmente; restul ar fi ramas notate doar de reguli,
     deci altfel decat celelalte. Raman TOATE momentele diferite, iar locurile ramase se dau
     celor mai bune taieturi alternative (dupa reguli)."""
-    if len(variante) <= MAX_COMPARATE:
+    if len(variante) <= maxim:
         return variante
     principale = [v for v in variante if not v["c"].get("e_alternativa")]
     alt = sorted((v for v in variante if v["c"].get("e_alternativa")),
                  key=lambda v: -v["c"].get("wow_brut", v["c"].get("scor_wow", 0)))
-    return principale + alt[:max(MAX_COMPARATE - len(principale), 0)]
+    return principale + alt[:max(maxim - len(principale), 0)]
 
 
 def _clasament_final(L: _Lucru, variante: list, numar: int, cheie: str) -> list:
@@ -372,19 +389,38 @@ def _clasament_final(L: _Lucru, variante: list, numar: int, cheie: str) -> list:
         return []
     for v in variante:
         analiza_wow._recalculeaza_total(v["c"])     # include scorurile AI copiate pe candidat
-    variante = _limiteaza_comparate(variante)
+    cu_gemini = gemini.disponibil()
+    variante = _limiteaza_comparate(variante, momente_gemini.MAX_CLASAMENT if cu_gemini
+                                    else MAX_COMPARATE)
     transcriere.descarca_model()                    # Whisper si AI-ul nu incap deodata in VRAM
     if len(variante) > 1:
-        L.progres(78, f"Compar {len(variante)} variante finale cu AI-ul local...")
-        analiza_wow.rafineaza_cu_llm_local([v["c"] for v in variante],
-                                          limba=L.scfg.get("limba") or "ro")
+        facut = False
+        if cu_gemini:
+            L.progres(78, f"Compar {len(variante)} variante finale cu Gemini (text + cadre)...")
+            # ordinea de intrare = dupa reguli, ca la limita de 10 sa intre cele mai bune
+            variante.sort(key=lambda v: -v["c"].get("wow_brut", v["c"].get("scor_wow", 0)))
+            try:
+                momente_gemini.clasament(variante, limba=L.scfg.get("limba") or "ro")
+                for v in variante:
+                    analiza_wow._recalculeaza_total(v["c"])
+                L.ai["clasament"] = "gemini"
+                facut = True
+            except gemini.EroareGemini as e:
+                L.ai_esec("clasament", e)
+        if not facut:
+            L.progres(78, f"Compar {len(variante)} variante finale cu AI-ul local...")
+            analiza_wow.rafineaza_cu_llm_local([v["c"] for v in variante],
+                                              limba=L.scfg.get("limba") or "ro")
+            L.ai["clasament"] = "local" if llm.disponibil(afiseaza=False) else "reguli"
     chei = selectie.chei_cerinta(L.scfg.get("cerinta", ""))
 
     def cheie_sort(v):
         c = v["c"]
         relevant = selectie.potriviri_cerinta(v["cuvinte"][c["i"]:c["j"] + 1], chei) > 0 if chei else True
-        # wow_brut = fara plafonul de 99, ca doua variante "99" sa se poata departaja
-        return (relevant, c.get("scor", 0) >= PRAG, c.get("wow_brut", c.get("scor_wow", 0)))
+        # Gemini a comparat variantele cu text + cadre: ordinea lui decide; regulile doar
+        # departajeaza (wow_brut = fara plafonul de 99)
+        loc = -c["loc_gemini"] if c.get("loc_gemini") else -99
+        return (relevant, c.get("scor", 0) >= PRAG, loc, c.get("wow_brut", c.get("scor_wow", 0)))
 
     ordonate = sorted(variante, key=cheie_sort, reverse=True)
     for loc, v in enumerate(ordonate, 1):     # pentru diagnostic (`clipbot verdicte`)
@@ -473,12 +509,29 @@ def _din_sectiuni(L: _Lucru, sectiuni: list, numar: int, pregateste, titlu: str,
 
 def _momente_llm(L: _Lucru, cuvinte: list, numar: int, ocupate, serie_audio: list,
                  pct: int) -> list:
-    """Momentele alese de AI-ul local (Qwen3) pentru aceasta sursa; [] daca nu e disponibil."""
+    """Momentele alese de Gemini (toata transcrierea deodata); daca nu se poate (fara cheie,
+    limita, eroare), de AI-ul local (Qwen3); [] daca niciunul nu e disponibil (-> reguli)."""
     if not cuvinte:
         return []
-    return llm.momente(cuvinte, L.scfg, numar + 3, ocupate, cerinta=L.scfg.get("cerinta", ""),
+    if gemini.disponibil() or not gemini.are_cheie():
+        try:
+            gasite = momente_gemini.momente(
+                cuvinte, L.scfg, numar + 3, ocupate, cerinta=L.scfg.get("cerinta", ""),
+                limba=L.scfg.get("limba") or "ro", reguli=L.m.get("cerinte") or [],
+                titlu_sursa=L.titlu_sursa, progres=lambda msg: L.progres(pct, msg))
+            if gasite:
+                L.ai["momente"] = "gemini"
+                return gasite
+            print("   Gemini nu a găsit momente potrivite; încerc și AI-ul local.", flush=True)
+        except gemini.EroareGemini as e:
+            L.ai_esec("momente", e)
+    else:
+        L.ai_esec("momente", gemini.EroareGemini("limita", gemini.MESAJE["limita"]))
+    gasite = llm.momente(cuvinte, L.scfg, numar + 3, ocupate, cerinta=L.scfg.get("cerinta", ""),
                        serie_audio=serie_audio, limba=L.scfg.get("limba") or "ro",
                        progres=lambda msg: L.progres(pct, msg))
+    L.ai["momente"] = "local" if gasite else "reguli"
+    return gasite
 
 
 def _afiseaza_sectiuni(sectiuni: list) -> None:
