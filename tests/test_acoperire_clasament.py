@@ -76,6 +76,10 @@ class _L:
         self._oc = list(ocupate)
         self.scfg = {"limba": "ro", "cerinta": cerinta}
         self.progrese = []
+        self.ai = {}            # ca proces._Lucru: cine a ales / a facut clasamentul
+
+    def ai_esec(self, etapa, e):
+        self.ai.setdefault("avertismente", []).append(str(e))
 
     def ocupate(self, cheie):
         return self._oc
