@@ -216,7 +216,13 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     (split2 doar unde sunt 2 oameni). Descărcarea unui FFmpeg 7 static în cloud a fost refuzată.
   - Dovada: `python -m clipbot compara-fluxuri <link>` (`8_COMPARATIE_OARBA.bat`): 3 clipuri flux
     vechi (fără Gemini) + 3 flux nou, amestecate A–F, „aș posta / n-aș posta” + favorit, scorul după.
-  - NETESTAT: niciun apel Gemini real (fără cheie în cloud), Windows/Segoe emoji, FFmpeg 7/NVENC.
+  - **Testat real cu cheia utilizatorului (8 dec 2026, din cloud):** `gemini-3.8-flash` și `3.7-flash`
+    nu răspundeau nici în 200 s, `gemini-4-hydrogen`/`flash-latest` dădeau 503 → implicit acum
+    `gemini-3.5-flash` (imagini + română, ~6 s la o cerere mică) cu rezervă `gemini-3.5-flash-lite`;
+    un model cu timeout/5xx se ocolește 10 min (`_ocolit_pana`). Titlul (5 variante + verificare) și
+    descrierea au mers: variante bune, a doua trecere a respins un detaliu inventat. Durate: variante
+    ~97 s, verificare ~44 s, descriere ~33 s pe clip (Gemini „gândește”; de redus dacă deranjează).
+  - NETESTAT: momentele Gemini pe o emisiune întreagă, Windows/Segoe emoji, FFmpeg 7/NVENC.
 
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).

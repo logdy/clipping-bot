@@ -10,8 +10,8 @@ folderul de date (`data/`, ignorat de git; Syncthing il duce si pe celalalt calc
 Cheia nu se scrie niciodata in loguri, in mesaje de eroare sau in raspunsurile serverului:
 pleaca doar in antetul `x-goog-api-key` al cererii catre Google.
 
-Modelele si limitele (verificate in documentatia oficiala pe 7 dec 2026): `gemini-3.8-flash` si
-`gemini-4-hydrogen` sunt gratuite si primesc imagini; limitele pe minut/zi se vad in AI Studio
+Modelele si limitele (verificate in documentatia oficiala pe 7 dec 2026): `gemini-3.5-flash` si
+`gemini-3.5-flash-lite` sunt gratuite si primesc imagini; limitele pe minut/zi se vad in AI Studio
 (pagina „Rate limit”), se aplica pe proiect si se reseteaza la miezul noptii ora Pacificului.
 La nivelul gratuit Google poate folosi continutul trimis (transcriere + cadre) ca sa-si
 imbunatateasca produsele (acceptat de utilizator, 7 dec 2026)."""
@@ -26,13 +26,18 @@ import urllib.request
 from ..comun import config
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-MODEL = "gemini-3.8-flash"
-MODEL_REZERVA = "gemini-4-hydrogen"
+# Testat cu o cheie reala (8 dec 2026): 3.5-flash raspunde in ~6 s cu imagini si in romana,
+# 3.5-flash-lite in < 1 s; 3.8-flash si 3.7-flash nu raspundeau nici in 200 s, iar 4-hydrogen si
+# flash-latest dadeau 503 („high demand”).
+MODEL = "gemini-3.5-flash"
+MODEL_REZERVA = "gemini-3.5-flash-lite"
+PAUZA_MODEL = 10 * 60       # s: un model care s-a blocat (timeout) sau e supraincarcat (503) se ocoleste
 FISIER_CHEIE = "gemini_key.txt"
 PAUZA_LIMITA = 15 * 60      # s: dupa o limita atinsa pe toate modelele nu mai incercam o vreme
 
 _ultima = {"motiv": "", "mesaj": "", "cand": 0.0, "ok": None}
 _blocat_pana = 0.0
+_ocolit_pana = {}           # model -> pana cand nu-l mai incercam (timeout / 503)
 
 
 class EroareGemini(Exception):
@@ -209,7 +214,12 @@ def cheama_json(parti: list, schema: dict = None, eticheta: str = "", temperatur
     verifica_inainte()
     s = setari()
     temp = float(s.get("temperatura", 0.4) if temperatura is None else temperatura)
-    modele = [m for m in dict.fromkeys([s.get("model"), s.get("model_rezerva")]) if m]
+    rezerva = s.get("model_rezerva")
+    rezerva = rezerva if isinstance(rezerva, list) else [rezerva]
+    toate = [m for m in dict.fromkeys([s.get("model"), *rezerva]) if m]
+    acum = time.time()
+    # un model care tocmai s-a blocat nu mai costa inca 3 minute la fiecare apel
+    modele = [m for m in toate if _ocolit_pana.get(m, 0) <= acum] or toate
     parti = [p if isinstance(p, dict) else {"text": str(p)} for p in parti]
     ultima = EroareGemini("eroare", MESAJE["eroare"])
     limite = 0
@@ -243,6 +253,8 @@ def cheama_json(parti: list, schema: dict = None, eticheta: str = "", temperatur
                     _noteaza("cheie_invalida", MESAJE["cheie_invalida"], False)
                     raise EroareGemini("cheie_invalida", MESAJE["cheie_invalida"]) from None
                 else:
+                    if cod in (500, 502, 503, 504):
+                        _ocolit_pana[model] = time.time() + PAUZA_MODEL
                     ultima = EroareGemini("eroare", f"{MESAJE['eroare']} (HTTP {cod}) {detalii}")
                 break                           # urmatorul model
             except EroareGemini as e:
@@ -252,6 +264,9 @@ def cheama_json(parti: list, schema: dict = None, eticheta: str = "", temperatur
                 ultima = e
                 break
             except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+                if isinstance(e, TimeoutError) or "timed out" in str(e):
+                    _ocolit_pana[model] = time.time() + PAUZA_MODEL
+                    print(f"   Gemini ({model}) nu răspunde, încerc alt model", flush=True)
                 ultima = EroareGemini("eroare", f"{MESAJE['eroare']} ({type(e).__name__})")
                 break
     if limite and limite == len(modele):
@@ -276,4 +291,5 @@ def reseteaza() -> None:
     """Pentru teste: uita limita si ultima problema."""
     global _blocat_pana
     _blocat_pana = 0.0
+    _ocolit_pana.clear()
     _noteaza()
