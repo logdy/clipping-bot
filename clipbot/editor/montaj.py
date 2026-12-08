@@ -3,6 +3,7 @@ x264 rapid): fara fisiere .mkv intermediare si fara dubla encodare.
 Suporta modurile: "crop" (1 om), "split2" (50/50 la 2 oameni), "split3" (3 panouri la 3 oameni),
 "stream", "larg" (fara persoane, aproape tot ecranul) si "fit"."""
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -42,6 +43,10 @@ def _filtru(mod: str, x, w: int, h: int, W: int, H: int, fps: float,
             intrare: str = "[0:v]", iesire: str = "[v]", sufix: str = "",
             ascutire: float = 0.0, zoom: float = ZOOM_LARG) -> str:
     final = f"setsar=1,fps={fps},format=yuv420p{iesire}"
+    # format 8 biti planar INAINTE de orice filtru: cu -hwaccel cuda si surse AV1/VP9 10 biti,
+    # cadrele vin ca nv12/p010; un clip „larg” avea in fundalul estompat croma pe jumatate zero
+    # (verde pur in dreapta, gri in stanga) — vezi culori_stricate()
+    intrare = f"{intrare}format=yuv420p,"
     if ascutire > 0 and mod != "fit":   # fit micsoreaza imaginea: nu are ce accentua
         final = f"unsharp=5:5:{ascutire:.2f}:5:5:0," + final
     if mod == "crop":
@@ -224,12 +229,45 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
             # placa video poate fi ocupata pe moment (memorie plina, driver): refacem pe procesor
             print(f"   (randarea pe placa video a esuat, o refac pe procesor: "
                   f"{str(e).splitlines()[-1][:160]})", flush=True)
+            gpu = False
             ruleaza(False)
 
         if not partial.exists():
             raise EroareClip("Randarea nu a produs fișierul.")
+        if culori_stricate(partial, total):
+            if gpu:
+                print("   ⚠️ clipul randat pe placa video are zone verzi stricate (culoare lipsă); "
+                      "îl refac pe procesor...", flush=True)
+                ruleaza(False)
+            if culori_stricate(partial, total):
+                print("   ⚠️ clipul are încă zone verzi stricate: trimite-mi jurnalul și versiunea "
+                      "FFmpeg (ffmpeg -version).", flush=True)
         partial.replace(iesire)
     return round(total, 2)
+
+
+def culori_stricate(cale: Path, durata: float, n: int = 6, prag: float = 0.02) -> bool:
+    """Defectul „fundal verde”: zone in care croma (U si V) e ~0, adica verde pur peste imagine.
+    In video natural U<12 si V<12 deodata practic nu apare (ar fi un verde mai intens decat
+    poate arata camera), deci verificarea nu se declanseaza pe iarba sau pe un green screen.
+    True daca pe cel putin un cadru din `n` peste `prag` din pixeli au croma zero."""
+    W, H = 96, 170
+    for i in range(n):
+        t = max(durata, 0.1) * (i + 0.5) / n
+        try:
+            r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(cale),
+                                "-frames:v", "1", "-vf", f"scale={W}:{H}", "-f", "rawvideo",
+                                "-pix_fmt", "yuv444p", "-"], capture_output=True, timeout=60)
+        except Exception:  # noqa: BLE001
+            return False
+        d = r.stdout
+        if len(d) < 3 * W * H:
+            continue
+        u, v = d[W * H:2 * W * H], d[2 * W * H:3 * W * H]
+        rele = sum(1 for a, b in zip(u, v) if a < 12 and b < 12)
+        if rele > prag * W * H:
+            return True
+    return False
 
 
 def titlu_de_pus(intrare: Path, durata: float, text: str, bucati: list, cfg: dict,
