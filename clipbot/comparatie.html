@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><title>Comparație oarbă</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:20px}
+h1{font-size:20px;margin:0 0 6px}.sub{color:#aaa;margin-bottom:18px}
+.grila{display:flex;flex-wrap:wrap;gap:18px}
+.card{background:#1c1c1c;border-radius:12px;padding:12px;width:300px}
+.card h2{margin:0 0 8px;font-size:22px}
+video{width:100%;border-radius:8px;background:#000;aspect-ratio:9/16}
+.desc{white-space:pre-wrap;font-size:13px;color:#ccc;margin:8px 0;min-height:40px}
+.btn{border:0;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:14px;background:#333;color:#eee}
+.btn.da.ales{background:#1f8a3b}.btn.nu.ales{background:#9b2c2c}
+.fav{margin-top:8px;display:block}
+.flux{margin-top:8px;font-weight:700;padding:6px;border-radius:6px}
+.flux.nou{background:#1d3b6b}.flux.vechi{background:#4a3b1d}
+#scor{margin-top:22px;font-size:18px;background:#1c1c1c;padding:14px;border-radius:12px;display:none}
+#dezvaluie{margin-top:18px;font-size:16px;padding:12px 18px;background:#2a6cd6}
+#mesaj{color:#f88;margin-top:8px}
+</style></head><body>
+<h1>Comparație oarbă</h1>
+<div class="sub">Uită-te la fiecare clip ca și cum l-ai vedea pe TikTok. Pentru fiecare: aș posta / n-aș posta.
+Alege și un favorit. Abia după ce apeși „Arată rezultatul” afli ce clip din ce flux e.</div>
+<div class="grila" id="grila"></div>
+<button class="btn" id="dezvaluie">Arată rezultatul</button>
+<div id="mesaj"></div>
+<div id="scor"></div>
+<script>
+let stare = {posta: {}, favorit: null, dezvaluit: false};
+const NUME = {nou: "Flux NOU (Gemini)", vechi: "Flux VECHI (fără Gemini)"};
+function esc(t){return String(t||"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
+async function incarca(){
+  const r = await (await fetch("/api/clipuri")).json();
+  stare = Object.assign(stare, r.raspunsuri || {});
+  stare.posta = stare.posta || {};
+  const g = document.getElementById("grila"); g.innerHTML = "";
+  for (const c of r.clipuri){
+    const d = document.createElement("div"); d.className = "card";
+    const p = stare.posta[c.litera];
+    d.innerHTML = `<h2>${c.litera}</h2><video src="/video/${c.litera}" controls preload="metadata" playsinline></video>
+      <div class="desc">${esc(c.descriere)}</div>
+      <button class="btn da ${p===true?"ales":""}" data-l="${c.litera}" data-v="1">👍 Aș posta</button>
+      <button class="btn nu ${p===false?"ales":""}" data-l="${c.litera}" data-v="0">👎 N-aș posta</button>
+      <label class="fav"><input type="radio" name="fav" value="${c.litera}" ${stare.favorit===c.litera?"checked":""}> ⭐ favoritul meu</label>
+      ${c.flux?`<div class="flux ${c.flux}">${NUME[c.flux]} · WOW ${c.scor_wow ?? "?"}</div>`:""}`;
+    g.appendChild(d);
+  }
+  g.querySelectorAll("button[data-l]").forEach(b=>b.onclick=()=>{
+    if (stare.dezvaluit) return;
+    stare.posta[b.dataset.l] = b.dataset.v==="1"; salveaza(false);
+  });
+  g.querySelectorAll("input[name=fav]").forEach(i=>i.onchange=()=>{
+    if (stare.dezvaluit) return; stare.favorit = i.value; salveaza(false);
+  });
+  if (r.scor){
+    const s = r.scor, el = document.getElementById("scor"); el.style.display = "block";
+    el.innerHTML = `<b>${esc(s.verdict)}</b><br><br>Flux nou (Gemini): ${s.nou.as_posta} din ${s.nou.clipuri} de postat<br>
+      Flux vechi (fără Gemini): ${s.vechi.as_posta} din ${s.vechi.clipuri} de postat`;
+    document.getElementById("dezvaluie").style.display = "none";
+  }
+}
+async function salveaza(dezvaluit){
+  const r = await fetch("/api/raspunsuri", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({posta: stare.posta, favorit: stare.favorit, dezvaluit})});
+  const d = await r.json();
+  document.getElementById("mesaj").textContent = r.ok ? "" : (d.eroare || "eroare");
+  await incarca();
+}
+document.getElementById("dezvaluie").onclick = ()=>salveaza(true);
+incarca();
+</script></body></html>

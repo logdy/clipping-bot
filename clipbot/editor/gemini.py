@@ -64,6 +64,8 @@ def setari() -> dict:
     s.setdefault("model_rezerva", MODEL_REZERVA)
     s.setdefault("timeout", 180)
     s.setdefault("temperatura", 0.4)
+    if os.environ.get("CLIPBOT_GEMINI", "").strip() == "0":   # comparatia oarba: fluxul fara Gemini
+        s["activ"] = False
     return s
 
 
