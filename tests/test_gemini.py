@@ -127,3 +127,37 @@ def test_cheia_nu_e_in_git():
     from pathlib import Path
     ignorate = (Path(__file__).resolve().parent.parent / ".gitignore").read_text()
     assert "data/" in ignorate
+
+
+def test_gandire_minimala_in_cerere_si_modelul_retinut(cu_cheie, monkeypatch):
+    corpuri = []
+
+    def post(model, corp, timeout):
+        corpuri.append(corp)
+        return raspuns({"ok": True})
+    monkeypatch.setattr(gemini, "_post", post)
+    gemini.cheama_json(["salut"], gandire="minimal")
+    assert corpuri[0]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "MINIMAL"}
+    assert gemini.ultimul_model == gemini.MODEL
+    gemini.cheama_json(["salut"])                       # fara gandire: campul nu se trimite
+    assert "thinkingConfig" not in corpuri[1]["generationConfig"]
+
+
+def test_model_care_refuza_nivelul_de_gandire(cu_cheie, monkeypatch):
+    corpuri = []
+
+    def post(model, corp, timeout):
+        corpuri.append(corp)
+        if "thinkingConfig" in corp["generationConfig"]:
+            raise eroare_http(400, '{"error": {"message": "thinking_level is not supported"}}')
+        return raspuns({"ok": True})
+    monkeypatch.setattr(gemini, "_post", post)
+    assert gemini.cheama_json(["salut"], {"type": "object"}, gandire="minimal") == {"ok": True}
+    assert "responseJsonSchema" in corpuri[-1]["generationConfig"]   # aceeasi cerere, fara gandire
+    n = len(corpuri)
+    gemini.cheama_json(["iar"], gandire="minimal")
+    assert len(corpuri) == n + 1                         # nu mai incearca nivelul la acest model
+
+
+def test_gandirea_implicita_e_minimala():
+    assert gemini.setari()["gandire"] == "minimal"

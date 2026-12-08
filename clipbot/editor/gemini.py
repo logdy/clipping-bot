@@ -38,6 +38,8 @@ PAUZA_LIMITA = 15 * 60      # s: dupa o limita atinsa pe toate modelele nu mai i
 _ultima = {"motiv": "", "mesaj": "", "cand": 0.0, "ok": None}
 _blocat_pana = 0.0
 _ocolit_pana = {}           # model -> pana cand nu-l mai incercam (timeout / 503)
+_gandire_refuzata = set()   # modele care au raspuns 400 la thinkingConfig: nu-l mai trimitem
+ultimul_model = ""          # modelul care a raspuns la ultimul apel reusit (se arata pe card)
 
 
 class EroareGemini(Exception):
@@ -69,6 +71,7 @@ def setari() -> dict:
     s.setdefault("model_rezerva", MODEL_REZERVA)
     s.setdefault("timeout", 180)
     s.setdefault("temperatura", 0.4)
+    s.setdefault("gandire", "minimal")
     if os.environ.get("CLIPBOT_GEMINI", "").strip() == "0":   # comparatia oarba: fluxul fara Gemini
         s["activ"] = False
     return s
@@ -195,22 +198,30 @@ def _json_din(text: str):
     return None
 
 
-def _corpuri(parti: list, schema: dict, temperatura: float):
+def _corpuri(parti: list, schema: dict, temperatura: float, gandire: str = "", model: str = ""):
     """Variantele cererii, de la cea mai stricta la cea mai simpla: cu schema JSON impusa, doar
-    cu "application/json", apoi fara nimic (un API care nu stie un camp raspunde cu 400)."""
+    cu "application/json", apoi fara nimic (un API care nu stie un camp raspunde cu 400).
+    `gandire` = thinkingConfig.thinkingLevel („minimal”, „low”...; documentatia Gemini 3+): mai
+    putina „gandire” = raspuns mai rapid. Daca modelul il refuza (400), aceeasi cerere fara el."""
     baza = {"contents": [{"role": "user", "parts": parti}]}
     cfg = {"temperature": temperatura, "responseMimeType": "application/json"}
-    if schema:
-        yield {**baza, "generationConfig": {**cfg, "responseJsonSchema": schema}}
-    yield {**baza, "generationConfig": cfg}
-    yield {**baza, "generationConfig": {"temperature": temperatura}}
+    variante = ([{**cfg, "responseJsonSchema": schema}] if schema else []) + [
+        cfg, {"temperature": temperatura}]
+    for gc in variante:
+        if gandire and model not in _gandire_refuzata:
+            yield {**baza, "generationConfig": {
+                **gc, "thinkingConfig": {"thinkingLevel": str(gandire).upper()}}}
+            if model not in _gandire_refuzata:
+                continue                    # a mers, sau a picat din alt motiv: varianta urmatoare
+        yield {**baza, "generationConfig": gc}
 
 
-def cheama_json(parti: list, schema: dict = None, eticheta: str = "", temperatura: float = None):
+def cheama_json(parti: list, schema: dict = None, eticheta: str = "", temperatura: float = None,
+                gandire: str = ""):
     """Un apel Gemini care trebuie sa raspunda in JSON. `parti` = text si imagini (parte_imagine).
     Intoarce dict/list; ridica EroareGemini daca nu se poate (apelantul trece pe fluxul local).
     La limita (429) sau model inexistent (404) se incearca o data modelul de rezerva."""
-    global _blocat_pana
+    global _blocat_pana, ultimul_model
     verifica_inainte()
     s = setari()
     temp = float(s.get("temperatura", 0.4) if temperatura is None else temperatura)
@@ -224,7 +235,7 @@ def cheama_json(parti: list, schema: dict = None, eticheta: str = "", temperatur
     ultima = EroareGemini("eroare", MESAJE["eroare"])
     limite = 0
     for model in modele:
-        for corp in _corpuri(parti, schema, temp):
+        for corp in _corpuri(parti, schema, temp, gandire, model):
             try:
                 t0 = time.time()
                 r = _post(model, corp, float(s.get("timeout", 180)))
@@ -236,6 +247,7 @@ def cheama_json(parti: list, schema: dict = None, eticheta: str = "", temperatur
                 print(f"   Gemini ({model}{', ' + eticheta if eticheta else ''}): "
                       f"{time.time() - t0:.0f} s", flush=True)
                 _noteaza(ok=True)
+                ultimul_model = model
                 return date
             except urllib.error.HTTPError as e:
                 cod = e.code
@@ -243,6 +255,10 @@ def cheama_json(parti: list, schema: dict = None, eticheta: str = "", temperatur
                     detalii = ascunde(e.read().decode("utf-8", "replace"))[:300]
                 except Exception:  # noqa: BLE001
                     detalii = ""
+                if cod == 400 and "thinkingConfig" in corp.get("generationConfig", {}) and \
+                        re.search(r"think", detalii, re.I):
+                    _gandire_refuzata.add(model)  # modelul nu stie nivelul: fara el
+                    continue
                 if cod == 400 and re.search(r"responseJsonSchema|responseMimeType|Unknown name|"
                                             r"Invalid JSON payload|schema", detalii, re.I):
                     continue                    # campul nu e cunoscut: varianta mai simpla
@@ -292,4 +308,5 @@ def reseteaza() -> None:
     global _blocat_pana
     _blocat_pana = 0.0
     _ocolit_pana.clear()
+    _gandire_refuzata.clear()
     _noteaza()

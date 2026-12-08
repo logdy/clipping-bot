@@ -70,7 +70,7 @@ def test_cinci_variante_alegere_si_respingere(monkeypatch):
     ]
     cereri = []
 
-    def chem(parti, schema=None, eticheta="", temperatura=None):
+    def chem(parti, schema=None, eticheta="", temperatura=None, gandire=""):
         cereri.append(parti)
         return raspunsuri[len(cereri) - 1]
     monkeypatch.setattr(gemini, "cheama_json", chem)
@@ -187,3 +187,65 @@ def test_randare_titlu_fara_subtitrari_vizibil_de_la_primul_cadru(tmp_path):
     assert max(banda) > 200                     # text alb pe fundal inchis, din primul cadru
     jos = cadru[int(960 * 0.6) * 540:int(960 * 0.9) * 540]
     assert max(jos) < 120                       # fara subtitrari jos
+
+
+# ------------------------------------------------------------------ cuvinte obisnuite, nu relatii
+FARA_RELATII = "Am stat toată ziua acolo și nu s-a întâmplat nimic special."
+
+
+@pytest.mark.parametrize("titlu", [
+    "a fost cea mai lungă zi 😳", "A fost greu rău", "mie nu-mi pasă ce zic", "Mie mi-a zis tot",
+    "frate, ce zi 😳", "Frate, nu se poate", "sorry, dar nu pot", "Sorry, nu mai vin",
+    "Mi-a zis tot", "ți-a zis cineva?"])
+def test_cuvinte_obisnuite_nu_sunt_respinse(titlu):
+    assert titlu_hook.verifica(titlu, FARA_RELATII) == (True, "")
+
+
+def test_citat_care_incepe_cu_pronume():
+    assert titlu_hook.verifica("„Mi-a zis că pleacă”", "Mi-a zis că pleacă din casă.") == (True, "")
+
+
+@pytest.mark.parametrize("titlu,motiv", [
+    ("fostul ei a venit", "relație"), ("fosta lui a sunat", "relație"),
+    ("fratele lui a aflat", "relație"), ("sora ei a plâns", "relație"),
+    ("iubita lui a aflat tot", "relație"), ("soția lui a aflat", "relație"),
+    ("s-au despărțit în direct", "relație"), ("pentru o mie?!", "sumă"),
+    ("a luat 3 mii de euro", "cifr"), ("a primit lei grei", "sumă")])
+def test_relatiile_si_sumele_inventate_raman_respinse(titlu, motiv):
+    ok, de_ce = titlu_hook.verifica(titlu, FARA_RELATII)
+    assert not ok and motiv in de_ce
+
+
+def test_relatia_din_clip_e_permisa_si_in_alta_forma():
+    text = "Fostul ei a venit aseară. Sora mea a zis o mie de lucruri."
+    for titlu in ("fosta lui a venit", "sora ei a zis tot", "pentru o mie?!"):
+        assert titlu_hook.verifica(titlu, text)[0], titlu
+
+
+def test_genereaza_spune_ce_model_a_scris(monkeypatch):
+    monkeypatch.setattr(gemini, "verifica_inainte", lambda: None)
+    modele = iter(["gemini-3.5-flash", "gemini-3.5-flash-lite"])
+    gandiri = []
+
+    def chem(parti, schema=None, eticheta="", temperatura=None, gandire=""):
+        gemini.ultimul_model = next(modele)
+        gandiri.append(gandire)
+        if eticheta.endswith("variante"):
+            return {"etichete_vizibile": [], "variante": [
+                {"stil": "martor", "text": "ce face asta.. 😳", "nume_folosite": []}]}
+        return {"verdicte": [], "alegere": 0}
+    monkeypatch.setattr(gemini, "cheama_json", chem)
+    r = titlu_hook.genereaza([], TEXT)
+    assert (r["model"], r["model_verificare"]) == ("gemini-3.5-flash", "gemini-3.5-flash-lite")
+    assert gandiri == ["minimal", "minimal"]
+
+
+def test_cardul_arata_modelul(monkeypatch, tmp_path):
+    from clipbot.editor import descriere_ai
+    monkeypatch.setattr(gemini, "disponibil", lambda: True)
+    monkeypatch.setattr(descriere_ai, "genereaza", lambda *a, **k: {
+        "descriere": "Rând\nÎntrebare?", "hashtaguri": [], "respins": [], "model": "gemini-3.5-flash"})
+    rec = {}
+    proces._meta_ai(rec, [{"t": "Salut."}], {"limba": "ro"})
+    assert rec["ai_flux"]["descriere"] == "gemini"
+    assert rec["ai_flux"]["descriere_model"] == "gemini-3.5-flash"

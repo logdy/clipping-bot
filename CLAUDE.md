@@ -222,6 +222,19 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     un model cu timeout/5xx se ocolește 10 min (`_ocolit_pana`). Titlul (5 variante + verificare) și
     descrierea au mers: variante bune, a doua trecere a respins un detaliu inventat. Durate: variante
     ~97 s, verificare ~44 s, descriere ~33 s pe clip (Gemini „gândește”; de redus dacă deranjează).
+  - **Viteza (8 dec 2026):** documentația oficială (pagina „thinking”) dă pentru Gemini 3+
+    `generationConfig.thinkingConfig.thinkingLevel` = MINIMAL/LOW/MEDIUM/HIGH („minimal” = aproape oprit).
+    `[gemini] gandire = "minimal"` se trimite la titlu, verificare și descriere (NU la momente/clasament).
+    Măsurat cu cheia reală, același clip (variante + verificare + descriere): implicit 196 s și 60 s;
+    minimal 5, 13, 20 s; low 5, 9, 10 s; calitate asemănătoare. Un model care refuză câmpul (400 „think”)
+    primește aceeași cerere fără el și e ținut minte (`_gandire_refuzata`).
+  - Cardul arată ce model a scris titlul (și cine l-a verificat) și descrierea: `ai_flux.titlu_model`,
+    `titlu_model_verificare`, `descriere_model` (`gemini.ultimul_model`; la AI-ul local numele lui).
+  - `titlu_hook.verifica` respingea greșit „a fost” (rădăcina „fost”), „frate”, „sorry” („sor”),
+    „mie” (sumă) și „Mi-a”/„Mie” (nume). Acum relațiile sunt forme întregi de cuvânt (`RELATII`,
+    `_relatie`: fostul/fosta, fratele/frații, sora/surori…; „frate” singur = interjecție), „mie” e sumă
+    doar în „o mie”, iar pronumele/cuvintele cu cratimă sunt în `COMUNE` (`_comun`). Relația din titlu e
+    permisă dacă aceeași relație apare în clip, în orice formă.
   - NETESTAT: momentele Gemini pe o emisiune întreagă, Windows/Segoe emoji, FFmpeg 7/NVENC.
 
 ## Transcriere (calitatea subtitrărilor)

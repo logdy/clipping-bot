@@ -41,10 +41,25 @@ SCHEMA_ALEGERE = {"type": "object", "properties": {
     "alegere": {"type": "integer"}}, "required": ["verdicte", "alegere"]}
 
 # relatii intre oameni reali: in titlu doar daca apar in text (radacini fara diacritice)
-RELATII = ("iubit", "prieten", "sot", "sotie", "sotia", "fost", "logodn", "amant", "gravid",
-           "divort", "desparti", "insel", "casator", "nunta", "copil", "frat", "sor",
-           "mama", "tata", "cuplu")
-SUME = ("lei", "euro", "eur", "dolari", "mii", "mie", "milion", "milioane", "miliard", "ron", "€", "$")
+# Relatii intre oameni, ca FORME DE CUVANT intregi (fara diacritice), nu ca prefixe: prefixele
+# prindeau „a fost” (fostul), „frate” (interjectie), „sorry” (sora). „frate” singur e aproape
+# mereu interjectie in vorbirea tinerilor; „fratele/fratii” raman relatie.
+RELATII = (r"iubit(ul|a|ei|ului|ii|ele)?", r"prieten(ul|a|ei|ului|ii|ele|a lui)?",
+           r"so(t|tul|tului|tie|tia|tiei|tii)", r"fost(ul|a|ului|ei|ii|ele)", r"logodn\w*",
+           r"amant\w*", r"gravid\w*", r"divort\w*", r"desparti\w*", r"insel\w*",
+           r"casator\w*", r"nunt(a|ii|ile)", r"copil\w*", r"frat(ele|elui|ii|i|ior\w*)",
+           r"(sora|sorei|sorii|surori|surorile|surorii|surioar\w*)", r"mam(a|ei|ica|ica\w+)",
+           r"tat(a|al|ei|alui|ic\w*)", r"cuplu(l|lui)?")
+_RELATII_RE = [re.compile(rf"{r}") for r in RELATII]
+SUME = ("lei", "euro", "eur", "dolari", "mii", "milion", "milioane", "miliard", "ron", "€", "$")
+
+
+def _relatie(cuvant: str):
+    """Indexul relatiei din RELATII pe care o exprima cuvantul (forma intreaga), sau None."""
+    for i, r in enumerate(_RELATII_RE):
+        if r.fullmatch(cuvant):
+            return i
+    return None
 
 
 def _fd(text: str) -> str:
@@ -89,7 +104,15 @@ def _in_text(fraza: str, text: str) -> bool:
 COMUNE = set("""ce cine cum cand unde de si sau dar nu da tu eu el ea ei ele noi voi asta ala aia
 acesta aceasta nimeni nimic toti toate tot toata pov cand cat cate cati pentru cu la in pe din
 ai am are au a o un una mai doar chiar uite stai asa omg wow frate sincer bro maine azi ieri
-acum apoi atunci aici acolo deci pai ok bine hai vai doamne fata baiat""".split())
+acum apoi atunci aici acolo deci pai ok bine hai vai doamne fata baiat
+mi mie mine ti tie tine ii i il l le lui lor ne va se si s m n ma te imi iti isi
+fost e este era sunt fi fie sa as ar sorry scuze sincer serios bai""".split())
+
+
+def _comun(cuvant: str) -> bool:
+    """Cuvant obisnuit (si cu cratima: „Mi-a”, „Ți-am”, „Nu-i”), nu un nume."""
+    fd = _fd(cuvant)
+    return fd in COMUNE or bool(fd) and fd.split()[0] in COMUNE
 
 
 def _mereu_mari(text: str) -> set:
@@ -100,7 +123,7 @@ def _mereu_mari(text: str) -> set:
         if len(curat) < 3:
             continue
         (mari if curat[0].isupper() else mici).add(_fd(curat))
-    return {x for x in mari - mici if x not in COMUNE}
+    return {x for x in mari - mici if not _comun(x)}
 
 
 def _nume_proprii(text: str) -> list:
@@ -111,7 +134,7 @@ def _nume_proprii(text: str) -> list:
         curat = re.sub(r"^[^\w]+|[^\w]+$", "", w)
         if not curat or not curat[0].isupper() or curat.isupper() and len(curat) <= 3:
             continue
-        if _fd(curat) in COMUNE:
+        if _comun(curat):
             continue
         inainte = cuvinte[i - 1] if i else ""
         if i == 0 or re.search(r"[.!?:…]$", inainte) or re.match(r"^[„\"“«]", w):
@@ -133,9 +156,12 @@ def verifica(text: str, text_clip: str, persoane=(), etichete=(), nume_folosite=
     if _cifre(text) - _cifre(sursa):
         return False, "cifră sau sumă care nu apare în clip"
     t_fd, s_fd = _fd(text).split(), _fd(sursa)
-    for w in t_fd:
-        if w in SUME and w not in s_fd.split():
-            return False, f"sumă („{w}”) care nu apare în clip"
+    s_cuv = s_fd.split()
+    for i, w in enumerate(t_fd):
+        # „mie” e suma doar in „o mie” („mie nu-mi pasa” e pronume)
+        suma = w in SUME or w == "mie" and i and t_fd[i - 1] in ("o", "1", "una")
+        if suma and w not in s_cuv:
+            return False, f"sumă („{'o mie' if w == 'mie' else w}”) care nu apare în clip"
     for cit in _citate(text):
         if not _in_text(cit, text_clip):
             return False, "citat care nu e în transcriere"
@@ -148,7 +174,7 @@ def verifica(text: str, text_clip: str, persoane=(), etichete=(), nume_folosite=
     candidati = list(_nume_proprii(text))
     for w in _cuvinte(text):
         curat = re.sub(r"^[^\w]+|[^\w]+$", "", w)
-        if curat[:1].isupper() and curat not in candidati and _fd(curat) not in COMUNE and (
+        if curat[:1].isupper() and curat not in candidati and not _comun(curat) and (
                 _fd(curat) in permise or _fd(curat) in nume_clip or _pare_persoana(curat, text)):
             candidati.append(curat)
     for nume in candidati:
@@ -168,10 +194,11 @@ def verifica(text: str, text_clip: str, persoane=(), etichete=(), nume_folosite=
             return False, f"nume („{nume}”) care nu e în lista ta de persoane"
         if not set(parti_nume) & set(s_fd.split()):
             return False, f"nume („{nume}”) care nu reiese din text sau din etichete"
+    relatii_clip = {_relatie(w) for w in s_cuv} - {None}
     for w in t_fd:
-        for rad in RELATII:
-            if w.startswith(rad) and not re.search(rf"\b{rad}", s_fd):
-                return False, f"relație („{w}”) care nu apare în clip"
+        r = _relatie(w)
+        if r is not None and r not in relatii_clip:
+            return False, f"relație („{w}”) care nu apare în clip"
     return True, ""
 
 
@@ -231,7 +258,10 @@ def genereaza(cadre_jpeg: list, text_clip: str, persoane=(), limba: str = "ro",
     persoane = [str(p).strip() for p in persoane or [] if str(p).strip()]
     parti = [gemini.parte_imagine(j) for j in cadre_jpeg[:4]]
     parti.append(prompt_variante(text_clip, persoane, limba, motiv))
-    r = gemini.cheama_json(parti, SCHEMA_VARIANTE, eticheta="titlu: 5 variante", temperatura=0.9)
+    gandire = gemini.setari().get("gandire") or ""   # „minimal”: ~2 s in loc de 30-100 s
+    r = gemini.cheama_json(parti, SCHEMA_VARIANTE, eticheta="titlu: 5 variante", temperatura=0.9,
+                           gandire=gandire)
+    model = gemini.ultimul_model
     etichete = [str(x).strip() for x in (r or {}).get("etichete_vizibile") or [] if str(x).strip()][:12]
     variante = []
     for v in (r or {}).get("variante") or []:
@@ -247,9 +277,12 @@ def genereaza(cadre_jpeg: list, text_clip: str, persoane=(), limba: str = "ro",
         ok, de_ce = verifica(v["text"], text_clip, persoane, etichete, v.pop("nume", []))
         v["ok"], v["motiv"] = ok, de_ce
     ales = None
+    model_verificare = ""
     try:
         a = gemini.cheama_json([prompt_alegere(variante, text_clip, persoane, etichete)],
-                               SCHEMA_ALEGERE, eticheta="titlu: verificare", temperatura=0.1)
+                               SCHEMA_ALEGERE, eticheta="titlu: verificare", temperatura=0.1,
+                               gandire=gandire)
+        model_verificare = gemini.ultimul_model
         for x in (a or {}).get("verdicte") or []:
             i = x.get("index")
             if isinstance(i, int) and 0 <= i < len(variante) and x.get("ok") is False:
@@ -262,4 +295,5 @@ def genereaza(cadre_jpeg: list, text_clip: str, persoane=(), limba: str = "ro",
         pass                       # fara a doua trecere: ramane verificarea din cod
     if ales is None:
         ales = next((i for i, v in enumerate(variante) if v["ok"]), None)
-    return {"variante": variante, "ales": ales, "etichete": etichete}
+    return {"variante": variante, "ales": ales, "etichete": etichete, "model": model,
+            "model_verificare": model_verificare}

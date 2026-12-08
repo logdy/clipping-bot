@@ -46,7 +46,8 @@ def genereaza(text: str, limba: str = "ro", motiv: str = "", persoane=(),
     """{descriere, hashtaguri, respins} sau EroareGemini. Un rand care nu trece verificarea se
     arunca (descrierea ramane fara el); daca nu ramane niciun rand, `descriere` = ""."""
     r = gemini.cheama_json([prompt(text, limba, motiv, persoane, titlu_sursa)], schema=SCHEMA,
-                           eticheta="descriere")
+                           eticheta="descriere", gandire=gemini.setari().get("gandire") or "")
+    model = gemini.ultimul_model
     if not isinstance(r, dict):
         raise gemini.EroareGemini("eroare", "răspuns fără descriere")
     sursa = f"{text} {titlu_sursa}"
@@ -72,4 +73,5 @@ def genereaza(text: str, limba: str = "ro", motiv: str = "", persoane=(),
             continue
         if t and t.lower() not in {x.lower() for x in tags}:
             tags.append(t)
-    return {"descriere": "\n".join(linii), "hashtaguri": tags[:5], "respins": respins}
+    return {"descriere": "\n".join(linii), "hashtaguri": tags[:5], "respins": respins,
+            "model": model}

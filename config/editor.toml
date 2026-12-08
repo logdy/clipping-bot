@@ -86,3 +86,7 @@ model = "gemini-3.5-flash"           # gratuit, primeste imagini (testat 8 dec 2
 model_rezerva = "gemini-3.5-flash-lite"  # cand primul da limita, nu raspunde sau e supraincarcat
 temperatura = 0.4
 timeout = 180
+# cat „gandeste” Gemini la titlu, verificarea lui si descriere (thinkingConfig.thinkingLevel):
+# "minimal" (implicit) / "low" / "medium" / "high"; "" = cum vrea modelul. Masurat 8 dec 2026 pe
+# gemini-3.5-flash: implicit 60-196 s pe clip, "minimal" 5-20 s, cu aceeasi calitate.
+gandire = "minimal"
