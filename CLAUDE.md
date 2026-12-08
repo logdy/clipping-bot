@@ -5,7 +5,9 @@ asta și știe unde am rămas. Actualizează-l când se schimbă ceva important.
 
 ## Ce este
 Alternativă locală, gratuită, la OpusClip: din linkuri (YouTube etc.) sau fișiere video face
-clipuri verticale 9:16 cu subtitrări, titlu, descriere și hashtag-uri. Fără cloud, fără tokeni.
+clipuri verticale 9:16 cu subtitrări, titlu, descriere și hashtag-uri. Rulează local; singura
+excepție (8 dec 2026, cu acordul utilizatorului) e Gemini API pe nivelul GRATUIT, cu revenire pe
+fluxul local când lipsește cheia sau s-a atins limita (vezi „Gemini” mai jos).
 Interfață: site local (`3_PORNESTE_SITE.bat`, `clipbot/studio/`). Cod în română (nume de
 funcții/variabile), comentarii în română. Utilizatorul vorbește română.
 
@@ -34,10 +36,10 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
 - **LLM**: `qwen3:4b` (6 GB VRAM), schimbabil în `[llm] model`. Instalare: butonul din Studio
   (`/api/ai/setup`, winget + `ollama pull`).
 - **Vorbitor activ NU se implementează** (utilizatorul nu l-a dorit; la 2-3 persoane se văd toți).
-- **Emoji pe ecran în subtitrări: NU** (randarea emoji în libass/Windows nu e sigură). Emoji apar doar
-  în descrierea de postare scrisă de AI. „Trend” din OpusClip nu se poate offline.
-- Titlul hook pe ecran apare doar dacă AI-ul local e activ (`titlu_ecran` în config).
-- **Clipurile noi ies FĂRĂ subtitrări și fără titlul hook arse pe video** (5 dec 2026): utilizatorul
+- **Emoji în subtitrări: NU** (libass/Windows nu e sigur). Emoji DA în titlul hook, care e o imagine
+  PNG (Pillow + Segoe UI Emoji, rezervă Noto) pusă cu `overlay`, nu text ASS. „Trend” nu se poate offline.
+- Titlul hook: vezi „Gemini” mai jos (`[titlu]` în config; `[subtitrari] titlu_ecran = false` îl oprește).
+- **Clipurile noi ies FĂRĂ subtitrări arse pe video** (5 dec 2026; titlul hook DA din 8 dec 2026): utilizatorul
   le dublează cu ElevenLabs, care pune propriile subtitrări. `[subtitrari] pe_video = false`; fiecare
   clip nou are `subtitrari_pe_video` în `clipuri.json`. Butonul „➕ Adaugă subtitrări / ➖ Scoate
   subtitrările” de pe card (`/api/missions/<id>/clips/<n>/subtitrari` → `proces.seteaza_subtitrari`)
@@ -174,6 +176,47 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     AI-ul compară cel mult 8 (`MAX_COMPARATE`): rămân toate momentele, locurile rămase merg la cele mai
     bune alternative (`_limiteaza_comparate`). Pe clip se salvează `loc_clasament`, `variante_comparate`,
     `e_alternativa` (pentru diagnostic). Netestat pe emisiune reală.
+
+- **Gemini + titlu hook + descriere + fundal verde (8 dec 2026, cererea utilizatorului):**
+  - `editor/gemini.py`: REST v1beta, model în `[gemini] model` (+ `model_rezerva`), verificate în
+    documentația oficială (modele gratuite cu imagini). Cheia: `GEMINI_API_KEY` sau
+    `<folder date>/gemini_key.txt` (Syncthing o duce pe laptop; `data/` e în .gitignore). **Repo-ul e
+    PUBLIC: cheia nu apare în cod, commit, loguri, răspunsuri de server** (`ascunde`, `stare()` fără
+    cheie). 429 → modelul de rezervă → pauză 15 min; orice eșec → fluxul local + mesaj pe card
+    (`ai_flux`: cine a ales momentele/clasamentul/titlul/descrierea și avertismentele).
+    Studio: pastila AI → secțiunea Gemini (Salvează / Testează). `CLIPBOT_GEMINI=0` îl oprește.
+    `tests/conftest.py` blochează orice apel real în teste.
+  - Momente (`momente_gemini.py`): Gemini citește toată transcrierea cu timpi, propune pe fraze
+    întregi (2 s de cârlig, o idee, fără context, final cu poantă; bârfa NU se penalizează; durata,
+    cerința, momentele folosite respectate); apoi clasament comparativ pe cele mai bune 8–10 cu 4
+    cadre fiecare. Notele lui se amestecă 70/30 cu regulile.
+  - Titlul hook (`titlu_hook.py`): 4 cadre + text + lista „Persoane” a misiunii → 5 variante
+    (provocare, citat, martor, POV, bârfă), max 10 cuvinte; a doua trecere alege; codul respinge
+    orice cifră/sumă/citat/relație/nume care nu reiese din clip. Fără recunoaștere după față: un nume
+    doar dacă e în listă ȘI în text/etichetă vizibilă (regula e strictă, poate respinge și locuri).
+    Fără Gemini: titlul AI-ului local trecut prin aceeași verificare. Pe video: PNG (`titlu_imagine.py`,
+    alb cu contur, fără majuscule forțate), de la primul cadru, fără fade, implicit tot clipul
+    (`[titlu] durata = 0`), la ~20% sus mutat ca să nu acopere fețe (și în split2/split3) sau
+    subtitrările (`plasare_titlu.py`, fețe YuNet pe clipul deja încadrat).
+  - Randarea: întâi `clip_XX.curat.mp4` (fără nimic ars), apoi subtitrări și/sau titlu peste el
+    (`_aplica_peste_curat`). Copia curată rămâne: titlu schimbat/„Scoate subtitrările” merg și fără
+    sursă. Pe card: variantele (și cele respinse, cu motivul), alt titlu scris de mână, „Variante noi”.
+    Se salvează `titlu_variante`, `titlu_stil`, `titlu_ales_de`.
+  - Descrierea (`descriere_ai.py`, apoi `sablon.descriere`): 1 rând de curiozitate + 1 întrebare;
+    **max 5 hashtaguri** (TikTok), întâi cele obligatorii ale campaniei, apoi cele despre clip, #fyp
+    doar dacă mai e loc. Rândul sursei („🎙️ canal”) a dispărut. Aceeași verificare ca la titlu.
+  - Reutilizare: OpenShorts (MIT) adaptat în `momente_gemini.py`, `cadre.py`, `titlu_imagine.py`,
+    `plasare_titlu.py`, licența în `LICENSES/openshorts-MIT.txt`. NIMIC din `cloud/` al lor, nimic din SupoClip.
+  - **Fundal verde** (clip „larg” trimis de utilizator): în benzile de fundal croma U/V = 0 în
+    jumătatea dreaptă (verde pur), gri în stânga; imaginea din mijloc corectă. NU se reproduce pe
+    FFmpeg 6.1 (aici). Cauza probabilă, neconfirmată: `-hwaccel cuda` + surse AV1/VP9 10 biți pe
+    FFmpeg 7. Acum: `format=yuv420p` la intrarea fiecărui filtru + `montaj.culori_stricate` după
+    randare (U și V < 12 pe > 2% din cadru) → refacere pe procesor. Detectorul găsește defectul pe
+    clipul trimis și nu sare pe verde real. Încadrarea actuală alege „larg” pe cadrele cu mașina
+    (split2 doar unde sunt 2 oameni). Descărcarea unui FFmpeg 7 static în cloud a fost refuzată.
+  - Dovada: `python -m clipbot compara-fluxuri <link>` (`8_COMPARATIE_OARBA.bat`): 3 clipuri flux
+    vechi (fără Gemini) + 3 flux nou, amestecate A–F, „aș posta / n-aș posta” + favorit, scorul după.
+  - NETESTAT: niciun apel Gemini real (fără cheie în cloud), Windows/Segoe emoji, FFmpeg 7/NVENC.
 
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).
