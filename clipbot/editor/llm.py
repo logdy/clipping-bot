@@ -462,13 +462,12 @@ def titlu_descriere(text: str, limba: str = "ro", titlu_sursa: str = "", cerinta
         "textului de mai jos (NUMAI pe el, fără fapte, cifre sau citate inventate) creează:\n"
         '- "titlu": titlu de ecran, 3-8 cuvinte, care face curios, fără clickbait fals, fără '
         "emoji, fără ghilimele; cifrele și sumele exact ca în text;\n"
-        '- "descriere": 2 rânduri scurte. Rândul 1: un cârlig care stârnește curiozitatea sau '
-        "o reacție, fără să dezvăluie finalul; NU un rezumat de tipul «X explică/vorbește despre». "
-        "Rândul 2: o întrebare scurtă pentru comentarii. Natural, ca un om, maxim 2 emoji, fără "
-        "linkuri;\n"
-        '- "hashtaguri": 5-6 hashtag-uri fără diacritice și fără spații, scurte: 2-3 exact despre '
-        "subiect (nume, locuri, branduri din text) și 2-3 teme generale pe care le caută românii"
-        + (f'; OBLIGATORIU și: {" ".join(obligatorii)}' if obligatorii else "") + ";\n"
+        '- "descriere": EXACT 2 rânduri scurte. Rândul 1: un cârlig care stârnește curiozitatea, '
+        "fără să dezvăluie finalul; NU un rezumat de tipul «X explică/vorbește despre». "
+        "Rândul 2: o întrebare scurtă pentru comentarii. Natural, ca un om, maxim 1 emoji, fără "
+        "linkuri și fără hashtaguri;\n"
+        '- "hashtaguri": 3 hashtag-uri fără diacritice și fără spații, scurte, exact despre '
+        "subiectul clipului (nume, locuri, branduri, temă din text); fără #fyp/#viral;\n"
         '- "cuvinte_cheie": până la 6 cuvinte EXACT din text care merită evidențiate.\n'
         f'Titlul videoului sursă (context): {titlu_sursa[:120]}\n'
         + (f"De ce e interesant clipul: {motiv[:160]}\n" if motiv else "")
@@ -494,7 +493,7 @@ def titlu_descriere(text: str, limba: str = "ro", titlu_sursa: str = "", cerinta
     return {
         "titlu": re.sub(r"[\"“”„]", "", r["titlu"]).strip()[:80],
         "descriere": descriere[:300],
-        "hashtaguri": tags[:8],
+        "hashtaguri": tags[:5],
         "cuvinte_cheie": [str(x).strip() for x in (r.get("cuvinte_cheie") or []) if str(x).strip()][:6],
     }
 

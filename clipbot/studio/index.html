@@ -356,6 +356,10 @@
           <input type="text" id="inpCerinta" class="input" placeholder="ex: momentele în care vorbește despre bani, povești emoționante, glume...">
           <div id="bannerAi" style="margin-top:8px;"></div>
         </div>
+        <div class="field" style="grid-column:1/-1;">
+          <label>👤 Persoane din campanie (opțional, pentru titlul hook)</label>
+          <input type="text" id="inpPersoane" class="input" placeholder="ex: Maya, Andrei Pop — titlul folosește un nume doar dacă e aici și se aude în clip sau scrie pe ecran">
+        </div>
         <div class="field">
           <label>Mod Încadrare 9:16</label>
           <select id="selIncadrare">
@@ -683,6 +687,16 @@
       <p class="sub" style="margin-bottom:10px;">AI-ul citește transcrierea, alege momentele cu început și final complet, scrie titlul și descrierea. Pe placa ta de 6 GB folosește automat <strong>Qwen3 4B</strong>; fără AI, botul alege doar pe reguli.</p>
       <div id="statusOllamaBox"></div>
     </div>
+    <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px;">
+      <h3 style="font-size:0.95rem;margin-bottom:6px;">✨ Gemini (Google, gratuit)</h3>
+      <p class="sub" style="margin-bottom:10px;">Alege momentele, le compară cu imagini din clip și scrie titlul hook. Fără cheie sau când se termină limita zilnică, botul folosește AI-ul local de mai sus. Cheia o iei de pe <strong>aistudio.google.com/apikey</strong> și se păstrează doar pe calculatoarele tale (folderul de date), nu pe GitHub.</p>
+      <div id="statusGeminiBox" style="margin-bottom:8px;"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <input id="inpCheieGemini" type="password" autocomplete="off" placeholder="Lipește aici cheia Gemini" style="flex:1;min-width:200px;">
+        <button class="btn btn-primary btn-sm" onclick="salveazaCheieGemini()">💾 Salvează</button>
+        <button class="btn btn-sm" onclick="testeazaGemini()">🔌 Testează</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -741,6 +755,7 @@ async function incarcaSistem() {
            <button class="btn btn-primary btn-sm" style="margin-left:8px;" onclick="instaleazaAiLocal()">⚡ Instalează / Activează ${SYS.llm_recomandat}</button>
          </div>`;
   }
+  afiseazaGemini(SYS.gemini);
   const box = document.getElementById('statusOllamaBox');
   if (SYS.ollama_model) {
     const potrivit = SYS.ollama_model.startsWith(SYS.llm_recomandat.split(':')[0]);
@@ -749,6 +764,38 @@ async function incarcaSistem() {
   } else {
     box.innerHTML = `<button class="btn btn-primary btn-sm" onclick="instaleazaAiLocal()">⚡ Instalează / Activează ${SYS.llm_recomandat} (1-Click)</button>`;
   }
+}
+
+function afiseazaGemini(g, mesaj) {
+  g = g || {};
+  const box = document.getElementById('statusGeminiBox');
+  if (box) {
+    let t = !g.activ ? '⏸️ Oprit din config ([gemini] activ = false).'
+      : !g.are_cheie ? '🔑 Nu e pusă nicio cheie: se folosește AI-ul local.'
+      : `<span class="badge-local">Cheie salvată · ${esc(g.model || '')}</span>`;
+    if (g.problema) t += `<div style="color:var(--warn,#f5a524);margin-top:6px;">⚠️ Ultima rulare: ${esc(g.problema)}; am folosit AI-ul local.</div>`;
+    if (mesaj) t += `<div style="margin-top:6px;">${esc(mesaj)}</div>`;
+    box.innerHTML = t;
+  }
+  const pill = document.getElementById('pillAi');
+  if (pill && g.activ && g.are_cheie) pill.innerHTML = `AI: <strong>Gemini</strong> + ${SYS.ollama_model ? 'Ollama' : 'reguli'}`;
+}
+
+async function salveazaCheieGemini() {
+  const inp = document.getElementById('inpCheieGemini');
+  try {
+    const r = await api('/api/gemini/cheie', 'POST', { cheie: inp.value.trim() });
+    SYS.gemini = r.gemini;
+    afiseazaGemini(r.gemini, 'Salvată. Apasă „Testează” ca să verifici.');
+  } catch (e) { afiseazaGemini(SYS.gemini, e.message); }
+  inp.value = '';
+}
+
+async function testeazaGemini() {
+  afiseazaGemini(SYS.gemini, 'Testez...');
+  const r = await api('/api/gemini/test', 'POST', {});
+  if (r && r.gemini) SYS.gemini = r.gemini;
+  afiseazaGemini(SYS.gemini, r ? r.mesaj : 'Eroare');
 }
 
 function deschideModalWifi() {
@@ -845,6 +892,7 @@ async function pornesteCreare() {
       numar: Number(document.getElementById('inpNumar').value || 5),
       durata: document.getElementById('inpDurata').value.trim(),
       cerinta: document.getElementById('inpCerinta').value.trim(),
+      persoane: document.getElementById('inpPersoane').value.trim(),
       incadrare: document.getElementById('selIncadrare').value,
       limba: document.getElementById('selLimba').value,
       tema: document.getElementById('selTema').value,
@@ -1112,6 +1160,7 @@ function randeazaClipuriProiectActiv() {
               ${mat.url ? '🔗' : '🎞'} ${esc(mat.titlu || mat.url || mat.fisier || 'sursă')}
             </span>
             <input id="moreCer_${i}" class="input" style="width:210px;" value="${escAttr(p.cerinta || '')}" placeholder="🎯 ce momente caut? (opțional)">
+            <input id="morePers_${i}" class="input" style="width:150px;" value="${escAttr((p.persoane || []).join(', '))}" placeholder="👤 persoane (opțional)" title="Numele pe care titlul hook are voie să le folosească">
             <input id="moreNum_${i}" type="number" class="input" value="3" min="1" max="20" style="width:72px;" title="Câte clipuri în plus">
             <button class="btn btn-sm btn-primary" onclick="maiMulteClipuri('${escAttr(p.id)}', ${i})">➕ Încă clipuri</button>
           </div>`).join('')}
@@ -1183,6 +1232,7 @@ function randeazaClipuriProiectActiv() {
           </div>
           ${(c.etichete_wow || []).length ? `<div class="wow-tags">${c.etichete_wow.map(e => `<span>${esc(e)}</span>`).join('')}</div>` : ''}
           ${c.motiv_wow ? `<div class="wow-reason">✨ ${esc(c.motiv_wow)}</div>` : ''}
+          ${aiFluxHtml(c.ai_flux)}
 
           <div class="verdict-bar" id="verdict_${escAttr(p.id)}_${c.numar}">${butoaneVerdict(p.id, c.numar, c.verdict)}</div>
 
@@ -1195,6 +1245,7 @@ function randeazaClipuriProiectActiv() {
                 <button class="btn btn-sm" style="padding:2px 7px;font-size:0.72rem;" onclick="salveazaMetaClip('${escAttr(p.id)}', ${c.numar}, true)" title="Regenerează automat descrierea și hashtagurile">🔄</button>
               </div>
             </div>
+            ${titluHtml(p, c)}
             <textarea id="desc_${escAttr(p.id)}_${c.numar}" class="desc-edit" rows="2">${esc(descText)}</textarea>
             <input id="tags_${escAttr(p.id)}_${c.numar}" class="tags-edit" value="${escAttr(tagsStr)}" placeholder="#hashtag1 #hashtag2">
             <div class="copy-bar">
@@ -1209,8 +1260,8 @@ function randeazaClipuriProiectActiv() {
               ? `<button class="btn btn-sm" disabled title="Sursa acestui clip nu e pe acest calculator (sursele nu se sincronizează). Poți descărca MP4-ul, dar nu îl poți edita aici.">✏️ Sursă lipsă</button>`
               : `<button class="btn btn-sm btn-primary" onclick="deschideEditor('${escAttr(p.id)}', ${c.numar}, '${escAttr(c.url_video)}', '${escAttr(c.url_download)}')">✏️ Subtitrare / Trim</button>`}
             ${(c.sursa_ok === false && c.subtitrari_pe_video !== false && !c.are_curat) ? '' : (c.subtitrari_pe_video === false
-              ? `<button class="btn btn-sm btn-subt" onclick="schimbaSubtitrari('${escAttr(p.id)}', ${c.numar}, true)" title="Arde pe video subtitrările și titlul hook (re-randare de câteva secunde)">💬 Adaugă subtitrări pe video</button>`
-              : `<button class="btn btn-sm" onclick="schimbaSubtitrari('${escAttr(p.id)}', ${c.numar}, false)" title="Video curat, fără subtitrări și titlu (ex. pentru dublaj ElevenLabs)">➖ Scoate subtitrările</button>`)}
+              ? `<button class="btn btn-sm btn-subt" onclick="schimbaSubtitrari('${escAttr(p.id)}', ${c.numar}, true)" title="Arde subtitrările pe video (titlul hook are butonul lui, mai sus)">💬 Adaugă subtitrări pe video</button>`
+              : `<button class="btn btn-sm" onclick="schimbaSubtitrari('${escAttr(p.id)}', ${c.numar}, false)" title="Fără subtitrări pe video (ex. pentru dublaj ElevenLabs); titlul hook rămâne cum l-ai setat">➖ Scoate subtitrările</button>`)}
             <a class="btn btn-sm btn-green" href="${c.url_download}" download>⬇️ MP4 (${c.marime_mb} MB)</a>
             <button class="btn btn-sm btn-danger" onclick="stergeClip('${escAttr(p.id)}', ${c.numar})">🗑</button>
           </div>
@@ -1253,7 +1304,8 @@ async function seteazaVerdict(mid, n, v, eraAles) {
 async function maiMulteClipuri(mid, index) {
   const numar = Number(document.getElementById('moreNum_' + index).value || 3);
   const cerinta = document.getElementById('moreCer_' + index).value.trim();
-  await api('/api/missions/' + encodeURIComponent(mid) + '/more', 'POST', { index, numar, cerinta });
+  const persoane = document.getElementById('morePers_' + index).value.trim();
+  await api('/api/missions/' + encodeURIComponent(mid) + '/more', 'POST', { index, numar, cerinta, persoane });
   verificaJoburi();
 }
 
@@ -1570,6 +1622,49 @@ async function salveazaSiRerandeaza() {
   verificaJoburi();
 }
 
+const NUME_STIL = { provocare: 'provocare', citat: 'citat', martor: 'martor', pov: 'POV', barfa: 'bârfă', local: 'AI local', manual: 'scris de tine', altul: 'altul' };
+
+function titluHtml(p, c) {
+  const id = `${escAttr(p.id)}_${c.numar}`;
+  const variante = c.titlu_variante || [];
+  const actual = (c.titlu_ecran || '').trim();
+  const peVideo = c.titlu_pe_video !== false && !(c.titlu_pe_video === undefined && c.subtitrari_pe_video === false);
+  const lipsaTot = c.sursa_ok === false && !c.are_curat && (c.subtitrari_pe_video !== false || c.titlu_ars);
+  const opt = variante.map((v, k) => `
+    <label style="display:flex;gap:6px;align-items:flex-start;font-size:0.8rem;margin:2px 0;${v.ok === false ? 'opacity:0.55;' : ''}" title="${escAttr(v.ok === false ? 'Respins: ' + (v.motiv || '') : '')}">
+      <input type="radio" name="tit_${id}" value="${k}" ${v.text === actual ? 'checked' : ''} onchange="document.getElementById('titText_${id}').value = this.dataset.t" data-t="${escAttr(v.text)}">
+      <span><span class="badge-local" style="font-size:0.68rem;">${esc(NUME_STIL[v.stil] || v.stil || '')}</span> ${esc(v.text)}${v.ok === false ? ` <em style="color:#f5a524;">(respins: ${esc(v.motiv || 'nu reiese din clip')})</em>` : ''}</span>
+    </label>`).join('');
+  return `
+    <details class="titlu-box" style="margin:6px 0;border:1px solid var(--border);border-radius:8px;padding:6px 8px;" ${actual ? '' : 'open'}>
+      <summary style="cursor:pointer;font-size:0.82rem;">🪝 Titlu pe video: <strong>${actual ? esc(actual) : '— fără titlu —'}</strong>${c.titlu_stil ? ` <span class="sub">(${esc(NUME_STIL[c.titlu_stil] || c.titlu_stil)})</span>` : ''}${peVideo ? '' : ' <span class="sub">· ascuns</span>'}</summary>
+      ${opt || '<div class="sub" style="font-size:0.78rem;">Nicio variantă încă.</div>'}
+      <input id="titText_${id}" class="input" style="width:100%;margin-top:4px;" value="${escAttr(actual)}" placeholder="scrie alt titlu (max 10 cuvinte)">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;align-items:center;">
+        <label style="font-size:0.78rem;"><input type="checkbox" id="titPe_${id}" ${peVideo ? 'checked' : ''}> pe video</label>
+        <button class="btn btn-sm btn-primary" ${lipsaTot ? 'disabled title="Fără sursă și fără copie curată pe acest calculator"' : ''} onclick="aplicaTitlu('${escAttr(p.id)}', ${c.numar})">🎬 Aplică titlul</button>
+        <button class="btn btn-sm" onclick="varianteTitlu('${escAttr(p.id)}', ${c.numar})" title="Gemini scrie alte 5 variante (nu schimbă video-ul până nu apeși Aplică)">🔄 Variante noi</button>
+      </div>
+    </details>`;
+}
+
+async function aplicaTitlu(mid, n) {
+  const id = `${mid}_${n}`;
+  const text = document.getElementById('titText_' + id).value.trim();
+  const radio = document.querySelector(`input[name="tit_${CSS.escape(id)}"]:checked`);
+  const peVideo = document.getElementById('titPe_' + id).checked;
+  try {
+    await api(`/api/missions/${encodeURIComponent(mid)}/clips/${n}/titlu`, 'POST', { text, pe_video: peVideo });
+  } catch (e) { alert(e.message); }
+  verificaJoburi();
+}
+
+async function varianteTitlu(mid, n) {
+  try { await api(`/api/missions/${encodeURIComponent(mid)}/clips/${n}/titlu/variante`, 'POST', {}); }
+  catch (e) { alert(e.message); }
+  verificaJoburi();
+}
+
 async function schimbaSubtitrari(mid, n, peVideo) {
   await api(`/api/missions/${encodeURIComponent(mid)}/clips/${n}/subtitrari`, 'POST', { pe_video: peVideo });
   verificaJoburi();
@@ -1624,6 +1719,17 @@ function copiazaText(txt, toastMsg = '✓ Copiat!') {
     ta.remove();
     arataToast(toastMsg);
   }
+}
+
+function aiFluxHtml(f) {
+  if (!f || !Object.keys(f).length) return '';
+  const nume = { gemini: 'Gemini', local: 'AI local', reguli: 'reguli' };
+  const parti = [];
+  if (f.momente) parti.push(`momente: ${nume[f.momente] || f.momente}`);
+  if (f.clasament) parti.push(`clasament: ${nume[f.clasament] || f.clasament}`);
+  if (f.titlu) parti.push(`titlu: ${nume[f.titlu] || f.titlu}`);
+  const av = (f.avertismente || []).map(a => `<div style="color:#f5a524;">⚠️ ${esc(a)} → am folosit AI-ul local</div>`).join('');
+  return `<div class="sub" style="font-size:0.75rem;margin-top:4px;">🧠 ${parti.join(' · ')}${av}</div>`;
 }
 
 function esc(s) {

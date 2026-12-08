@@ -56,7 +56,9 @@ FRANCIZE = [  # (regex in titlu, hashtaguri)
     (r"\bcs2|counter.?strike\b", ["#cs2"]), (r"\bleague of legends\b", ["#leagueoflegends"]),
 ]
 ICON = {"gaming": "🎮", "sport": "⚽", "business": "🎙️", "general": "🎬"}
-MAX_HASHTAGURI = 8
+MAX_HASHTAGURI = 5      # TikTok accepta cel mult 5 hashtaguri pe postare
+INTREBARI = {"ro": ["Tu ce-ai fi făcut?", "Cine are dreptate aici?", "Voi ce ziceți?"],
+             "en": ["What would you have done?", "Who's right here?", "Thoughts?"]}
 
 
 def _tag(text: str) -> str:
@@ -81,7 +83,7 @@ def _limba(m: dict) -> str:
     return "ro" if lb == "auto" else lb
 
 
-def hashtaguri(text: str, obligatorii: list, m: dict = None) -> list:
+def hashtaguri(text: str, obligatorii: list, m: dict = None, maxim: int = MAX_HASHTAGURI) -> list:
     m = m or {}
     limba = _limba(m)
     tokens = [curat(x) for x in text.split()]
@@ -124,7 +126,7 @@ def hashtaguri(text: str, obligatorii: list, m: dict = None) -> list:
                 rez.append(t)
         return rez
     obligatorii = unice(obligatorii)
-    loc = max(MAX_HASHTAGURI - len(obligatorii) - len(generale), 0)
+    loc = max(maxim - len(obligatorii) - len(generale), 0)
     rest = [t for t in unice(rezultat) if t.lower() not in {x.lower() for x in obligatorii}]
     return unice(obligatorii + rest[:loc] + generale)
 
@@ -134,47 +136,64 @@ def sursa_scurta(titlu: str) -> str:
     return (g.group(1) if g else (titlu or "").split(":")[0]).strip()
 
 
+def alege_hashtaguri(obligatorii, specifice=(), reguli=(), limba: str = "ro") -> list:
+    """Cel mult MAX_HASHTAGURI: intai cele obligatorii din campanie (exact cum le-a scris
+    utilizatorul, chiar daca sunt mai multe decat locurile), apoi cele despre clip (AI), apoi
+    temele din reguli, iar cele generale (#fyp) doar daca mai e loc."""
+    generale = {g.lower() for g in GENERALE.get(limba, []) + ["#fyp", "#viral", "#foryou"]}
+    rez, vazute = [], set()
+
+    def pune(t):
+        cheie = curat(t or "").lower()
+        if t and cheie and cheie not in vazute:
+            vazute.add(cheie)
+            rez.append(t if t.startswith("#") else "#" + t)
+    for t in obligatorii or []:
+        pune(t.strip())
+    for t in list(specifice or []) + [x for x in reguli or [] if x.lower() not in generale] + \
+            [x for x in reguli or [] if x.lower() in generale]:
+        if len(rez) >= MAX_HASHTAGURI:
+            break
+        pune(t)
+    return rez
+
+
+def _doua_randuri(text: str, limba: str, cheie: str) -> list:
+    """[rand de curiozitate, intrebare]: AI-ul local scrie uneori 3 randuri sau fara intrebare."""
+    randuri = [" ".join(r.split()) for r in re.split(r"\n+", text or "") if r.strip()]
+    intrebari = [r for r in randuri if r.endswith("?")]
+    restul = [r for r in randuri if not r.endswith("?")]
+    intrebare = intrebari[-1] if intrebari else ""
+    if not intrebare:
+        lista = INTREBARI.get(limba, INTREBARI["en"])
+        intrebare = lista[sum(map(ord, cheie)) % len(lista)]
+    primul = restul[0] if restul else (intrebari[0] if len(intrebari) > 1 else "")
+    return [r for r in (primul, intrebare) if r]
+
+
 def descriere(cuvinte: list, misiune: dict, titlu_sursa: str = "", meta_ai: dict = None) -> dict:
-    """meta_ai = {descriere, hashtaguri} scrise de LLM-ul local (llm.titlu_descriere): descrierea
-    AI inlocuieste citatul din clip, iar hashtagurile campaniei raman mereu primele."""
+    """Descrierea de postare: 1 rand de curiozitate + 1 intrebare pentru comentarii, apoi cel mult
+    5 hashtaguri (cele obligatorii din campanie primele). meta_ai = {descriere, hashtaguri} scrise
+    de Gemini (descriere_ai) sau de AI-ul local (llm.titlu_descriere). Fara AI: primul rand e
+    citatul de inceput al clipului."""
     limba = _limba(misiune)
     text = " ".join(w["t"] for w in cuvinte)
     hook = prima_fraza(cuvinte)
     cenzura = misiune.get("cenzura", misiune.get("platforma") == "liber")
     if cenzura:
         hook = cenzureaza(hook, limba)
-    tags = hashtaguri(text, misiune.get("hashtaguri") or [], misiune)
+    reguli = hashtaguri(text, [], misiune, maxim=20)
     citat = f"„{hook.rstrip('.')}”" if limba == "ro" else f"“{hook.rstrip('.')}”"
-    if meta_ai and (meta_ai.get("descriere") or "").strip():
-        ai = meta_ai["descriere"].strip()
-        citat = cenzureaza(ai, limba) if cenzura else ai
+    specifice = []
+    corp_ai = ((meta_ai or {}).get("descriere") or "").strip()
+    if corp_ai:
+        corp_ai = cenzureaza(corp_ai, limba) if cenzura else corp_ai
         from ..editor.llm import hashtag_curat
-        obligatorii = list(misiune.get("hashtaguri") or [])
-        # campania (exact cum a cerut-o) + cele AI despre subiect (max 5, fara diacritice) +
-        # temele din reguli si 1-2 generale (#fyp) care inainte cadeau la numaratoare
-        ai = [hashtag_curat(t) for t in meta_ai.get("hashtaguri") or []]
-        generale = [t for t in tags if t.lower() in {g.lower() for g in GENERALE.get(limba, [])}]
-        restul = [t for t in tags if t not in generale]
-        amestec, vazute = [], set()
-        for t in obligatorii + [t for t in ai if t][:5] + restul:
-            if t and curat(t).lower() not in vazute:
-                vazute.add(curat(t).lower())
-                amestec.append(t)
-        loc = MAX_HASHTAGURI - min(len(generale), 2)
-        tags = amestec[:max(loc, len(obligatorii))] + [
-            g for g in generale[:2] if curat(g).lower() not in vazute]
-        tags = tags[:MAX_HASHTAGURI]
-        for t in obligatorii:                   # regula campaniei: hashtagul obligatoriu nu se pierde
-            if t.lower() not in {x.lower() for x in tags}:
-                tags = tags[:MAX_HASHTAGURI - 1] + [t]
-    linii = [citat]
-    if misiune.get("platforma") == "liber":
-        sursa = misiune.get("canal") or sursa_scurta(titlu_sursa)
-        icon = ICON.get(misiune.get("tema"), "🎬")
-    else:
-        sursa, icon = sursa_scurta(titlu_sursa), "🎙️"
-    if sursa:
-        linii.append(f"{icon} {sursa}")
+        specifice = [t for t in (hashtag_curat(x) for x in meta_ai.get("hashtaguri") or []) if t]
+    linii = _doua_randuri(corp_ai, limba, text) if corp_ai else []
+    if len(linii) < 2:                          # fara rand de curiozitate: citatul din clip
+        linii = _doua_randuri(f"{citat}\n" + (linii[-1] if linii else ""), limba, text)
+    tags = alege_hashtaguri(misiune.get("hashtaguri") or [], specifice, reguli, limba)
     corp = "\n".join(linii) + "\n\n" + " ".join(tags)
     return {"descriere": corp, "hook": hook, "hashtaguri": tags,
             "probleme": verifica(corp, misiune)}
@@ -194,6 +213,8 @@ def verifica(corp: str, misiune: dict) -> list:
     motiv = exclus(tokens, _limba(misiune), exclude)
     if motiv:
         probleme.append(f"Cuvânt sensibil ({motiv}) în descriere.")
+    if len(re.findall(r"(?<!\w)#\w+", corp)) > MAX_HASHTAGURI:
+        probleme.append(f"Peste {MAX_HASHTAGURI} hashtaguri (TikTok acceptă cel mult {MAX_HASHTAGURI}).")
     if len(corp) > 2200:
         probleme.append("Descriere prea lungă.")
     return probleme

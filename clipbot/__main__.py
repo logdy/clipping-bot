@@ -42,6 +42,17 @@ def main() -> None:
                    choices=["auto", "split2", "fata", "stream", "intreg"])
     c.add_argument("--fara-filtre", action="store_true",
                    help="nu exclude politica, religia, jocurile de noroc și reclamele")
+    c.add_argument("--persoana", action="append", default=[],
+                   help="nume pe care titlul/descrierea au voie să-l folosească (se poate repeta)")
+    co = sub.add_parser("compara-fluxuri",
+                        help="comparație oarbă: fluxul vechi (fără Gemini) vs nou (Gemini) pe "
+                             "același video, clipuri amestecate A, B, C...")
+    co.add_argument("sursa", nargs="?", help="link sau fișier video")
+    co.add_argument("--clipuri", type=int, default=3, help="câte clipuri din fiecare flux (3)")
+    co.add_argument("--durata", help="durata clipurilor, de ex. 40-120")
+    co.add_argument("--hashtag", action="append", default=[])
+    co.add_argument("--persoana", action="append", default=[])
+    co.add_argument("--reia", help="redeschide o comparație făcută (numele folderului)")
     ca = sub.add_parser("cauta", help="caută pe YouTube și arată linkurile")
     ca.add_argument("text")
     ca.add_argument("-n", type=int, default=8)
@@ -139,6 +150,11 @@ def main() -> None:
             print(f"{k}. {r['titlu']}\n   {r['canal']} | {durata} | "
                   f"{r['vizualizari'] or '?'} vizualizări\n   {r['url']}")
         return
+    if args.cmd == "compara-fluxuri":
+        from . import comparatie
+        comparatie.ruleaza(args.sursa, args.clipuri, args.durata, args.hashtag, args.persoana,
+                           reia=args.reia)
+        return
     if args.cmd == "clip":
         from . import liber
         from .comun import EroareClip
@@ -146,7 +162,8 @@ def main() -> None:
         from .fetcher import download
         try:
             mid, link = liber.pregateste(args.sursa, args.limba, args.tema, args.durata,
-                                         args.hashtag, args.incadrare, args.fara_filtre)
+                                         args.hashtag, args.incadrare, args.fara_filtre,
+                                         persoane=args.persoana)
             raport = proces.fa_clipuri(mid, args.clipuri, link)
         except (EroareClip, download.EroareFetch, ValueError) as e:
             sys.exit(f"Eroare: {e}")

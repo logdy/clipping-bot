@@ -57,7 +57,18 @@ majuscule = true
 culoare_activa = "FFD700"    # galben (RRGGBB)
 cuvinte_cheie = true         # evidentiaza cuvintele-cheie (alese de AI) si cifrele
 culoare_cheie = "00E676"     # verde (RRGGBB)
-titlu_ecran = true           # titlu hook generat de AI in primele secunde (doar cu AI local activ)
+titlu_ecran = true           # false = niciun titlu hook pe video (setarile lui sunt in [titlu])
+
+[titlu]
+# titlul hook de pe video: o imagine separata de subtitrari (emoji color), vizibila de la primul
+# cadru, fara fade; se muta singur de pe fete (si de pe subtitrari, cand sunt arse)
+pe_video = true              # clipurile noi au titlul pe video chiar daca subtitrarile sunt oprite
+durata = 0                   # secunde; 0 = pe tot clipul
+y = 0.20                     # locul preferat, din inaltimea ecranului (0 = sus, 0.20 = 20%)
+marime = 72                  # marimea literelor (px, la 1080x1920)
+contur = 8                   # grosimea conturului negru (px)
+latime_max = 0.86            # cat din latimea ecranului poate ocupa un rand
+font = "Montserrat Black"    # din assets/fonts
 
 [llm]
 activ = true                 # false = mereu doar reguli (fara AI local)
@@ -65,3 +76,13 @@ model = "auto"               # "auto" = qwen3:4b pe 6 GB VRAM; sau "qwen3.5:4b",
 ctx = 8192                   # context (mai mare = mai multa VRAM)
 minute_bucata = 7            # cate minute de transcript citeste LLM-ul dintr-o data
 temperatura = 0.2
+
+[gemini]
+# Gemini API (Google), nivelul gratuit. Cheia: variabila GEMINI_API_KEY sau fisierul
+# gemini_key.txt din folderul de date (se pune din Studio). Fara cheie / la limita atinsa
+# botul merge pe AI-ul local (Ollama) si pe reguli, ca inainte.
+activ = true
+model = "gemini-3.5-flash"           # gratuit, primeste imagini (testat 8 dec 2026: ~6 s)
+model_rezerva = "gemini-3.5-flash-lite"  # cand primul da limita, nu raspunde sau e supraincarcat
+temperatura = 0.4
+timeout = 180

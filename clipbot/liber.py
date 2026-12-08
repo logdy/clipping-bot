@@ -55,8 +55,9 @@ def interval(text: str):
 def pregateste(sursa: str, limba: str = "auto", tema: str = "auto", durata: str = None,
                hashtaguri=(), incadrare: str = "auto", fara_filtre: bool = False,
                glosar=(), stil_subtitrari: dict = None, cenzura: bool = True,
-               cerinta: str = ""):
-    """Creeaza (sau actualizeaza) misiunea pentru sursa. Intoarce (id, link sau None)."""
+               cerinta: str = "", persoane=()):
+    """Creeaza (sau actualizeaza) misiunea pentru sursa. Intoarce (id, link sau None).
+    `persoane` = numele pe care titlul/descrierea au voie sa le foloseasca."""
     sursa = sursa.strip().strip('"').strip()
     dmin, dmax = interval(durata)
     tags = [t if t.startswith("#") else f"#{t}" for t in hashtaguri if t.strip("#")]
@@ -65,7 +66,8 @@ def pregateste(sursa: str, limba: str = "auto", tema: str = "auto", durata: str 
                  limba=limba or "auto", incadrare=incadrare or "auto", cenzura=cenzura,
                  exclude=[] if fara_filtre else list(FILTRE_LIBER),
                  glosar=lista_glosar, stil_subtitrari=stil_subtitrari,
-                 cerinta=(cerinta or "").strip())
+                 cerinta=(cerinta or "").strip(),
+                 persoane=[p.strip() for p in persoane or () if str(p).strip()])
     cale = Path(sursa).expanduser()
     if cale.is_file():
         if cale.suffix.lower() not in download.EXT_VIDEO:

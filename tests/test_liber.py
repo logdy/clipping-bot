@@ -174,12 +174,11 @@ class TestCopywriter(unittest.TestCase):
              "taguri": ["ishowspeed", "gta 6", "speed"]}
         cuv = cuvinte_en("Bro the cops are chasing me, this shit is crazy! We gotta drive.")
         d = sablon.descriere(cuv, m)
-        for tag in ("#gta6", "#ishowspeed", "#gaming", "#fyp"):
+        for tag in ("#gta6", "#ishowspeed", "#gaming"):   # #fyp doar daca mai e loc (max 5)
             self.assertIn(tag, d["hashtaguri"])
         self.assertIn("s***", d["descriere"])
-        self.assertIn("🎮 IShowSpeed", d["descriere"])
         self.assertEqual(d["probleme"], [])
-        self.assertLessEqual(len(d["hashtaguri"]), 8)
+        self.assertLessEqual(len(d["hashtaguri"]), sablon.MAX_HASHTAGURI)
 
     def test_hashtag_obligatoriu_primul(self):
         m = {"platforma": "liber", "limba": "en", "tema": "general", "hashtaguri": ["#campanie"]}

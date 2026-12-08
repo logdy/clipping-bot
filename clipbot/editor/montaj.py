@@ -3,6 +3,7 @@ x264 rapid): fara fisiere .mkv intermediare si fara dubla encodare.
 Suporta modurile: "crop" (1 om), "split2" (50/50 la 2 oameni), "split3" (3 panouri la 3 oameni),
 "stream", "larg" (fara persoane, aproape tot ecranul) si "fit"."""
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -42,6 +43,10 @@ def _filtru(mod: str, x, w: int, h: int, W: int, H: int, fps: float,
             intrare: str = "[0:v]", iesire: str = "[v]", sufix: str = "",
             ascutire: float = 0.0, zoom: float = ZOOM_LARG) -> str:
     final = f"setsar=1,fps={fps},format=yuv420p{iesire}"
+    # format 8 biti planar INAINTE de orice filtru: cu -hwaccel cuda si surse AV1/VP9 10 biti,
+    # cadrele vin ca nv12/p010; un clip „larg” avea in fundalul estompat croma pe jumatate zero
+    # (verde pur in dreapta, gri in stanga) — vezi culori_stricate()
+    intrare = f"{intrare}format=yuv420p,"
     if ascutire > 0 and mod != "fit":   # fit micsoreaza imaginea: nu are ce accentua
         final = f"unsharp=5:5:{ascutire:.2f}:5:5:0," + final
     if mod == "crop":
@@ -224,30 +229,108 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
             # placa video poate fi ocupata pe moment (memorie plina, driver): refacem pe procesor
             print(f"   (randarea pe placa video a esuat, o refac pe procesor: "
                   f"{str(e).splitlines()[-1][:160]})", flush=True)
+            gpu = False
             ruleaza(False)
 
         if not partial.exists():
             raise EroareClip("Randarea nu a produs fișierul.")
+        if culori_stricate(partial, total):
+            if gpu:
+                print("   ⚠️ clipul randat pe placa video are zone verzi stricate (culoare lipsă); "
+                      "îl refac pe procesor...", flush=True)
+                ruleaza(False)
+            if culori_stricate(partial, total):
+                print("   ⚠️ clipul are încă zone verzi stricate: trimite-mi jurnalul și versiunea "
+                      "FFmpeg (ffmpeg -version).", flush=True)
         partial.replace(iesire)
     return round(total, 2)
 
 
+def culori_stricate(cale: Path, durata: float, n: int = 6, prag: float = 0.02) -> bool:
+    """Defectul „fundal verde”: zone in care croma (U si V) e ~0, adica verde pur peste imagine.
+    In video natural U<12 si V<12 deodata practic nu apare (ar fi un verde mai intens decat
+    poate arata camera), deci verificarea nu se declanseaza pe iarba sau pe un green screen.
+    True daca pe cel putin un cadru din `n` peste `prag` din pixeli au croma zero."""
+    W, H = 96, 170
+    for i in range(n):
+        t = max(durata, 0.1) * (i + 0.5) / n
+        try:
+            r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(cale),
+                                "-frames:v", "1", "-vf", f"scale={W}:{H}", "-f", "rawvideo",
+                                "-pix_fmt", "yuv444p", "-"], capture_output=True, timeout=60)
+        except Exception:  # noqa: BLE001
+            return False
+        d = r.stdout
+        if len(d) < 3 * W * H:
+            continue
+        u, v = d[W * H:2 * W * H], d[2 * W * H:3 * W * H]
+        rele = sum(1 for a, b in zip(u, v) if a < 12 and b < 12)
+        if rele > prag * W * H:
+            return True
+    return False
+
+
+def titlu_de_pus(intrare: Path, durata: float, text: str, bucati: list, cfg: dict,
+                 folder: Path, subtitrari_pe_video: bool) -> tuple:
+    """PNG-ul titlului hook si pozitia lui (x, y in pixeli) pe clipul curat 9:16: locul preferat
+    ([titlu] y), mutat doar daca acopera fete sau subtitrarile; textul se micsoreaza doar daca
+    altfel tot acopera o fata (plasare_titlu, adaptat din OpenShorts)."""
+    from . import plasare_titlu, titlu_imagine
+    if not titlu_imagine.asigura_pillow():
+        raise EroareClip("Lipsește Pillow (desenarea titlului). Rulează 1_INSTALEAZA.bat.")
+    t = cfg.get("titlu") or {}
+    W, H = cfg["video"]["latime"], cfg["video"]["inaltime"]
+    kw = {"latime_video": W, "marime": int(t.get("marime", 72)), "contur": int(t.get("contur", 8)),
+          "latime_max": float(t.get("latime_max", 0.86)), "font": t.get("font") or "Montserrat Black"}
+    preferat = float(t.get("y", plasare_titlu.LEGACY_TOP))
+
+    def masoara(scale):
+        w, h = titlu_imagine.deseneaza(text, scale=scale, **kw).size
+        return w / W, h / H
+    fete = plasare_titlu.fete_pe_clip(intrare, durata, W, H)
+    y_sub = pozitie_subtitrare(bucati, cfg) / H
+    benzi = plasare_titlu.benzi_subtitrare(y_sub, subtitrari_pe_video)
+    scale, y, _ = plasare_titlu.best_scale(masoara, fete, benzi, preferred=preferat)
+    png = Path(folder) / "titlu.png"
+    w, h = titlu_imagine.salveaza(text, png, scale=scale, **kw)
+    y = preferat if y is None else y
+    return png, _par((W - w) / 2), _par(min(max(y * H, 0), H - h))
+
+
 def arde_pe_clip(intrare: Path, cuvinte: list, bucati: list, durata: float, iesire: Path,
-                 cfg: dict) -> None:
-    """Arde subtitrarile (si titlul hook) peste un clip deja randat FARA subtitrari. Merge si
-    fara videoul sursa (ex. pe calculatorul unde sursele nu s-au sincronizat)."""
+                 cfg: dict, titlu: str = "", subtitrari_pe_video: bool = True) -> None:
+    """Arde subtitrarile si/sau titlul hook peste un clip deja randat CURAT (fara subtitrari si
+    fara titlu). Merge si fara videoul sursa (ex. pe calculatorul unde sursele nu s-au
+    sincronizat). Titlul e o imagine (emoji color), vizibila de la primul cadru, fara fade,
+    pe tot clipul ([titlu] durata = 0) sau primele N secunde."""
     v = cfg["video"]
     intrare, iesire = Path(intrare).resolve(), Path(iesire).resolve()
+    titlu = (titlu or "").strip()
     with tempfile.TemporaryDirectory(prefix="clipbot_") as t:
         temp = Path(t)
         shutil.copytree(ASSETS / "fonts", temp / "fonts")
-        cfg_sub = {**cfg, "subtitrari": {**cfg["subtitrari"],
-                                         "y": pozitie_subtitrare(bucati, cfg)}}
-        subtitrari.scrie(temp / "subs.ass", cuvinte, durata, cfg_sub)
+        intrari, lant, ultim = ["-i", intrare], [], "[0:v]"
+        if subtitrari_pe_video:
+            cfg_sub = {**cfg, "titlu_ecran": "",
+                       "subtitrari": {**cfg["subtitrari"], "y": pozitie_subtitrare(bucati, cfg)}}
+            subtitrari.scrie(temp / "subs.ass", cuvinte, durata, cfg_sub)
+            lant.append(f"{ultim}ass=subs.ass:fontsdir=fonts[vs]")
+            ultim = "[vs]"
+        if titlu:
+            png, x, y = titlu_de_pus(intrare, durata, titlu, bucati, cfg, temp, subtitrari_pe_video)
+            intrari += ["-loop", "1", "-i", png]
+            cat = float((cfg.get("titlu") or {}).get("durata") or 0)
+            activ = f":enable='lt(t,{cat:.2f})'" if cat > 0 else ""
+            lant.append(f"{ultim}[1:v]overlay={x}:{y}:shortest=1:format=auto{activ}[vt]")
+            ultim = "[vt]"
+        if not lant:
+            shutil.copy2(intrare, iesire)
+            return
+        lant.append(f"{ultim}format=yuv420p[vo]")
         partial = iesire.with_name(iesire.stem + ".partial.mp4")
 
         def ruleaza(cu_gpu: bool):
-            ffmpeg("-y", "-i", intrare, "-vf", "ass=subs.ass:fontsdir=fonts",
+            ffmpeg("-y", *intrari, "-filter_complex", ";".join(lant), "-map", "[vo]", "-map", "0:a?",
                    *hardware.argumente_encodare_video(v, gpu=cu_gpu), "-pix_fmt", "yuv420p",
                    "-c:a", "copy", "-movflags", "+faststart", partial, cwd=temp)
 
@@ -256,5 +339,5 @@ def arde_pe_clip(intrare: Path, cuvinte: list, bucati: list, durata: float, iesi
         except EroareClip:
             ruleaza(False)
         if not partial.exists():
-            raise EroareClip("Nu am putut arde subtitrările pe clip.")
+            raise EroareClip("Nu am putut arde subtitrările / titlul pe clip.")
         partial.replace(iesire)
