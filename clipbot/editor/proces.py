@@ -114,8 +114,9 @@ def _meta_ai(rec: dict, cuvinte: list, m: dict, forteaza: bool = False) -> None:
                 # titlul de ecran il scrie Gemini separat (cu cadre); AI-ul local nu mai porneste
                 rec["meta_ai"] = {"descriere": g["descriere"], "hashtaguri": g["hashtaguri"],
                                   "titlu": "", "cuvinte_cheie": [], "de": "gemini",
-                                  "respins": g["respins"]}
+                                  "respins": g["respins"], "model": g.get("model") or ""}
                 flux["descriere"] = "gemini"
+                flux["descriere_model"] = g.get("model") or ""
                 return
         except gemini.EroareGemini as e:
             mesaj = gemini.MESAJE.get(e.motiv, str(e))
@@ -126,6 +127,7 @@ def _meta_ai(rec: dict, cuvinte: list, m: dict, forteaza: bool = False) -> None:
                             motiv=rec.get("motiv_wow") or "")
     rec["meta_ai"] = r or {}
     flux["descriere"] = "local" if r else "reguli"
+    flux["descriere_model"] = (llm.disponibil(afiseaza=False) or "") if r else ""
     if r:
         titlu = (rec.get("titlu_llm") or r["titlu"] or "").strip()
         if m.get("cenzura", m.get("platforma") == "liber"):
@@ -180,6 +182,8 @@ def _titlu_hook(rec: dict, curat: Path, cuvinte: list, m: dict, cfg: dict,
             else:
                 rec.update(titlu_ecran="", titlu_stil="", titlu_ales_de="gemini")
             flux["titlu"] = "gemini"
+            flux["titlu_model"] = r.get("model") or ""
+            flux["titlu_model_verificare"] = r.get("model_verificare") or ""
             return
         except gemini.EroareGemini as e:
             mesaj = gemini.MESAJE.get(e.motiv, str(e))
@@ -203,6 +207,8 @@ def _titlu_hook(rec: dict, curat: Path, cuvinte: list, m: dict, cfg: dict,
     rec.update(titlu_ecran=local if ok else "", titlu_stil="local" if ok else "",
                titlu_ales_de="local")
     flux["titlu"] = "local" if local else "niciunul"
+    flux["titlu_model"] = (llm.disponibil(afiseaza=False) or "") if local else ""
+    flux.pop("titlu_model_verificare", None)
 
 
 def _aplica_peste_curat(baza: Path, rec: dict, cuvinte: list, m: dict, cfg: dict) -> None:
