@@ -120,13 +120,15 @@ def _nume_proprii(text: str) -> list:
     return rez
 
 
-def verifica(text: str, text_clip: str, persoane=(), etichete=(), nume_folosite=()) -> tuple:
-    """(ok, motiv). Respinge titlul daca nu reiese din clip. Nu depinde de AI."""
+def verifica(text: str, text_clip: str, persoane=(), etichete=(), nume_folosite=(),
+             max_cuvinte: int = MAX_CUVINTE) -> tuple:
+    """(ok, motiv). Respinge titlul daca nu reiese din clip. Nu depinde de AI. Aceeasi verificare
+    (fara limita de 10 cuvinte) se face si pe descrierea de postare."""
     text = " ".join((text or "").split())
     if not text:
         return False, "gol"
-    if len(_cuvinte(text)) > MAX_CUVINTE:
-        return False, f"are peste {MAX_CUVINTE} cuvinte"
+    if len(_cuvinte(text)) > max_cuvinte:
+        return False, f"are peste {max_cuvinte} cuvinte"
     sursa = f"{text_clip} {' '.join(etichete or [])}"
     if _cifre(text) - _cifre(sursa):
         return False, "cifră sau sumă care nu apare în clip"

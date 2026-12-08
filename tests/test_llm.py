@@ -253,7 +253,7 @@ class TestDescriereAi(unittest.TestCase):
         self.assertIn("#masini", tags)
         self.assertNotIn("#mașini", tags)
         self.assertEqual(len([t for t in tags if t.lower() == "#masini"]), 1)
-        self.assertIn("#fyp", tags)                     # generalele nu mai cad la numaratoare
+        self.assertEqual(tags[1:], ["#masini", "#PilotGarage", "#service", "#auto"])  # apoi cele despre clip
         self.assertLessEqual(len(tags), sablon.MAX_HASHTAGURI)
         self.assertIn("Voi ați ști?", d["descriere"])
 

@@ -16,8 +16,8 @@ from .. import store
 from ..comun import EroareClip, config, info_video
 from ..copywriter import sablon
 from ..fetcher import download, scan as scanare
-from . import (aliniere, analiza_wow, cadre, gemini, incadrare, inceput, llm, momente_gemini,
-               montaj, selectie, subtitrari, titlu_hook, transcriere)
+from . import (aliniere, analiza_wow, cadre, descriere_ai, gemini, incadrare, inceput, llm,
+               momente_gemini, montaj, selectie, subtitrari, titlu_hook, transcriere)
 from . import lexicon
 from .lexicon import TOATE_FILTRELE, detecteaza_tema
 
@@ -105,10 +105,27 @@ def _meta_ai(rec: dict, cuvinte: list, m: dict, forteaza: bool = False) -> None:
     if rec.get("meta_ai") and not forteaza:
         return
     text = " ".join(w["t"] for w in cuvinte)
+    flux = rec.setdefault("ai_flux", {})
+    if gemini.disponibil():
+        try:
+            g = descriere_ai.genereaza(text, _limba(m) or "ro", rec.get("motiv_wow") or "",
+                                       m.get("persoane") or [], rec.get("titlu_sursa", ""))
+            if g["descriere"]:
+                # titlul de ecran il scrie Gemini separat (cu cadre); AI-ul local nu mai porneste
+                rec["meta_ai"] = {"descriere": g["descriere"], "hashtaguri": g["hashtaguri"],
+                                  "titlu": "", "cuvinte_cheie": [], "de": "gemini",
+                                  "respins": g["respins"]}
+                flux["descriere"] = "gemini"
+                return
+        except gemini.EroareGemini as e:
+            mesaj = gemini.MESAJE.get(e.motiv, str(e))
+            if mesaj not in flux.setdefault("avertismente", []):
+                flux["avertismente"].append(mesaj)
     r = llm.titlu_descriere(text, _limba(m) or "ro", rec.get("titlu_sursa", ""),
                             m.get("cerinta", ""), m.get("hashtaguri") or [],
                             motiv=rec.get("motiv_wow") or "")
     rec["meta_ai"] = r or {}
+    flux["descriere"] = "local" if r else "reguli"
     if r:
         titlu = (rec.get("titlu_llm") or r["titlu"] or "").strip()
         if m.get("cenzura", m.get("platforma") == "liber"):
@@ -174,6 +191,12 @@ def _titlu_hook(rec: dict, curat: Path, cuvinte: list, m: dict, cfg: dict,
         if gemini.MESAJE["cheie_lipsa"] not in flux.setdefault("avertismente", []):
             flux["avertismente"].append(gemini.MESAJE["cheie_lipsa"])
     local = (rec.get("titlu_ecran") or "").strip()
+    if not local and (rec.get("meta_ai") or {}).get("de") == "gemini":
+        # descrierea a venit de la Gemini (AI-ul local n-a pornit), dar titlul n-a mers: il cerem acum
+        r = llm.titlu_descriere(text, _limba(m) or "ro", rec.get("titlu_sursa", ""),
+                                m.get("cerinta", ""), m.get("hashtaguri") or [],
+                                motiv=rec.get("motiv_wow") or "")
+        local = ((r or {}).get("titlu") or "").strip()
     ok, de_ce = titlu_hook.verifica(local, text, persoane) if local else (False, "")
     rec["titlu_variante"] = ([{"text": local, "stil": "local", "ok": ok, "motiv": de_ce}]
                              if local else [])

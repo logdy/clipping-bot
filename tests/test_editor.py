@@ -80,7 +80,8 @@ class TestEditor(unittest.TestCase):
         self.assertTrue(d["descriere"].startswith("„Dacă vrei să faci bani din imobiliare"))
         self.assertIn("#IulianDemeter", d["hashtaguri"])
         self.assertIn("#imobiliare", d["hashtaguri"])
-        self.assertIn("The News Man Podcast", d["descriere"])
+        # 1 rand de curiozitate (fara AI: citatul) + 1 intrebare, apoi hashtagurile
+        self.assertTrue(d["descriere"].split("\n\n")[0].split("\n")[1].endswith("?"))
         self.assertEqual(d["probleme"], [])
         self.assertTrue(sablon.verifica("vezi www.site.ro", {"hashtaguri": ["#IulianDemeter"]}))
 
