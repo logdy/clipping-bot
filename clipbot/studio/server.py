@@ -345,6 +345,7 @@ def lista_proiecte_cu_clipuri() -> list:
             "durata_max": m.get("durata_max"),
             "hashtaguri": m.get("hashtaguri") or [],
             "cerinta": m.get("cerinta") or "",
+            "persoane": m.get("persoane") or [],
             "glosar": m.get("glosar") or [],
             "cerinte": m.get("cerinte") or [],
             "materiale": m.get("materiale") or [],
@@ -383,6 +384,29 @@ def _adauga_sursa_in_misiune(mid: str, sursa: str) -> str:
         tmp.write_text(json.dumps(date, indent=2, ensure_ascii=False), encoding="utf-8")
         tmp.replace(cale_m)
     return sursa
+
+
+def lista_persoane(valoare) -> list:
+    """"Maya, Andrei Pop" sau ["Maya", ...] -> ["Maya", "Andrei Pop"] (fara dubluri)."""
+    if isinstance(valoare, str):
+        valoare = re.split(r"[,;\n]+", valoare)
+    rez = []
+    for x in valoare or []:
+        x = " ".join(str(x).split())[:60]
+        if x and x.lower() not in [r.lower() for r in rez]:
+            rez.append(x)
+    return rez[:30]
+
+
+def _seteaza_camp(mid: str, cheie: str, valoare) -> None:
+    cale = store.MISIUNI / mid / "mission.json"
+    if not cale.exists():
+        return
+    date = json.loads(cale.read_text(encoding="utf-8"))
+    date[cheie] = valoare
+    tmp = cale.with_suffix(".tmp")
+    tmp.write_text(json.dumps(date, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(cale)
 
 
 def _seteaza_cerinta(mid: str, cerinta: str) -> None:
@@ -666,6 +690,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             glosar = [x.strip() for x in (date.get("glosar") or []) if str(x).strip()]
             stil_sub = date.get("stil_subtitrari") or None
             cerinta = (date.get("cerinta") or "").strip()
+            persoane = lista_persoane(date.get("persoane")) if "persoane" in date else None
 
             def actiune_batch(cb):
                 ultim_mid = target_mid
@@ -696,6 +721,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                     if ultim_mid:
                         if cerinta:
                             _seteaza_cerinta(ultim_mid, cerinta)
+                        if persoane:
+                            _seteaza_camp(ultim_mid, "persoane", persoane)
                         sub_cb(5, f"Adaug sursa: {s_curenta[:55]}...")
                         lnk = _adauga_sursa_in_misiune(ultim_mid, s_curenta)
                         proces.fa_clipuri(ultim_mid, numar=numar, link=lnk, progres_cb=sub_cb)
@@ -708,6 +735,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                             stil_subtitrari=stil_sub, cenzura=cenzura, cerinta=cerinta,
                         )
                         ultim_mid = mid_nou
+                        if persoane:
+                            _seteaza_camp(mid_nou, "persoane", persoane)
                         proces.fa_clipuri(mid_nou, numar=numar, link=lnk, progres_cb=sub_cb)
 
                 return {"mission_id": ultim_mid}
@@ -871,6 +900,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             numar = max(1, min(int(date.get("numar") or 3), 20))
             if "cerinta" in date:
                 _seteaza_cerinta(mid, (date.get("cerinta") or "").strip())
+            if "persoane" in date:
+                _seteaza_camp(mid, "persoane", lista_persoane(date.get("persoane")))
 
             def actiune_more(cb):
                 proces.fa_clipuri(mid, numar=numar, material=mat, progres_cb=cb)
@@ -991,6 +1022,33 @@ class StudioHandler(BaseHTTPRequestHandler):
                 return {"mission_id": mid, "numar": n, "clip": rec_nou}
 
             jid = porneste_job(f"Retranscriere clip_{n:02} ({mid})", actiune_retr)
+            self._json({"job_id": jid})
+            return
+
+        m_tit = re.fullmatch(r"/api/missions/([^/]+)/clips/(\d+)/titlu(/variante)?", cale_url)
+        if m_tit:
+            mid = urllib.parse.unquote(m_tit.group(1))
+            n = int(m_tit.group(2))
+            if m_tit.group(3):
+                def actiune_variante(cb):
+                    cb(30, f"Cer lui Gemini 5 titluri noi pentru clip_{n:02}...")
+                    rec_nou = proces.variante_titlu_noi(mid, n)
+                    cb(100, "Variante noi gata!")
+                    return {"mission_id": mid, "numar": n, "clip": rec_nou}
+                jid = porneste_job(f"Titluri noi clip_{n:02} ({mid})", actiune_variante)
+            else:
+                text = date.get("text")
+                text = None if text is None else str(text)
+                stil = date.get("stil") or None
+                pe_video = date.get("pe_video")
+                pe_video = None if pe_video is None else bool(pe_video)
+
+                def actiune_titlu(cb):
+                    cb(20, f"Pun titlul pe clip_{n:02}.mp4...")
+                    rec_nou = proces.seteaza_titlu(mid, n, text=text, stil=stil, pe_video=pe_video)
+                    cb(100, "Titlu actualizat!")
+                    return {"mission_id": mid, "numar": n, "clip": rec_nou}
+                jid = porneste_job(f"Titlu clip_{n:02} ({mid})", actiune_titlu)
             self._json({"job_id": jid})
             return
 

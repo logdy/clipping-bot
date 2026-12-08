@@ -51,6 +51,7 @@ def test_buton_studio_comuta_si_salveaza(tmp_path, monkeypatch):
 
         def __init__(self, mid):
             self.recs = recs
+            self.out = tmp_path
 
     primite = []
     monkeypatch.setattr(proces, "_Lucru", L)
@@ -93,7 +94,7 @@ def test_fara_sursa_arde_peste_clip_si_scoate_inapoi(tmp_path, monkeypatch):
     monkeypatch.setattr(proces, "_raport", lambda *a: None)
     monkeypatch.setattr(proces, "_finalizeaza", lambda *a: pytest.fail("nu are sursa"))
     monkeypatch.setattr(proces.montaj, "arde_pe_clip",
-                        lambda intrare, cuv, b, d, iesire, cfg: iesire.write_bytes(b"cu subtitrari"))
+                        lambda intrare, cuv, b, d, iesire, cfg, **kw: iesire.write_bytes(b"cu subtitrari"))
     proces.seteaza_subtitrari("m", 3, True)
     assert (out / "clip_03.mp4").read_bytes() == b"cu subtitrari"
     assert (out / "clip_03.curat.mp4").read_bytes() == b"curat"

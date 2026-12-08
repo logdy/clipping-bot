@@ -232,22 +232,67 @@ def randeaza(sursa: Path, bucati: list, cuvinte: list, iesire: Path, cfg: dict,
     return round(total, 2)
 
 
+def titlu_de_pus(intrare: Path, durata: float, text: str, bucati: list, cfg: dict,
+                 folder: Path, subtitrari_pe_video: bool) -> tuple:
+    """PNG-ul titlului hook si pozitia lui (x, y in pixeli) pe clipul curat 9:16: locul preferat
+    ([titlu] y), mutat doar daca acopera fete sau subtitrarile; textul se micsoreaza doar daca
+    altfel tot acopera o fata (plasare_titlu, adaptat din OpenShorts)."""
+    from . import plasare_titlu, titlu_imagine
+    if not titlu_imagine.asigura_pillow():
+        raise EroareClip("Lipsește Pillow (desenarea titlului). Rulează 1_INSTALEAZA.bat.")
+    t = cfg.get("titlu") or {}
+    W, H = cfg["video"]["latime"], cfg["video"]["inaltime"]
+    kw = {"latime_video": W, "marime": int(t.get("marime", 72)), "contur": int(t.get("contur", 8)),
+          "latime_max": float(t.get("latime_max", 0.86)), "font": t.get("font") or "Montserrat Black"}
+    preferat = float(t.get("y", plasare_titlu.LEGACY_TOP))
+
+    def masoara(scale):
+        w, h = titlu_imagine.deseneaza(text, scale=scale, **kw).size
+        return w / W, h / H
+    fete = plasare_titlu.fete_pe_clip(intrare, durata, W, H)
+    y_sub = pozitie_subtitrare(bucati, cfg) / H
+    benzi = plasare_titlu.benzi_subtitrare(y_sub, subtitrari_pe_video)
+    scale, y, _ = plasare_titlu.best_scale(masoara, fete, benzi, preferred=preferat)
+    png = Path(folder) / "titlu.png"
+    w, h = titlu_imagine.salveaza(text, png, scale=scale, **kw)
+    y = preferat if y is None else y
+    return png, _par((W - w) / 2), _par(min(max(y * H, 0), H - h))
+
+
 def arde_pe_clip(intrare: Path, cuvinte: list, bucati: list, durata: float, iesire: Path,
-                 cfg: dict) -> None:
-    """Arde subtitrarile (si titlul hook) peste un clip deja randat FARA subtitrari. Merge si
-    fara videoul sursa (ex. pe calculatorul unde sursele nu s-au sincronizat)."""
+                 cfg: dict, titlu: str = "", subtitrari_pe_video: bool = True) -> None:
+    """Arde subtitrarile si/sau titlul hook peste un clip deja randat CURAT (fara subtitrari si
+    fara titlu). Merge si fara videoul sursa (ex. pe calculatorul unde sursele nu s-au
+    sincronizat). Titlul e o imagine (emoji color), vizibila de la primul cadru, fara fade,
+    pe tot clipul ([titlu] durata = 0) sau primele N secunde."""
     v = cfg["video"]
     intrare, iesire = Path(intrare).resolve(), Path(iesire).resolve()
+    titlu = (titlu or "").strip()
     with tempfile.TemporaryDirectory(prefix="clipbot_") as t:
         temp = Path(t)
         shutil.copytree(ASSETS / "fonts", temp / "fonts")
-        cfg_sub = {**cfg, "subtitrari": {**cfg["subtitrari"],
-                                         "y": pozitie_subtitrare(bucati, cfg)}}
-        subtitrari.scrie(temp / "subs.ass", cuvinte, durata, cfg_sub)
+        intrari, lant, ultim = ["-i", intrare], [], "[0:v]"
+        if subtitrari_pe_video:
+            cfg_sub = {**cfg, "titlu_ecran": "",
+                       "subtitrari": {**cfg["subtitrari"], "y": pozitie_subtitrare(bucati, cfg)}}
+            subtitrari.scrie(temp / "subs.ass", cuvinte, durata, cfg_sub)
+            lant.append(f"{ultim}ass=subs.ass:fontsdir=fonts[vs]")
+            ultim = "[vs]"
+        if titlu:
+            png, x, y = titlu_de_pus(intrare, durata, titlu, bucati, cfg, temp, subtitrari_pe_video)
+            intrari += ["-loop", "1", "-i", png]
+            cat = float((cfg.get("titlu") or {}).get("durata") or 0)
+            activ = f":enable='lt(t,{cat:.2f})'" if cat > 0 else ""
+            lant.append(f"{ultim}[1:v]overlay={x}:{y}:shortest=1:format=auto{activ}[vt]")
+            ultim = "[vt]"
+        if not lant:
+            shutil.copy2(intrare, iesire)
+            return
+        lant.append(f"{ultim}format=yuv420p[vo]")
         partial = iesire.with_name(iesire.stem + ".partial.mp4")
 
         def ruleaza(cu_gpu: bool):
-            ffmpeg("-y", "-i", intrare, "-vf", "ass=subs.ass:fontsdir=fonts",
+            ffmpeg("-y", *intrari, "-filter_complex", ";".join(lant), "-map", "[vo]", "-map", "0:a?",
                    *hardware.argumente_encodare_video(v, gpu=cu_gpu), "-pix_fmt", "yuv420p",
                    "-c:a", "copy", "-movflags", "+faststart", partial, cwd=temp)
 
@@ -256,5 +301,5 @@ def arde_pe_clip(intrare: Path, cuvinte: list, bucati: list, durata: float, iesi
         except EroareClip:
             ruleaza(False)
         if not partial.exists():
-            raise EroareClip("Nu am putut arde subtitrările pe clip.")
+            raise EroareClip("Nu am putut arde subtitrările / titlul pe clip.")
         partial.replace(iesire)

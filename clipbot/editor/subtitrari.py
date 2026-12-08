@@ -107,11 +107,10 @@ def scrie(destinatie: Path, cuvinte: list, durata: float, cfg: dict) -> None:
         "", "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
-    if titlu and durata > 1.0:
-        txt = imparte_titlu(titlu.replace("{", "(").replace("}", ")"))
-        sfarsit_titlu = min(3.8, durata - 0.2)
-        linii.append(f"Dialogue: 1,{_timp(0.12)},{_timp(sfarsit_titlu)},Titlu,,0,0,0,,"
-                     f"{{\\fad(180,260)}}{txt}")
+    # Titlul hook NU mai e in ASS (7 dec 2026): e o imagine separata (emoji color, de la primul
+    # cadru, fara fade, pe tot clipul), pusa de montaj.arde_pe_clip si cand subtitrarile sunt
+    # oprite. `titlu` ramane citit doar pentru compatibilitate.
+    del titlu
     grup = grupuri(cuvinte, c["cuvinte_max"], c["caractere_max"])
     for gi, g in enumerate(grup):
         texte = [curata(w["t"], c["majuscule"]) for w in g]

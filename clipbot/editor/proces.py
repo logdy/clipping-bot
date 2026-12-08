@@ -16,8 +16,8 @@ from .. import store
 from ..comun import EroareClip, config, info_video
 from ..copywriter import sablon
 from ..fetcher import download, scan as scanare
-from . import (aliniere, analiza_wow, gemini, incadrare, inceput, llm, momente_gemini, montaj,
-               selectie, subtitrari, transcriere)
+from . import (aliniere, analiza_wow, cadre, gemini, incadrare, inceput, llm, momente_gemini,
+               montaj, selectie, subtitrari, titlu_hook, transcriere)
 from . import lexicon
 from .lexicon import TOATE_FILTRELE, detecteaza_tema
 
@@ -119,8 +119,91 @@ def _meta_ai(rec: dict, cuvinte: list, m: dict, forteaza: bool = False) -> None:
             rec["cuvinte_cheie"] = r.get("cuvinte_cheie") or []
 
 
+def _titlu_pe_video(rec: dict, cfg: dict) -> bool:
+    """Clipurile noi: [titlu] pe_video (implicit da, si fara subtitrari). Clipurile vechi fara
+    cheie aveau titlul in subtitrari: il pastram doar daca aveau subtitrarile pe video."""
+    if not bool((cfg.get("subtitrari") or {}).get("titlu_ecran", True)):
+        return False
+    if "titlu_pe_video" in rec:
+        return bool(rec["titlu_pe_video"])
+    return bool(rec.get("subtitrari_pe_video", True))
+
+
+def _text_clip(cuvinte: list) -> str:
+    return " ".join(w["t"] for w in cuvinte)
+
+
+def _titlu_hook(rec: dict, curat: Path, cuvinte: list, m: dict, cfg: dict,
+                forteaza: bool = False, nou: bool = False) -> None:
+    """5 variante de titlu (Gemini, cu 4 cadre din clipul curat) + alegerea verificata; fara
+    Gemini, titlul AI-ului local trecut prin aceeasi verificare (titlu_hook.verifica). Se face o
+    singura data pe clip; un titlu ales/scris de utilizator nu se inlocuieste singur."""
+    if "titlu_variante" in rec and not forteaza:
+        return
+    text = _text_clip(cuvinte)
+    if not nou and not forteaza:
+        # clip vechi re-randat: titlul lui ramane (nu-l schimbam pe nesimtite); variante noi
+        # se cer din Studio cu „Variante noi”
+        vechi = (rec.get("titlu_ecran") or "").strip()
+        rec["titlu_variante"] = [{"text": vechi, "stil": rec.get("titlu_stil") or "local",
+                                  "ok": True, "motiv": ""}] if vechi else []
+        return
+    persoane = m.get("persoane") or []
+    flux = rec.setdefault("ai_flux", {})
+    if gemini.disponibil():
+        try:
+            jpg = cadre.jpeguri(curat, cadre.timpi_uniformi(0, rec.get("durata") or 30, 4), 640)
+            r = titlu_hook.genereaza(jpg, text, persoane, _limba(m) or "ro",
+                                     motiv=rec.get("motiv_wow") or "")
+            rec["titlu_variante"] = r["variante"]
+            rec["titlu_etichete"] = r["etichete"]
+            if r["ales"] is not None:
+                ales = r["variante"][r["ales"]]
+                rec.update(titlu_ecran=ales["text"], titlu_stil=ales["stil"], titlu_ales_de="gemini")
+            else:
+                rec.update(titlu_ecran="", titlu_stil="", titlu_ales_de="gemini")
+            flux["titlu"] = "gemini"
+            return
+        except gemini.EroareGemini as e:
+            mesaj = gemini.MESAJE.get(e.motiv, str(e))
+            if mesaj not in flux.setdefault("avertismente", []):
+                flux["avertismente"].append(mesaj)
+    elif gemini.are_cheie() or not gemini.setari().get("activ"):
+        pass
+    else:
+        if gemini.MESAJE["cheie_lipsa"] not in flux.setdefault("avertismente", []):
+            flux["avertismente"].append(gemini.MESAJE["cheie_lipsa"])
+    local = (rec.get("titlu_ecran") or "").strip()
+    ok, de_ce = titlu_hook.verifica(local, text, persoane) if local else (False, "")
+    rec["titlu_variante"] = ([{"text": local, "stil": "local", "ok": ok, "motiv": de_ce}]
+                             if local else [])
+    rec.update(titlu_ecran=local if ok else "", titlu_stil="local" if ok else "",
+               titlu_ales_de="local")
+    flux["titlu"] = "local" if local else "niciunul"
+
+
+def _aplica_peste_curat(baza: Path, rec: dict, cuvinte: list, m: dict, cfg: dict) -> None:
+    """clip_XX.curat.mp4 -> clip_XX.mp4 cu subtitrari si/sau titlul hook. Copia curata ramane
+    (pentru „Scoate subtitrarile”, alt titlu, fara sursa). Fara nimic de pus: clipul = copia."""
+    curat, mp4 = baza.with_suffix(".curat.mp4"), baza.with_suffix(".mp4")
+    pe_sub = bool(rec.get("subtitrari_pe_video", True))
+    titlu = (rec.get("titlu_ecran") or "").strip() if _titlu_pe_video(rec, cfg) else ""
+    if m.get("cenzura", m.get("platforma") == "liber") and titlu:
+        titlu = lexicon.cenzureaza(titlu, _limba(m) or "ro")
+    cfg_r = {**_cfg_randare(cfg, m, rec), "titlu_ecran": "",
+             "cuvinte_cheie": rec.get("cuvinte_cheie") or []}
+    rec["titlu_ars"] = bool(titlu)
+    if not (pe_sub or titlu):
+        shutil.copy2(curat, mp4)
+        return
+    print(f"   pun {'subtitrările' if pe_sub else ''}{' și ' if pe_sub and titlu else ''}"
+          f"{'titlul' if titlu else ''} peste {mp4.name}...", flush=True)
+    montaj.arde_pe_clip(curat, cuvinte, rec["bucati"], rec["durata"], mp4, cfg_r,
+                        titlu=titlu, subtitrari_pe_video=pe_sub)
+
+
 def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict,
-                 regenereaza_meta: bool = False) -> dict:
+                 regenereaza_meta: bool = False, nou: bool = False) -> dict:
     """Randeaza clipul n din inregistrarea salvata (folosita si la refacere / Studio Web)."""
     out = folder / "output"
     sursa = _rezolva_sursa(folder, rec["fisier_sursa"])
@@ -131,23 +214,20 @@ def _finalizeaza(folder: Path, n: int, rec: dict, m: dict, cfg: dict,
     for b in rec["bucati"]:
         bucati.append((b[0], b[1], b[2], b[3]))
     cfg_r = _cfg_randare(cfg, m, rec)
-    llm_cfg = bool((cfg.get("subtitrari") or {}).get("titlu_ecran", True))
     _meta_ai(rec, cuvinte, m, forteaza=regenereaza_meta)
-    cfg_r = {**cfg_r, "titlu_ecran": (rec.get("titlu_ecran") or "") if llm_cfg else "",
-             "cuvinte_cheie": rec.get("cuvinte_cheie") or []}
-    # clipurile vechi (fara cheie) au fost facute cu subtitrari: le pastram asa la re-randare
-    pe_video = bool(rec.get("subtitrari_pe_video", True))
-    cfg_r = {**cfg_r, "subtitrari": {**cfg_r["subtitrari"], "pe_video": pe_video}}
-    # Daca utilizatorul a setat explicit pozitia Y pe acest clip, o respectam chiar si in split2
-    are_y_manual = bool((rec.get("stil_subtitrari") or {}).get("y_manual"))
-    if are_y_manual:
-        y_fix = cfg_r["subtitrari"]["y"]
-        cfg_r = {**cfg_r, "subtitrari": {**cfg_r["subtitrari"], "y": y_fix}}
+    cfg_r = {**cfg_r, "titlu_ecran": "", "cuvinte_cheie": rec.get("cuvinte_cheie") or []}
+    # 1) clipul CURAT (fara subtitrari si fara titlu); subtitrarile si titlul se pun peste el
+    # (montaj.arde_pe_clip), la fel ca pe calculatorul fara sursa. Se scrie intai in .tmp:
+    # daca FFmpeg cade, clipul si copia curata raman cum erau.
+    cfg_baza = {**cfg_r, "subtitrari": {**cfg_r["subtitrari"], "pe_video": False}}
+    tmp = baza.with_suffix(".tmp.mp4")
     print(f"   randez clip_{n:02}.mp4 (Single-Pass)...", flush=True)
-    rec["durata"] = montaj.randeaza(sursa, bucati, cuvinte, baza.with_suffix(".mp4"), cfg_r, info)
-    # copia fara subtitrari (pe calculatorul fara sursa) se sterge DOAR dupa o randare reusita:
-    # daca FFmpeg cade, clipul si copia curata raman cum erau
-    baza.with_suffix(".curat.mp4").unlink(missing_ok=True)
+    rec["durata"] = montaj.randeaza(sursa, bucati, cuvinte, tmp, cfg_baza, info)
+    tmp.replace(baza.with_suffix(".curat.mp4"))
+    # 2) titlul hook (Gemini cu cadre din clipul curat; altfel cel al AI-ului local)
+    _titlu_hook(rec, baza.with_suffix(".curat.mp4"), cuvinte, m, cfg, nou=nou)
+    # 3) subtitrarile si titlul peste clipul curat
+    _aplica_peste_curat(baza, rec, cuvinte, m, cfg)
     subtitrari.srt(baza.with_suffix(".srt"), cuvinte, cfg_r)
     d = sablon.descriere(cuvinte, m, rec.get("titlu_sursa", ""), meta_ai=rec.get("meta_ai"))
     baza.with_suffix(".txt").write_text(d["descriere"] + "\n", encoding="utf-8")
@@ -318,11 +398,13 @@ class _Lucru:
             "lot": self.lot,
             # subtitrari + titlu arse pe video: implicit NU (dublaj ElevenLabs); buton in Studio
             "subtitrari_pe_video": bool((self.cfg.get("subtitrari") or {}).get("pe_video", False)),
+            # titlul hook: imagine separata, implicit pe video chiar si fara subtitrari
+            "titlu_pe_video": bool((self.cfg.get("titlu") or {}).get("pe_video", True)),
             "ai_flux": {**self.ai, "clasament": c.get("ai_clasament") or self.ai.get("clasament")},
             **meta_wow,
             **(extra or {}),
         }
-        self.recs[str(n)] = _finalizeaza(self.folder, n, rec, self.m, self.cfg)
+        self.recs[str(n)] = _finalizeaza(self.folder, n, rec, self.m, self.cfg, nou=True)
         _scrie_json(self.jurnal, self.recs)
         return n
 
@@ -776,31 +858,38 @@ def refa(mid: str, n: int) -> Path:
     return _raport(L.folder, L.recs)
 
 
-def _subtitrari_fara_sursa(L, n: int, rec: dict) -> dict:
-    """Sursa (raw) nu e pe acest calculator (nu se sincronizeaza): subtitrarile se ard direct peste
-    MP4-ul curat. Copia curata (clip_XX.curat.mp4) ramane, ca sa se poata scoate inapoi."""
+def _are_ceva_ars(rec: dict) -> bool:
+    """MP4-ul de acum are subtitrari sau titlu arse? (clipurile vechi: titlul era in subtitrari)"""
+    return bool(rec.get("subtitrari_pe_video", True)) or bool(rec.get("titlu_ars"))
+
+
+def _refa_fara_sursa(L, n: int, rec: dict, vechi: dict) -> dict:
+    """Sursa (raw) nu e pe acest calculator (nu se sincronizeaza): subtitrarile si titlul se pun
+    direct peste copia curata clip_XX.curat.mp4. Daca ea lipseste, dar clipul de acum nu are
+    nimic ars, clipul insusi e copia curata."""
     baza = L.out / f"clip_{n:02}"
     mp4, curat = baza.with_suffix(".mp4"), baza.with_suffix(".curat.mp4")
-    if rec["subtitrari_pe_video"]:
-        if not curat.exists():
-            if L.recs[str(n)].get("subtitrari_pe_video", True):
-                raise EroareClip("Clipul are deja subtitrări pe video.")
-            shutil.copy2(mp4, curat)
-        cuvinte = json.loads(baza.with_suffix(".words.json").read_text(encoding="utf-8-sig"))
-        cfg_r = _cfg_randare(L.cfg, L.m, rec)
-        if not bool((L.cfg.get("subtitrari") or {}).get("titlu_ecran", True)):
-            rec["titlu_ecran"] = ""
-        cfg_r = {**cfg_r, "titlu_ecran": rec.get("titlu_ecran") or "",
-                 "cuvinte_cheie": rec.get("cuvinte_cheie") or []}
-        print(f"   ard subtitrările peste clip_{n:02}.mp4 (sursa nu e pe acest calculator)...",
-              flush=True)
-        montaj.arde_pe_clip(curat, cuvinte, rec["bucati"], rec["durata"], mp4, cfg_r)
-    else:
-        if not curat.exists():
-            raise EroareClip("Ca să scot subtitrările am nevoie de videoul sursă, care nu e pe "
-                             "acest calculator. Fă asta pe calculatorul pe care ai creat clipul.")
-        shutil.copy2(curat, mp4)
+    if not curat.exists():
+        if _are_ceva_ars(vechi):
+            raise EroareClip("Ca să schimb ce e ars pe acest clip am nevoie de videoul sursă, "
+                             "care nu e pe acest calculator. Fă asta pe calculatorul pe care ai "
+                             "creat clipul.")
+        shutil.copy2(mp4, curat)
+    cuvinte = json.loads(baza.with_suffix(".words.json").read_text(encoding="utf-8-sig"))
+    print(f"   refac clip_{n:02}.mp4 peste copia curată (sursa nu e pe acest calculator)...",
+          flush=True)
+    _aplica_peste_curat(baza, rec, cuvinte, L.m, L.cfg)
     return rec
+
+
+def _refa_suprapuneri(L, n: int, rec: dict) -> dict:
+    """Dupa o schimbare de subtitrari/titlu: peste copia curata daca exista (rapid, fara sursa),
+    altfel din sursa (clipurile vechi), altfel peste clipul insusi daca nu are nimic ars."""
+    vechi = L.recs[str(n)]
+    curat = (L.out / f"clip_{n:02}").with_suffix(".curat.mp4")
+    if curat.exists() or not _rezolva_sursa(L.folder, rec.get("fisier_sursa") or "").is_file():
+        return _refa_fara_sursa(L, n, rec, vechi)
+    return _finalizeaza(L.folder, n, rec, L.m, L.cfg)
 
 
 def seteaza_subtitrari(mid: str, n: int, pe_video: bool) -> dict:
@@ -812,13 +901,64 @@ def seteaza_subtitrari(mid: str, n: int, pe_video: bool) -> dict:
         raise EroareClip(f"Nu există clip_{n:02} în misiunea {mid}.")
     rec = dict(L.recs[cheie])
     rec["subtitrari_pe_video"] = bool(pe_video)
-    if _rezolva_sursa(L.folder, rec.get("fisier_sursa") or "").is_file():
-        L.recs[cheie] = _finalizeaza(L.folder, n, rec, L.m, L.cfg)
-    else:
-        L.recs[cheie] = _subtitrari_fara_sursa(L, n, rec)
+    rec.setdefault("titlu_pe_video", _titlu_pe_video(L.recs[cheie], L.cfg))  # nu-l schimbam aici
+    L.recs[cheie] = _refa_suprapuneri(L, n, rec)
     _scrie_json(L.jurnal, L.recs)
     _raport(L.folder, L.recs)
     return L.recs[cheie]
+
+
+def seteaza_titlu(mid: str, n: int, text: str = None, stil: str = None,
+                  pe_video: bool = None) -> dict:
+    """Studio: alege una din variante sau scrie alt titlu, si/sau il pune/scoate de pe video.
+    Re-randeaza peste copia curata (merge si fara sursa). Salveaza textul si stilul folosit."""
+    L = _Lucru(mid)
+    cheie = str(n)
+    if cheie not in L.recs:
+        raise EroareClip(f"Nu există clip_{n:02} în misiunea {mid}.")
+    rec = dict(L.recs[cheie])
+    if text is not None:
+        text = " ".join(str(text).split())[:140]
+        din_variante = next((v for v in rec.get("titlu_variante") or []
+                             if v.get("text", "").strip().lower() == text.lower()), None)
+        rec["titlu_ecran"] = text
+        rec["titlu_stil"] = (stil or (din_variante or {}).get("stil") or "manual") if text else ""
+        rec["titlu_ales_de"] = "varianta" if din_variante else "manual"
+    if pe_video is not None:
+        rec["titlu_pe_video"] = bool(pe_video)
+    else:
+        rec.setdefault("titlu_pe_video", True)
+    L.recs[cheie] = _refa_suprapuneri(L, n, rec)
+    _scrie_json(L.jurnal, L.recs)
+    return L.recs[cheie]
+
+
+def variante_titlu_noi(mid: str, n: int) -> dict:
+    """Studio: alte 5 variante de titlu (Gemini, cu cadre din copia curata a clipului).
+    Nu schimba titlul de pe video; utilizatorul alege apoi una."""
+    L = _Lucru(mid)
+    cheie = str(n)
+    if cheie not in L.recs:
+        raise EroareClip(f"Nu există clip_{n:02} în misiunea {mid}.")
+    rec = dict(L.recs[cheie])
+    baza = L.out / f"clip_{n:02}"
+    curat = baza.with_suffix(".curat.mp4")
+    video = curat if curat.exists() else baza.with_suffix(".mp4")
+    if video == baza.with_suffix(".mp4") and _are_ceva_ars(rec):
+        raise EroareClip("Clipul are deja text ars pe video și nu are copie curată: refă-l o dată "
+                         "din sursă (de ex. Scoate subtitrările) ca să pot citi cadrele.")
+    cuvinte = json.loads(baza.with_suffix(".words.json").read_text(encoding="utf-8-sig"))
+    try:
+        r = titlu_hook.genereaza(cadre.jpeguri(video, cadre.timpi_uniformi(0, rec.get("durata") or 30, 4), 640),
+                                 _text_clip(cuvinte), L.m.get("persoane") or [], _limba(L.m) or "ro",
+                                 motiv=rec.get("motiv_wow") or "")
+    except gemini.EroareGemini as e:
+        raise EroareClip(f"Nu pot cere variante noi: {gemini.MESAJE.get(e.motiv, str(e))}.") from None
+    rec["titlu_variante"] = r["variante"]
+    rec["titlu_etichete"] = r["etichete"]
+    L.recs[cheie] = rec
+    _scrie_json(L.jurnal, L.recs)
+    return rec
 
 
 def marcheaza_corectate(vechi: list, noi: list) -> list:
@@ -898,8 +1038,9 @@ def editeaza_si_refa(mid: str, n: int, cuvinte_noi: list = None,
         bucati = [list(x) for x in montaj.bucati_cu_cadre(iv_unite, plan_nou, origine)]
 
     rec["bucati"] = bucati
-    if titlu_ecran is not None:
+    if titlu_ecran is not None and titlu_ecran.strip() != (rec.get("titlu_ecran") or "").strip():
         rec["titlu_ecran"] = titlu_ecran.strip()      # gol = fara titlu pe ecran
+        rec["titlu_stil"], rec["titlu_ales_de"] = ("manual" if titlu_ecran.strip() else ""), "manual"
     if stil_subtitrari is not None:
         stil_vechi = dict(rec.get("stil_subtitrari") or {})
         stil_vechi.update(stil_subtitrari)

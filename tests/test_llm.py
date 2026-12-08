@@ -212,8 +212,9 @@ class TestTitluSiSubtitrari(unittest.TestCase):
             f = Path(d) / "s.ass"
             subtitrari.scrie(f, cuv, 5.0, cfg)
             ass = f.read_text(encoding="utf-8")
-        self.assertIn(",Titlu,,", ass)
-        self.assertIn("Un titlu bun", ass)
+        # titlul hook e acum o imagine separata (montaj.arde_pe_clip), nu in subtitrari
+        self.assertNotIn(",Titlu,,", ass)
+        self.assertNotIn("Un titlu bun", ass)
         self.assertIn("&H76E600&", ass)                       # verde (BGR) pe cuvantul-cheie
         cfg2 = {**cfg, "titlu_ecran": ""}
         with tempfile.TemporaryDirectory() as d:

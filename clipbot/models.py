@@ -40,6 +40,9 @@ class Misiune:
     glosar: List[str] = field(default_factory=list)
     stil_subtitrari: Optional[dict] = None
     cerinta: str = ""                    # ce momente cauta AI-ul ("momentele despre bani")
+    # numele persoanelor din campanie: titlul hook le poate folosi doar daca reies din text
+    # sau dintr-o eticheta vizibila (nu se recunosc oameni dupa fata)
+    persoane: List[str] = field(default_factory=list)
 
     @property
     def buget_ramas(self) -> Optional[float]:

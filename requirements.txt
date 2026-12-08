@@ -5,3 +5,4 @@ opencv-python-headless>=4.10,<5
 numpy>=1.26,<2.3
 tomli>=2; python_version < "3.11"
 playwright>=1.50
+Pillow>=10
