@@ -237,6 +237,30 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     permisă dacă aceeași relație apare în clip, în orice formă.
   - NETESTAT: momentele Gemini pe o emisiune întreagă, Windows/Segoe emoji, FFmpeg 7/NVENC.
 
+- **Durata și finalul pe subiect (9 dec 2026; „cu 60-200 toate clipurile ies ~70 s și nu se opresc
+  când se termină subiectul”).** Cauze, toate reparate:
+  1. Durata din formular se pierdea: la „Adaugă în proiect existent” (`target_mid`) și la „Încă clipuri”
+     (`/more`) nu se salva în proiect → rămânea cea veche sau implicita din config (25-75).
+     Acum `server._seteaza_durata`; cardul „Încă clipuri” are câmp de durată (`moreDur_`), câmpul din
+     „Creează” se ține minte (`localStorage durataClipuri`), durata greșită dă eroare pe loc.
+     `liber.interval` acceptă „60—200”, „60-200 s”, „60 200”, „60 la 200”, „1-3 min”.
+  2. Campaniile (platforma ≠ liber): `_cfg_selectie` făcea `min(75 din config, max cerut − 3)`. Acum
+     durata cerută înlocuiește implicitele (cu marja ±2/−3).
+  3. Selecția fină prefera clipurile scurte: penalizarea pe întrebări era pe tot clipul (acum pe 45 s)
+     și bonusul pentru momentul AI era IoU (un moment propus de 70 s nu se mai putea lungi). Acum bonusul =
+     0,7 × cât din momentul AI e cuprins + 0,3 × IoU. Test sintetic: vechiul cod 72,8 s, noul 139,5 s (tot subiectul).
+  4. Nimic nu verifica subiectul, doar fraza. `selectie.continuitate_subiect`: rădăcinile (5 litere) cuvintelor
+     de conținut din ~20 s dinainte vs ~20 s de după tăietură (cosinus, fără cuvinte generice `_GENERICE`).
+     ≥ 0,22 = subiectul continuă (penalizare), ≤ 0,08 = se termină odată cu subiectul (bonus), schimbare clară
+     în mijlocul clipului = două subiecte (−6). Granița = minimul local (`continuitate_fraze`, ca TextTiling):
+     o frază înainte de graniță pare și ea „schimbată”. Prompturile AI (Gemini + local) cer finalul la
+     finalul subiectului, nu la minim. Progresul arată la început durata folosită și de unde vine.
+  Pe transcrierea sintetică cu 5 subiecte (`tests/test_durata_subiect.py`) clipurile ies 76–140 s, fiecare
+  terminat la schimbarea subiectului. NETESTAT pe emisiune reală: pragurile 0,22/0,08 sunt alese pe text
+  sintetic; pe conversații reale (subiecte care alunecă) pot cere ajustare. `retentie._loviri` e partea
+  lentă a selecției (regex pe fiecare rădăcină); de optimizat fără să schimbe numărătoarea (rădăcini incluse
+  una în alta se numără de două ori acum).
+
 ## Transcriere (calitatea subtitrărilor)
 - Fin: `large-v3-turbo` pentru toate limbile (`model_alt` în config; codul poate încă alege alt model).
   Transcrierea fină rulează cu `condition_on_previous_text=True` (`[transcriere] conditionare`).

@@ -890,7 +890,7 @@ async function pornesteCreare() {
       target_mission_id: targetMid,
       nume_proiect: numeProiect,
       numar: Number(document.getElementById('inpNumar').value || 5),
-      durata: document.getElementById('inpDurata').value.trim(),
+      durata: (() => { const d = document.getElementById('inpDurata').value.trim(); localStorage.setItem('durataClipuri', d); return d; })(),
       cerinta: document.getElementById('inpCerinta').value.trim(),
       persoane: document.getElementById('inpPersoane').value.trim(),
       incadrare: document.getElementById('selIncadrare').value,
@@ -1112,6 +1112,8 @@ function dataOra(sec) {
 }
 
 // implicit: cele mai bune (WOW) primele; clipurile noi au oricum eticheta NOU
+// durata scrisa ultima data ramane in camp (altfel revenea la 20-55 la fiecare pornire)
+if (localStorage.getItem('durataClipuri')) document.getElementById('inpDurata').value = localStorage.getItem('durataClipuri');
 let ORDINE_CLIPURI = localStorage.getItem('ordineClipuri2') || 'wow';
 function schimbaOrdinea(v) {
   ORDINE_CLIPURI = v;
@@ -1161,6 +1163,7 @@ function randeazaClipuriProiectActiv() {
             </span>
             <input id="moreCer_${i}" class="input" style="width:210px;" value="${escAttr(p.cerinta || '')}" placeholder="🎯 ce momente caut? (opțional)">
             <input id="morePers_${i}" class="input" style="width:150px;" value="${escAttr((p.persoane || []).join(', '))}" placeholder="👤 persoane (opțional)" title="Numele pe care titlul hook are voie să le folosească">
+            <input id="moreDur_${i}" class="input" style="width:86px;" value="${escAttr(p.durata_min && p.durata_max ? p.durata_min + '-' + p.durata_max : '')}" placeholder="⏱ 20-55" title="Durata clipurilor noi, în secunde (ex. 60-200)">
             <input id="moreNum_${i}" type="number" class="input" value="3" min="1" max="20" style="width:72px;" title="Câte clipuri în plus">
             <button class="btn btn-sm btn-primary" onclick="maiMulteClipuri('${escAttr(p.id)}', ${i})">➕ Încă clipuri</button>
           </div>`).join('')}
@@ -1305,7 +1308,10 @@ async function maiMulteClipuri(mid, index) {
   const numar = Number(document.getElementById('moreNum_' + index).value || 3);
   const cerinta = document.getElementById('moreCer_' + index).value.trim();
   const persoane = document.getElementById('morePers_' + index).value.trim();
-  await api('/api/missions/' + encodeURIComponent(mid) + '/more', 'POST', { index, numar, cerinta, persoane });
+  const durata = document.getElementById('moreDur_' + index).value.trim();
+  try {
+    await api('/api/missions/' + encodeURIComponent(mid) + '/more', 'POST', { index, numar, cerinta, persoane, durata });
+  } catch (e) { alert(e.message); return; }
   verificaJoburi();
 }
 

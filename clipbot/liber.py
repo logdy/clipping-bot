@@ -43,13 +43,20 @@ def e_link(text: str) -> bool:
 
 
 def interval(text: str):
-    """"15-45" -> (15, 45)"""
-    if not text:
+    """"15-45" -> (15, 45). Accepta si "60—200", "60 - 200 s", "60-200 sec", "60 200",
+    "60 la 200" si minute: "1-3 min" -> (60, 180)."""
+    if not text or not str(text).strip():
         return None, None
-    m = re.fullmatch(r"\s*(\d+)\s*[-–]\s*(\d+)\s*", text)
-    if not m or int(m.group(1)) >= int(m.group(2)):
+    t = str(text).strip().lower().replace(",", ".")
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:[-–—‒―~/]|la|pana la|până la|\s)\s*"
+                     r"(\d+(?:\.\d+)?)\s*(s|sec|secunde|min|minute)?\.?", t)
+    if not m:
         raise ValueError(f"Durată invalidă: {text} (exemplu: 20-45)")
-    return int(m.group(1)), int(m.group(2))
+    inm = 60 if (m.group(3) or "").startswith("min") else 1
+    a, b = int(round(float(m.group(1)) * inm)), int(round(float(m.group(2)) * inm))
+    if a >= b:
+        raise ValueError(f"Durată invalidă: {text} (exemplu: 20-45)")
+    return a, b
 
 
 def pregateste(sursa: str, limba: str = "auto", tema: str = "auto", durata: str = None,

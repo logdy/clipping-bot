@@ -51,10 +51,14 @@ def _cfg_selectie(cfg: dict, m: dict) -> dict:
     liber = m.get("platforma") == "liber"
     if m.get("tema") == "gaming":
         s["durata_tinta"] = min(s["durata_tinta"], 30)
+    # Durata ceruta inlocuieste valorile implicite din config (nu se intersecteaza cu ele: o
+    # campanie de 60-200 s iesea altfel cu maxim 75 s). La campanii, o mica marja de siguranta.
     if m.get("durata_min"):
-        s["durata_min"] = m["durata_min"] if liber else max(s["durata_min"], m["durata_min"] + 2)
+        s["durata_min"] = m["durata_min"] if liber else m["durata_min"] + 2
     if m.get("durata_max"):
-        s["durata_max"] = m["durata_max"] if liber else min(s["durata_max"], m["durata_max"] - 3)
+        s["durata_max"] = m["durata_max"] if liber else m["durata_max"] - 3
+    if s["durata_max"] < s["durata_min"] + 10:
+        s["durata_max"] = s["durata_min"] + max(10, s["durata_min"])
     if m.get("durata_min") or m.get("durata_max"):
         # Interval cerut de utilizator: tinta = mijlocul lui (nu valoarea implicita din config),
         # iar lungimea o decide ideea, nu o tinta fixa.
@@ -856,6 +860,10 @@ def fa_clipuri(mid: str, numar: int = None, link: str = None, progres_cb=None,
     `material` = {"url": ...} sau {"fisier": ...} alege exact sursa din proiect."""
     L = _Lucru(mid, progres_cb=progres_cb)
     numar = numar or L.scfg["clipuri"]
+    sursa_durata = ("cerută de tine" if L.scfg.get("interval_utilizator")
+                    else "implicită din config/editor.toml")
+    L.progres(2, f"Durată clipuri: {int(L.scfg['durata_min'])}-{int(L.scfg['durata_max'])} s "
+                 f"({sursa_durata}); lungimea exactă o dă subiectul.")
     mat = material if material and (material.get("url") or material.get("fisier")) \
         else _material(L.m, link)
     facute = mod_rapid(L, mat["url"], mat.get("titlu", ""), numar) if mat.get("url") else -1

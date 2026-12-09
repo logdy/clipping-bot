@@ -93,8 +93,81 @@ def _gap(cuvinte: list, fr: list, x: int, y: int) -> float:
     return cuvinte[fr[y][0]]["s"] - cuvinte[fr[x][1]]["e"]
 
 
+SUBIECT_S = 20.0        # s de vorbire comparate de o parte si de alta a taieturii
+SUBIECT_CONTINUA = 0.22  # asemanare >= => acelasi subiect continua dupa taietura
+SUBIECT_SCHIMBAT = 0.08  # asemanare <= => dupa taietura incepe altceva
+# cuvinte lungi, dar fara subiect (nu spun DESPRE CE se vorbeste)
+_GENERICE = {
+    "pentru", "foarte", "atunci", "despre", "trebuie", "adica", "acuma", "fiindca", "deoarece",
+    "inainte", "dupaia", "dupaaia", "nimic", "nimeni", "fiecare", "cineva", "ceva", "toata",
+    "toate", "totul", "tuturor", "aceasta", "acesta", "acestea", "aceste", "acela", "aceea",
+    "acolo", "aicea", "altfel", "oricum", "probabil", "practic", "efectiv", "serios", "sincer",
+    "chiar", "numai", "decat", "pentr", "putem", "poate", "putea", "trebui", "vreau", "vrea",
+    "stiam", "stiu", "spune", "spus", "zice", "zis", "facut", "face", "fost", "avut", "eram",
+    "erau", "suntem", "sunteti", "avem", "aveti", "dumneavoastra", "nostru", "noastra", "vostru",
+    "because", "about", "there", "their", "would", "could", "should", "really", "think",
+    "something", "people", "thing", "things", "going", "right",
+}
+
+
+def _radacini(cuvinte: list, i: int, j: int, lex: dict) -> dict:
+    """Radacinile (5 litere) cuvintelor de continut din cuvinte[i..j], cu frecventa."""
+    rez = {}
+    for w in cuvinte[max(i, 0):j + 1]:
+        t = fara_diacritice(_curat(w["t"]))
+        if len(t) < 5 or t in _GENERICE or t[:5] in _GENERICE:
+            continue
+        if _potrivire(t, lex["umplutura"]) or _potrivire(t, lex["conectori"]):
+            continue
+        rez[t[:5]] = rez.get(t[:5], 0) + 1
+    return rez
+
+
+def _asemanare(x: dict, y: dict):
+    """Cosinus intre doua pungi de radacini; None daca una are prea putin continut."""
+    if sum(x.values()) < 4 or sum(y.values()) < 4:
+        return None
+    comun = sum(x[k] * y[k] for k in x.keys() & y.keys())
+    norma = (sum(v * v for v in x.values()) * sum(v * v for v in y.values())) ** 0.5
+    return comun / norma if norma else 0.0
+
+
+def continuitate_fraze(cuvinte: list, fr: list, lex: dict, aproape: float = 12.0) -> list:
+    """continuitate_subiect la finalul fiecarei fraze (calculat o data pentru toate ferestrele).
+    Granita dintre subiecte e minimul local (ca la TextTiling): cu o fraza inainte de ea,
+    fereastra de dupa cuprinde deja mult din subiectul urmator si pare si ea "schimbata".
+    Daca la cel mult `aproape` secunde mai incolo e un punct clar mai jos, subiectul curent
+    inca nu s-a terminat: valoarea urca la pragul de "continua"."""
+    brut = [continuitate_subiect(cuvinte, cuvinte[fr[k][1]]["e"], lex) if k + 1 < len(fr) else None
+            for k in range(len(fr))]
+    rez = list(brut)
+    for k, v in enumerate(brut):
+        if v is None:
+            continue
+        t = cuvinte[fr[k][1]]["e"]
+        for j in range(k + 1, len(fr)):
+            if cuvinte[fr[j][1]]["e"] - t > aproape:
+                break
+            if brut[j] is not None and brut[j] <= SUBIECT_SCHIMBAT and brut[j] < v - 0.03:
+                rez[k] = max(v, SUBIECT_CONTINUA)
+                break
+    return rez
+
+
+def continuitate_subiect(cuvinte: list, t: float, lex: dict, sec: float = SUBIECT_S):
+    """Cat de mult vorbirea de dupa momentul t continua subiectul de dinainte (0..1, None daca
+    nu e destul text de o parte sau de alta). Cuvintele de continut repetate (nume, lucruri,
+    actiuni) arata ca se vorbeste in continuare despre acelasi lucru."""
+    inainte = [k for k, w in enumerate(cuvinte) if t - sec <= w["s"] and w["e"] <= t + 0.05]
+    dupa = [k for k, w in enumerate(cuvinte) if w["s"] >= t - 0.05 and w["e"] <= t + sec]
+    if not inainte or not dupa:
+        return None
+    return _asemanare(_radacini(cuvinte, inainte[0], inainte[-1], lex),
+                      _radacini(cuvinte, dupa[0], dupa[-1], lex))
+
+
 def calitate_margini(cuvinte: list, fr: list, a: int, b: int, lex: dict,
-                     serie_audio: list = None) -> tuple:
+                     serie_audio: list = None, cont: list = None) -> tuple:
     """Cat de 'curat' incepe si se termina fereastra de fraze fr[a..b]: (puncte, motive).
     Penalizeaza taierea in mijlocul unui gand (urmatoarea fraza continua ideea), pornirea
     din mijlocul unui gand si finalul pus exact pe varful emotional (fara rezolvare/reactie).
@@ -124,6 +197,32 @@ def calitate_margini(cuvinte: list, fr: list, a: int, b: int, lex: dict,
         prima_minuscula = cuvinte[fr[a][0]]["t"][:1].islower()
         if not FINAL_FRAZA.search(precedent) and (gap < 0.9 or (prima_minuscula and gap < 2.5)):
             puncte -= 10                      # incepe din mijlocul unui gand
+
+    # Subiectul: clipul se termina cand se termina discutia despre ceva, nu doar fraza.
+    # Daca dupa taietura se vorbeste in continuare despre acelasi lucru, ideea e taiata.
+    if cont is None:
+        cont = {k: continuitate_subiect(cuvinte, cuvinte[fr[k][1]]["e"], lex)
+                for k in {a - 1, b} if 0 <= k < len(fr) - 1}
+    if b + 1 < len(fr):
+        sim = cont[b]
+        if sim is not None and sim >= SUBIECT_CONTINUA:
+            puncte -= 4 + 10 * min(sim - SUBIECT_CONTINUA, 0.4)
+            motive_taiat = "subiectul continuă după final"
+            if motive_taiat not in motive:
+                motive.append(motive_taiat)
+        elif sim is not None and sim <= SUBIECT_SCHIMBAT:
+            puncte += 4
+            motive.append("se termină odată cu subiectul")
+    if a > 0:
+        sim = cont[a - 1]
+        if sim is not None and sim >= SUBIECT_CONTINUA + 0.1:
+            puncte -= 3                       # porneste in mijlocul unei discutii
+    # o singura idee: daca in mijlocul clipului se trece clar la alt subiect, sunt doua clipuri
+    if isinstance(cont, list):
+        interior = [cont[k] for k in range(a, b) if cont[k] is not None]
+        if interior and min(interior) <= SUBIECT_SCHIMBAT:
+            puncte -= 6
+            motive.append("schimbă subiectul pe parcurs")
 
     if serie_audio:
         t0, t1 = cuvinte[fr[a][0]]["s"], cuvinte[fr[b][1]]["e"]
@@ -161,7 +260,7 @@ def profunzime(tokens: list, lex: dict) -> float:
 
 def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
               serie_audio: list = None, serie_vizual: list = None,
-              caldura: float = None):
+              caldura: float = None, cont: list = None):
     """Scor multimodal pentru fereastra de fraze fr[a..b]; None daca e exclusa."""
     limba, lex, tema = _lex(cfg)
     pr = profil(cfg)
@@ -185,7 +284,8 @@ def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
     scor_baza -= 8 if prima and _potrivire(prima[0], lex["conectori"]) else 0
     incepe_cu_intrebare = texte_fraze[0].rstrip().endswith("?") and len(prima) >= 4
     scor_baza += 7 if incepe_cu_intrebare else 0
-    scor_baza -= pr["penal_intrebare"] * (intrebari - incepe_cu_intrebare)
+    # pe 45 s de clip, ca un clip lung (cu mai multe replici) sa nu piarda doar pentru ca e lung
+    scor_baza -= pr["penal_intrebare"] * (intrebari - incepe_cu_intrebare) * min(45 / max(durata, 1), 1)
     scor_baza -= 4 if not re.search(r"[.!]$", texte_fraze[-1].strip()) else 0
     scor_baza += pr["exclamatie"] * min(sum(w["t"].endswith("!") for w in bucata), 3)
     schimbari = sum(1 for w in bucata[1:] if w.get("v"))
@@ -218,7 +318,7 @@ def evalueaza(cuvinte: list, fr: list, a: int, b: int, cfg: dict,
     cand["scor_wow"] = int(round(min(max(cand["scor_wow"] + scor_baza * 0.6, 10), 99)))
 
     # Context si profunzime: clipul trebuie sa inceapa si sa se termine pe o idee completa
-    q, motive_q = calitate_margini(cuvinte, fr, a, b, lex, serie_audio)
+    q, motive_q = calitate_margini(cuvinte, fr, a, b, lex, serie_audio, cont)
     adanc = profunzime(tokens, lex)
     if adanc >= 0.55:
         q += 5 * adanc
@@ -247,6 +347,7 @@ def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=0, sari_fin
         return []
     fr = fraze(cuvinte)
     sfarsit = cuvinte[-1]["e"]
+    cont = continuitate_fraze(cuvinte, fr, _lex(cfg)[1])
     candidati = []
     for a in range(1 if fara_margini else 0, len(fr)):
         if cuvinte[fr[a][0]]["s"] < sari_inceput:
@@ -259,13 +360,17 @@ def alege(cuvinte: list, cfg: dict, n: int, ocupate=(), sari_inceput=0, sari_fin
                 break
             if d >= cfg["durata_min"]:
                 c = evalueaza(cuvinte, fr, a, b, cfg,
-                              serie_audio=serie_audio, serie_vizual=serie_vizual)
+                              serie_audio=serie_audio, serie_vizual=serie_vizual, cont=cont)
                 if c:
                     if preferat:
                         iou = _iou((c["start"], c["end"]), preferat)
-                        c["scor"] = round(c["scor"] + 16 * iou, 2)
-                        c["scor_wow"] = int(min(c["scor_wow"] + 12 * iou, 99))
-                        c["ajustare_wow"] = round(c.get("ajustare_wow", 0) + 12 * iou, 1)
+                        # Conteaza cat din momentul AI e cuprins, nu sa aiba exact lungimea lui:
+                        # altfel un moment propus scurt (70 s) nu se mai putea lungi pana la
+                        # finalul subiectului, desi utilizatorul a cerut 60-200 s.
+                        potrivire = 0.7 * _acoperire(preferat, (c["start"], c["end"])) + 0.3 * iou
+                        c["scor"] = round(c["scor"] + 16 * potrivire, 2)
+                        c["scor_wow"] = int(min(c["scor_wow"] + 12 * potrivire, 99))
+                        c["ajustare_wow"] = round(c.get("ajustare_wow", 0) + 12 * potrivire, 1)
                         c["iou_llm"] = round(iou, 2)
                     candidati.append(c)
     if preferat:
@@ -314,6 +419,12 @@ def alte_taieturi(c: dict, candidati: list, ocupate, k: int) -> list:
         vazute.append((x["start"], x["end"]))
         rez.append(x)
     return rez
+
+
+def _acoperire(a: tuple, b: tuple) -> float:
+    """Ce parte din intervalul a e cuprinsa in b (0..1)."""
+    inter = max(0.0, min(a[1], b[1]) - max(a[0], b[0]))
+    return inter / (a[1] - a[0]) if a[1] > a[0] else 0.0
 
 
 def _iou(a: tuple, b: tuple) -> float:
@@ -504,7 +615,7 @@ def _sectiuni_din_llm(scan: dict, momente: list, n: int, ocupate, cfg: dict,
     LLM (Hook/Flux/Valoare) cu prosodia vocii si dinamica vizuala masurate pe sunet si imagine."""
     durata = scan["durata"]
     if margine is None:
-        margine = max(24, 0.25 * cfg.get("durata_max", 75))
+        margine = max(24, 0.3 * cfg.get("durata_max", 75))
     energie, vizual = scan.get("energie") or [], scan.get("vizual") or []
     heat = scan.get("heatmap") or []
     sectiuni = []

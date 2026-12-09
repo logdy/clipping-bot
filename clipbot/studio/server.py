@@ -409,6 +409,15 @@ def _seteaza_camp(mid: str, cheie: str, valoare) -> None:
     tmp.replace(cale)
 
 
+def _seteaza_durata(mid: str, durata) -> None:
+    """Salveaza in proiect durata ceruta in Studio ("60-200"): fara ea, un proiect existent
+    ramanea cu durata veche (sau cea implicita din config, 25-75 s) la clipurile noi."""
+    dmin, dmax = liber.interval(durata)
+    if dmin and dmax:
+        _seteaza_camp(mid, "durata_min", dmin)
+        _seteaza_camp(mid, "durata_max", dmax)
+
+
 def _seteaza_cerinta(mid: str, cerinta: str) -> None:
     """Salveaza in proiect ce momente cauta AI-ul (se aplica la urmatoarele clipuri)."""
     cale = store.MISIUNI / mid / "mission.json"
@@ -681,6 +690,11 @@ class StudioHandler(BaseHTTPRequestHandler):
             nume_proiect = (date.get("nume_proiect") or "").strip() or None
             numar = int(date.get("numar") or 3)
             durata = (date.get("durata") or "").strip() or None
+            try:
+                liber.interval(durata)
+            except ValueError as e:
+                self._json({"eroare": str(e)}, 400)
+                return
             limba = date.get("limba") or "auto"
             tema = date.get("tema") or "auto"
             incadrare_mod = date.get("incadrare") or "auto"
@@ -719,6 +733,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                         cb(min(99, b + int(p * sc)), pref + msg)
 
                     if ultim_mid:
+                        if durata:
+                            _seteaza_durata(ultim_mid, durata)
                         if cerinta:
                             _seteaza_cerinta(ultim_mid, cerinta)
                         if persoane:
@@ -898,6 +914,13 @@ class StudioHandler(BaseHTTPRequestHandler):
                 return
             mat = materiale[idx]
             numar = max(1, min(int(date.get("numar") or 3), 20))
+            if (date.get("durata") or "").strip():
+                try:
+                    liber.interval(date["durata"])
+                except ValueError as e:
+                    self._json({"eroare": str(e)}, 400)
+                    return
+                _seteaza_durata(mid, date["durata"])
             if "cerinta" in date:
                 _seteaza_cerinta(mid, (date.get("cerinta") or "").strip())
             if "persoane" in date:
