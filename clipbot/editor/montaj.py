@@ -280,7 +280,7 @@ def titlu_de_pus(intrare: Path, durata: float, text: str, bucati: list, cfg: dic
         raise EroareClip("Lipsește Pillow (desenarea titlului). Rulează 1_INSTALEAZA.bat.")
     t = cfg.get("titlu") or {}
     W, H = cfg["video"]["latime"], cfg["video"]["inaltime"]
-    kw = {"latime_video": W, "marime": int(t.get("marime", 72)), "contur": int(t.get("contur", 8)),
+    kw = {"latime_video": W, "marime": int(t.get("marime", 38)), "contur": int(t.get("contur", 5)),
           "latime_max": float(t.get("latime_max", 0.86)), "font": t.get("font") or "Montserrat Black"}
     preferat = float(t.get("y", plasare_titlu.LEGACY_TOP))
 

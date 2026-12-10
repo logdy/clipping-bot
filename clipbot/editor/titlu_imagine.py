@@ -185,8 +185,8 @@ def randuri(text: str, latime_max: float, masoara) -> list:
     return cuvinte
 
 
-def deseneaza(text: str, latime_video: int = 1080, marime: int = 72, scale: float = 1.0,
-              latime_max: float = 0.86, contur: int = 8, font: str = "Montserrat Black"):
+def deseneaza(text: str, latime_video: int = 1080, marime: int = 38, scale: float = 1.0,
+              latime_max: float = 0.86, contur: int = 5, font: str = "Montserrat Black"):
     """PIL.Image RGBA cu titlul (text alb, contur negru, centrat). Nu forteaza majuscule."""
     from PIL import Image, ImageDraw, ImageFont
     fnt = ImageFont.truetype(str(cale_font(font)), max(int(marime * scale), 12))

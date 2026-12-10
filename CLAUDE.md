@@ -197,7 +197,8 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
     Fără Gemini: titlul AI-ului local trecut prin aceeași verificare. Pe video: PNG (`titlu_imagine.py`,
     alb cu contur, fără majuscule forțate), de la primul cadru, fără fade, implicit tot clipul
     (`[titlu] durata = 0`), la ~20% sus mutat ca să nu acopere fețe (și în split2/split3) sau
-    subtitrările (`plasare_titlu.py`, fețe YuNet pe clipul deja încadrat).
+    subtitrările (`plasare_titlu.py`, fețe YuNet pe clipul deja încadrat). Mărime `[titlu] marime = 38`
+    (10 dec 2026: 72 era prea mare, ocupa prea mult din video; utilizatorul a cerut „cam la jumate”).
   - Randarea: întâi `clip_XX.curat.mp4` (fără nimic ars), apoi subtitrări și/sau titlu peste el
     (`_aplica_peste_curat`). Copia curată rămâne: titlu schimbat/„Scoate subtitrările” merg și fără
     sursă. Pe card: variantele (și cele respinse, cu motivul), alt titlu scris de mână, „Variante noi”.

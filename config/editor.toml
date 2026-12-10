@@ -65,8 +65,8 @@ titlu_ecran = true           # false = niciun titlu hook pe video (setarile lui 
 pe_video = true              # clipurile noi au titlul pe video chiar daca subtitrarile sunt oprite
 durata = 0                   # secunde; 0 = pe tot clipul
 y = 0.20                     # locul preferat, din inaltimea ecranului (0 = sus, 0.20 = 20%)
-marime = 72                  # marimea literelor (px, la 1080x1920)
-contur = 8                   # grosimea conturului negru (px)
+marime = 38                  # marimea literelor (px, la 1080x1920); 10 dec 2026: era 72, prea mare
+contur = 5                   # grosimea conturului negru (px)
 latime_max = 0.86            # cat din latimea ecranului poate ocupa un rand
 font = "Montserrat Black"    # din assets/fonts
 
