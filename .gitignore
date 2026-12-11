@@ -8,3 +8,7 @@ stare_instalare.json
 *.bak
 postare runda 2/
 modele/
+
+# produsul web: datele site-ului și ale nodului de procesare (conturi, plăți, clipuri)
+data_web/
+data_nod/

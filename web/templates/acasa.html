@@ -1,0 +1,143 @@
+{% extends "baza.html" %}
+{% block continut %}
+<section class="erou">
+  <div class="cadru">
+    <div class="erou-text">
+      <h1>Din episodul de o oră, clipuri verticale gata de postat</h1>
+      <p>Lipești linkul sau încarci fișierul. AuraClipping găsește momentele cu cârlig, le încadrează pe 9:16 și pune subtitrări în română cu diacritice, titlu pe ecran și descriere cu hashtaguri.</p>
+      <div class="erou-form">
+        {% if u %}
+          <a class="btn btn-principal" href="/panou">Fă clipuri dintr-un video</a>
+          <p class="mic">Ai {{ sold.total }} min în cont.</p>
+        {% else %}
+          {% with id_form="erou", eticheta_email="Începe cu emailul tău", text_buton="Încearcă gratuit", urm="/panou" %}{% include "_intrare.html" %}{% endwith %}
+          <p class="mic">Primele {{ minute_gratuite }} de minute de video sunt gratuite. Fără card.</p>
+        {% endif %}
+      </div>
+    </div>
+    <figure class="taietura" aria-labelledby="leg-taietura">
+      <div class="episod-meta"><span>Episod de podcast</span><span>58 min 12 s</span></div>
+      <div class="cronologie" aria-hidden="true">
+        <svg viewBox="0 0 960 54" preserveAspectRatio="none">{% for h in unda %}<rect x="{{ loop.index0 * 10 + 2 }}" y="{{ (54 - h) / 2 }}" width="6" height="{{ h }}" rx="2" fill="#56616d"/>{% endfor %}</svg>
+        {% for a, b in segmente_demo %}<span class="segment segment-{{ loop.index }}"></span>{% endfor %}
+      </div>
+      <div class="repere" aria-hidden="true"><span>0:00</span><span>15:00</span><span>30:00</span><span>45:00</span><span>58:12</span></div>
+      <div class="cadre">
+        <figure>
+          <div class="telefon" aria-hidden="true">
+            <span class="eticheta">0:48</span>
+            <span class="hook">A plecat din corporație la 26 de ani</span>
+            <span class="persoane persoane-1"><span></span></span>
+            <span class="sub">nu știam <b>ce</b> fac</span>
+          </div>
+          <figcaption>o persoană, cadru pe față</figcaption>
+        </figure>
+        <figure>
+          <div class="telefon" aria-hidden="true">
+            <span class="eticheta">1:12</span>
+            <span class="hook">Cât a costat de fapt prima mașină</span>
+            <span class="persoane persoane-2"><span></span><span></span></span>
+            <span class="sub">și atunci mi-a <b>zis</b></span>
+          </div>
+          <figcaption>două persoane, ecran împărțit</figcaption>
+        </figure>
+        <figure>
+          <div class="telefon" aria-hidden="true">
+            <span class="eticheta">0:36</span>
+            <span class="hook">Reacția lui când a aflat prețul</span>
+            <span class="persoane persoane-3"><span></span><span></span><span></span></span>
+            <span class="sub"><b>serios</b> acum?</span>
+          </div>
+          <figcaption>trei persoane, trei panouri</figcaption>
+        </figure>
+      </div>
+      <figcaption id="leg-taietura" class="legenda-taietura">Schemă: din episod sunt tăiate momentele marcate cu galben, fiecare devine un clip vertical cu titlu și subtitrări.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sectiune sectiune-slaba" aria-labelledby="t-pasi">
+  <div class="cadru doua">
+    <div>
+      <h2 id="t-pasi">Cum merge</h2>
+      <p>Nu montezi nimic. Verifici clipurile, le descarci și le postezi.</p>
+    </div>
+    <ol class="pasi">
+      <li><h3>Lipești linkul sau încarci fișierul</h3><p>YouTube, TikTok, Instagram, Twitch, Kick, X, Facebook sau un fișier mp4, mov, mkv de până la {{ setari.upload_max_gb|int }} GB.</p></li>
+      <li><h3>Alegem momentele</h3><p>Transcriem tot episodul și căutăm fragmentele care prind în primele secunde și se termină odată cu subiectul, nu la jumătatea frazei.</p></li>
+      <li><h3>Descarci și postezi</h3><p>Pentru un episod de o oră, de obicei în 10–20 de minute. Primești email când sunt gata.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sectiune" aria-labelledby="t-clip">
+  <div class="cadru">
+    <h2 id="t-clip">Ce primești pentru fiecare clip</h2>
+    <div class="clip-adnotat">
+      <div class="telefon" aria-hidden="true">
+        <span class="eticheta">scor 84</span>
+        <span class="hook">Ce i-a spus șeful în ultima zi</span>
+        <span class="persoane persoane-1"><span></span></span>
+        <span class="sub">a fost <b>cea mai</b> bună decizie</span>
+      </div>
+      <ul class="adnotari">
+        <li><strong>Încadrare automată pe 9:16</strong>O persoană: cadru pe față. Două sau trei: ecran împărțit, se văd toți. Stream: camera sus, jocul jos.</li>
+        <li><strong>Subtitrări în română corectă</strong>Cu diacritice, cuvântul rostit evidențiat, înjurăturile mascate.</li>
+        <li><strong>Titlu pe ecran</strong>O frază scurtă care prinde. Verificăm să nu conțină nume sau cifre care nu apar în clip.</li>
+        <li><strong>Descriere și hashtaguri</strong>Un rând care stârnește curiozitate, o întrebare pentru comentarii și cel mult 5 hashtaguri.</li>
+        <li><strong>Scor și motiv</strong>Fiecare clip are un scor de reținere și explicația lui, ca să știi cu ce începi.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sectiune sectiune-slaba" aria-labelledby="t-surse">
+  <div class="cadru">
+    <h2 id="t-surse">De unde poți lua videoul</h2>
+    <ul class="surse">
+      <li>YouTube</li><li>TikTok</li><li>Instagram</li><li>Twitch</li><li>Kick</li><li>X</li><li>Facebook</li><li>Fișier încărcat</li>
+    </ul>
+    <p class="mic">Folosește doar materiale pe care ai dreptul să le folosești: emisiunile tale, ale clienților tăi cu acordul lor sau campanii care permit clipuri.</p>
+  </div>
+</section>
+
+<section class="sectiune" aria-labelledby="t-preturi">
+  <div class="cadru">
+    <h2 id="t-preturi">Plătești după minutele de video procesate</h2>
+    <p>Un episod de 58 de minute consumă 58 de minute, indiferent câte clipuri ceri din el. Dacă procesarea eșuează, minutele se întorc în cont.</p>
+    <div class="tabel-scroll">
+      <table class="comparatie">
+        <thead><tr><th scope="col">Plan</th><th scope="col">Preț</th><th scope="col">Minute</th><th scope="col">Pe minut</th></tr></thead>
+        <tbody>
+          <tr><td>Gratuit</td><td>0 €</td><td>{{ minute_gratuite }} o singură dată, clipuri cu filigran</td><td>0</td></tr>
+          {% for p in planuri %}
+          <tr><td>{{ p.nume }}</td><td>{{ p.pret }}{% if p.tip == "lunar" %}/lună{% endif %}</td><td>{{ "{:,}".format(p.minute).replace(",", ".") }}{% if p.tip == "lunar" %} pe lună{% else %}, nu expiră{% endif %}</td><td>{{ p.pe_minut }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p><a class="btn" href="/preturi">Vezi prețurile în detaliu</a></p>
+  </div>
+</section>
+
+<section class="sectiune sectiune-slaba intrebari" aria-labelledby="t-intrebari">
+  <div class="cadru">
+    <h2 id="t-intrebari">Întrebări</h2>
+    <details><summary>Cât durează?</summary><p>Depinde de lungimea videoului și de câte lucrări sunt înaintea ta. Pentru un episod de o oră, de obicei 10–20 de minute. Pagina lucrării arată progresul, iar la final primești email.</p></details>
+    <details><summary>Ce se întâmplă dacă nu-mi plac clipurile?</summary><p>Scrie în câmpul „Ce momente cauți?” ce vrei („momentele despre bani”, „glumele”, numele invitatului) și alegerea se face după cerința ta. Dacă procesarea eșuează, minutele se întorc automat în cont.</p></details>
+    <details><summary>Ce e filigranul?</summary><p>În varianta gratuită, clipurile au un text mic „Făcut cu AuraClipping” jos, pe mijloc. După orice plată, clipurile noi ies fără el.</p></details>
+    <details><summary>Pot anula abonamentul?</summary><p>Oricând, din panou, butonul „Abonament și facturi”. Minutele lunii plătite rămân până la sfârșitul ei.</p></details>
+    <details><summary>Ce se întâmplă cu videourile mele?</summary><p>Fișierele încărcate se șterg după procesare, iar clipurile după 30 de zile. Transcrierea și alegerea momentelor pot folosi Google Gemini. Detalii în <a href="/confidentialitate">politica de confidențialitate</a>.</p></details>
+    <details><summary>Merge și în engleză?</summary><p>Da, limba se detectează singură. Diacriticele și regulile de alegere a momentelor sunt lucrate în primul rând pentru română.</p></details>
+  </div>
+</section>
+
+{% if not u %}
+<section class="sectiune" aria-labelledby="t-final">
+  <div class="cadru">
+    <h2 id="t-final">Încearcă pe un episod de-al tău</h2>
+    {% with id_form="final", text_buton="Încearcă gratuit", urm="/panou" %}{% include "_intrare.html" %}{% endwith %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

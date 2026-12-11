@@ -1,0 +1,30 @@
+{% extends "baza.html" %}
+{% block titlu %}Politica de confidențialitate: AuraClipping{% endblock %}
+{% block continut %}
+<section class="pagina"><div class="cadru text-legal">
+<h1>Politica de confidențialitate</h1>
+<p class="mic">Ultima actualizare: 11 decembrie 2026</p>
+<h2>Operatorul</h2>
+<p>Datele tale sunt prelucrate de {% include "_firma.html" %}.</p>
+<h2>Ce date folosim și de ce</h2>
+<ul>
+  <li><strong>Emailul</strong>: ca să intri în cont (codul de 6 cifre), să te anunțăm când clipurile sunt gata și pentru mesaje despre cont. Temei: executarea contractului.</li>
+  <li><strong>Videourile și linkurile trimise, transcrierile și clipurile</strong>: ca să facem clipurile cerute. Temei: executarea contractului.</li>
+  <li><strong>Datele de plată</strong>: le prelucrează Stripe; noi primim doar confirmarea plății, suma și un identificator de client. Temei: executarea contractului și obligațiile contabile.</li>
+  <li><strong>Adresa IP</strong>: pentru limitarea abuzurilor (de exemplu, prea multe coduri cerute). Se șterge după 24 de ore. Temei: interesul legitim de a proteja serviciul.</li>
+  <li><strong>Statistici de folosire</strong>: numărăm pașii (vizită, cont creat, plată) fără cookie de urmărire. Pentru vizitatorii fără cont folosim o amprentă care se schimbă zilnic și nu permite urmărirea de la o zi la alta. Temei: interesul legitim de a îmbunătăți site-ul.</li>
+</ul>
+<h2>Cine mai primește date</h2>
+<ul>
+  <li>Stripe (plăți), Resend (trimiterea emailurilor), furnizorul de găzduire al site-ului.</li>
+  <li>Google, prin Gemini API: fragmente din transcriere și câteva cadre din clipuri, pentru alegerea momentelor, a titlului și a descrierii.</li>
+</ul>
+<p>Unii dintre acești furnizori pot prelucra date în afara Spațiului Economic European, pe baza clauzelor contractuale standard aprobate de Comisia Europeană.</p>
+<h2>Cât timp</h2>
+<p>Fișierele încărcate: până la terminarea procesării. Clipurile: 30 de zile. Contul și istoricul minutelor: cât timp ai cont. Documentele de plată: cât cere legislația contabilă.</p>
+<h2>Cookie-uri</h2>
+<p>Folosim un singur cookie, strict necesar, care te ține logat (<code>aura_s</code>). Nu folosim cookie-uri de publicitate sau de urmărire.</p>
+<h2>Drepturile tale</h2>
+<p>Poți cere acces la date, corectarea sau ștergerea lor, portabilitatea, restricționarea sau te poți opune prelucrării, scriind la adresa de contact. Ai dreptul să depui plângere la ANSPDCP (<a href="https://www.dataprotection.ro" rel="noopener">dataprotection.ro</a>).</p>
+</div></section>
+{% endblock %}

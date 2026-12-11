@@ -1,0 +1,31 @@
+{% extends "baza.html" %}
+{% block titlu %}Termeni și condiții: AuraClipping{% endblock %}
+{% block continut %}
+<section class="pagina"><div class="cadru text-legal">
+<h1>Termeni și condiții</h1>
+<p class="mic">Ultima actualizare: 11 decembrie 2026</p>
+<h2>Cine suntem</h2>
+<p>AuraClipping este operat de {% include "_firma.html" %}.</p>
+<h2>Ce oferim</h2>
+<p>Din videoul pe care ni-l dai (link sau fișier încărcat) facem clipuri verticale 9:16 cu subtitrări, titlu pe ecran și o descriere propusă. Alegerea momentelor, transcrierea și textele sunt automate și pot conține greșeli; verifică fiecare clip înainte să-l publici.</p>
+<h2>Contul</h2>
+<p>Intri cu un cod trimis pe email. Răspunzi de ce se face din contul tău. Un cont nou primește o singură dată {{ minute_gratuite }} de minute gratuite; clipurile făcute din ele au filigran.</p>
+<h2>Minutele și plata</h2>
+<p>Minutele se scad după durata videoului sursă, rotunjită în sus la minut, în momentul în care începe procesarea. Dacă procesarea eșuează sau o anulezi, minutele se întorc în cont. Minutele din pachete nu expiră. Minutele din abonament se acordă la fiecare plată lunară și nu se reportează în luna următoare.</p>
+<p>Plățile sunt procesate de Stripe. Nu vedem și nu păstrăm datele cardului. Prețurile afișate sunt prețurile finale.</p>
+<h2>Abonamentul</h2>
+<p>Abonamentul se reînnoiește automat în fiecare lună, până îl anulezi din panou („Abonament și facturi”). După anulare nu se mai încasează nimic, iar minutele lunii plătite rămân până la sfârșitul ei.</p>
+<h2>Conținutul tău</h2>
+<p>Trimiți doar materiale pe care ai dreptul să le folosești și să le modifici: ale tale, ale clienților tăi cu acordul lor, sau din campanii care permit explicit clipuri. Drepturile asupra materialelor rămân ale titularilor. Ne dai dreptul să le procesăm doar ca să facem clipurile cerute de tine. Putem refuza sau opri procesarea unui material dacă primim o reclamație întemeiată privind drepturile de autor; reclamațiile se trimit la adresa de contact.</p>
+<h2>Ce nu ai voie</h2>
+<p>Să folosești serviciul pentru conținut ilegal, pentru a ocoli protecții tehnice (DRM, conturi plătite) sau pentru a încărca automat cantități care afectează ceilalți utilizatori.</p>
+<h2>Cât păstrăm fișierele</h2>
+<p>Fișierele încărcate se șterg după procesare. Clipurile rămân în cont 30 de zile, apoi se șterg; descarcă-le înainte.</p>
+<h2>Disponibilitate și răspundere</h2>
+<p>Timpul de procesare depinde de lungimea videoului și de coadă. Nu garantăm că serviciul e disponibil fără întrerupere. În limitele legii, răspunderea noastră pentru un serviciu plătit nu depășește suma plătită de tine în ultimele 3 luni.</p>
+<h2>Modificări</h2>
+<p>Dacă schimbăm acești termeni, te anunțăm pe email cu cel puțin 14 zile înainte. Prețul unui abonament nu se schimbă pentru luna deja plătită.</p>
+<h2>Legea aplicabilă și reclamații</h2>
+<p>Se aplică legea română. Pentru reclamații scrie-ne la adresa de contact; răspundem în cel mult 14 zile. Consumatorii pot apela și la soluționarea alternativă a litigiilor (<a href="https://anpc.ro/ce-este-sal/" rel="noopener">ANPC SAL</a>).</p>
+</div></section>
+{% endblock %}

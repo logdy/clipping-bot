@@ -30,6 +30,32 @@ Lenovo LOQ 15IRX9: i5-13450HX, 24 GB RAM, **RTX 4050 6 GB VRAM**, Windows. Whisp
 - `studio/server.py` + `studio/index.html` – site-ul local (API `/api/...`).
 - `config/editor.toml` – setări (durate, video, subtitrări, `[llm]`).
 
+## Produsul web plătit (`web/`, din 11 dec 2026)
+Utilizatorul (are SRL + Stripe, EUR) a cerut un produs plătit „ca OpusClip”, separat de Studio, și
+m-a lăsat să decid tot (preț, marketing, tehnic). Model hibrid: **site pe VPS** (conturi, minute,
+plăți Stripe, coada) + **nod de procesare pe PC-ul cu GPU** (`web/nod.py`, `9_NOD_PROCESARE.bat`),
+care trage lucrări și rulează `clipbot.editor.proces` într-un proces copil, cu date în `data_nod/`
+(`CLIPBOT_DATA`) și `web/nod.toml` peste config (`CLIPBOT_CONFIG_EXTRA`, citit în `comun.config`;
+fără variabilă Studio e neschimbat). Arhitectura: `web/README.md`. Ce are utilizatorul de făcut
+(repo privat, domeniu, VPS, chei Stripe/Resend, contabil): `DE_FACUT_LANSARE.md`. Prețuri:
+`web/catalog.py` + `docs_web/PRETURI.md`; marketing: `docs_web/MARKETING.md`. Server: `deploy/`.
+- Prețuri: 1 minut de sursă = unitatea. Gratuit 60 min o dată (filigran, o lucrare activă, ultimul
+  în coadă), Pachet 9 €/120 min, Creator 12 €/300, Pro 29 €/1.000 (recomandat), Agenție 69 €/3.000 +
+  prioritate. Cu TVA 21 % inclus. 2short e mai ieftin pe minut: diferența noastră = română corectă.
+- Bani: registru numai-adăugare cu chei unice, `BEGIN IMMEDIATE`, `plati.livreaza` idempotent
+  (pagina de succes + webhook). Nu schimba asta fără teste de concurență.
+- Gemini e OPRIT pe nod (cheia e pe nivelul gratuit; ar trimite videourile clienților). Doar cu
+  `AURA_NOD_GEMINI=1` și cheie plătită.
+- Linkuri acceptate doar dacă yt-dlp le recunoaște cu un extractor anume (`web/surse.py`), nu
+  generic; nodul verifică și DNS-ul (fără adrese interne).
+- Teste: `tests_web/` (84, ~5 s; `pip install -r tests_web/requirements.txt`), E2E în browser
+  `tests_web/e2e/` (Stripe simulat, nod fals). Lint: `ruff check web tests_web` (config în
+  `web/ruff.toml`). Verificat 11 dec 2026: Lighthouse 100 Perf/A11y/BP, axe 0 probleme, flux
+  complet desktop + mobil fără erori, procesare reală prin nod (FFmpeg 9). Plata NU a fost
+  încercată pe Stripe real: `python -m web.stripe_setup --verifica` cu cheia de test o face.
+- Pagina principală arată o schemă etichetată, nu clipuri: nu avem un video cu drepturi. Clipurile
+  demo reale (de la utilizator) sunt cea mai mare pârghie de conversie rămasă.
+
 ## Decizii luate (nu le relua fără motiv)
 - **Durata**: ce scrie utilizatorul în câmpul „Durată” (ex. `40-120`) are prioritate; ținta = mijlocul
   intervalului, iar lungimea o decide ideea (nu o țintă fixă). Valorile din config sunt doar implicite.
@@ -380,7 +406,7 @@ fără `raw`/`scan`/`uploads` (vezi `store.STIGNORE`, scris automat în `data/.s
 `SINCRONIZARE_PC_LAPTOP.md`. Clipurile fără sursă locală au `sursa_ok=false` și editorul e dezactivat.
 
 ## Teste
-`python -m pytest -q`. Două teste de randare (`test_randare_scurta`, `test_randare_split2...`) cer
+`python -m pytest -q` (Studio și fluxul); site-ul plătit: `python -m pytest -q tests_web`. Două teste de randare (`test_randare_scurta`, `test_randare_split2...`) cer
 **FFmpeg 7+** (`-/filter_complex`); pe FFmpeg 6.1 eșuează — nu e o regresie.
 
 ## Flux Git

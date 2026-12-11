@@ -1,0 +1,7 @@
+# Setările nodului de procesare pentru clipurile clienților site-ului.
+# Se pun peste config/editor.toml doar când rulează nodul (CLIPBOT_CONFIG_EXTRA), deci
+# Studio-ul local rămâne cum era (acolo subtitrările sunt oprite pentru dublaj ElevenLabs).
+
+[subtitrari]
+# Clienții primesc clipuri gata de postat: subtitrările sunt arse pe video.
+pe_video = true

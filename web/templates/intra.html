@@ -1,0 +1,12 @@
+{% extends "baza.html" %}
+{% block titlu %}Intră în cont AuraClipping{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block continut %}
+<section class="pagina">
+  <div class="cadru">
+    <h1>Intră în cont</h1>
+    <p>Îți trimitem un cod de 6 cifre pe email. Nu ai nevoie de parolă. Dacă e prima oară, contul se creează singur și primești {{ minute_gratuite }} de minute gratuite.</p>
+    {% with id_form="intra", urm=urm %}{% include "_intrare.html" %}{% endwith %}
+  </div>
+</section>
+{% endblock %}

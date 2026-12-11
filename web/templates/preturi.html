@@ -1,0 +1,55 @@
+{% extends "baza.html" %}
+{% block titlu %}Prețuri AuraClipping: de la 9 € pentru 120 de minute{% endblock %}
+{% block descriere %}Plătești după minutele de video procesate. Pachet de 9 € fără abonament sau abonamente de la 12 €/lună. Primele {{ minute_gratuite }} de minute gratuite.{% endblock %}
+{% block continut %}
+<section class="pagina">
+  <div class="cadru">
+    <h1>Prețuri</h1>
+    <p>Plătești după minutele de video sursă procesate, nu după numărul de clipuri. Primele {{ minute_gratuite }} de minute sunt gratuite, fără card.</p>
+    {% if anulat %}<p class="mesaj mesaj-eroare">Plata a fost anulată. Nu s-a încasat nimic; poți încerca din nou oricând.</p>{% endif %}
+    <div class="tabel-preturi">
+      {% for p in planuri %}
+      <section class="plan{% if p.recomandat %} plan-recomandat{% endif %}" aria-labelledby="plan-{{ p.cheie }}">
+        <h2 class="nume-plan" id="plan-{{ p.cheie }}">{{ p.nume }}</h2>
+        {% if p.recomandat %}<p class="recomandat">Recomandat pentru postări zilnice</p>{% endif %}
+        <p class="pret">{{ p.pret }} <small>{% if p.tip == "lunar" %}pe lună{% else %}o singură dată{% endif %}</small></p>
+        <p class="mic">{{ p.pentru }}</p>
+        <ul>
+          <li>{{ "{:,}".format(p.minute).replace(",", ".") }} minute de video{% if p.tip == "lunar" %} pe lună{% else %}, nu expiră{% endif %}</li>
+          <li>{{ p.pe_minut }}</li>
+          <li>clipuri fără filigran, 1080×1920</li>
+          {% if p.prioritate %}<li>lucrările tale trec primele în coadă</li>{% endif %}
+          {% if p.tip == "lunar" %}<li>anulezi oricând din panou</li>{% endif %}
+        </ul>
+        <button class="btn{% if p.recomandat %} btn-principal{% endif %}" type="button" data-alege-plan="{{ p.cheie }}">{% if p.tip == "lunar" %}Alege {{ p.nume }}{% else %}Cumpără pachetul{% endif %}</button>
+      </section>
+      {% endfor %}
+    </div>
+    <div id="confirmare-plata" hidden>
+      {% with titlu_plata="Confirmă planul", necesare=None %}{% include "_plata.html" %}{% endwith %}
+    </div>
+
+    <section class="sectiune intrebari" aria-labelledby="t-comp">
+      <h2 id="t-comp">Cât costă în altă parte</h2>
+      <p>Prețuri de pe paginile oficiale, verificate pe 11 decembrie 2026. Concurenții afișează prețurile în dolari.</p>
+      <div class="tabel-scroll">
+        <table class="comparatie">
+          <thead><tr><th scope="col">Serviciu</th><th scope="col">Plan</th><th scope="col">Preț</th><th scope="col">Ce include</th></tr></thead>
+          <tbody>
+            <tr><td><a href="https://www.opus.pro/pricing" rel="noopener nofollow">OpusClip</a></td><td>Pro</td><td>29 $/lună</td><td>pagina nu afișează minutele incluse</td></tr>
+            <tr><td><a href="https://quso.ai/pricing" rel="noopener nofollow">Quso</a></td><td>Growth</td><td>49 $/lună</td><td>600 de credite (~1 min fiecare)</td></tr>
+            <tr><td><a href="https://2short.ai/pricing" rel="noopener nofollow">2short.ai</a></td><td>Pro</td><td>19,90 $/lună</td><td>15 ore de analiză</td></tr>
+            <tr><td><a href="https://klap.app/pricing" rel="noopener nofollow">Klap</a></td><td>Basic</td><td>29 $/lună</td><td>100 de clipuri</td></tr>
+            <tr><td>AuraClipping</td><td>Pro</td><td>29 €/lună</td><td>1.000 de minute, subtitrări în română cu diacritice</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Întrebări despre plată</h2>
+      <details><summary>Cum se scad minutele?</summary><p>După durata videoului sursă, rotunjită în sus la minut. Un episod de 58 min 20 s consumă 59 de minute, indiferent câte clipuri ceri din el. Minutele de abonament se consumă primele.</p></details>
+      <details><summary>Ce se întâmplă cu minutele neconsumate?</summary><p>Cele din pachet nu expiră. Cele din abonament se reînnoiesc la fiecare lună plătită; ce a rămas din luna trecută nu se adună.</p></details>
+      <details><summary>Primesc factură?</summary><p>Confirmarea plății vine pe email, de la Stripe. Pentru factură pe firmă (cu CUI), scrie-ne la adresa din subsolul paginii.</p></details>
+      <details><summary>Cum anulez?</summary><p>Din panou, butonul „Abonament și facturi”, deschizi portalul Stripe, unde anulezi sau schimbi cardul. Nu se mai încasează nimic de la luna următoare.</p></details>
+    </section>
+  </div>
+</section>
+{% endblock %}

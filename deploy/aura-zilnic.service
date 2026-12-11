@@ -1,0 +1,16 @@
+[Unit]
+Description=AuraClipping: curățenie (clipuri > 30 zile, încărcări uitate) și copia bazei de date
+
+[Service]
+Type=oneshot
+User=aura
+Group=aura
+WorkingDirectory=/opt/aura/clipping-bot
+EnvironmentFile=/etc/aura/aura.env
+ExecStart=/opt/aura/venv/bin/python -m web copie
+ExecStart=/opt/aura/venv/bin/python -m web curata
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/aura

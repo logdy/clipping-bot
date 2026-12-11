@@ -1,0 +1,21 @@
+# Caddy pune singur certificatul HTTPS (Let's Encrypt) când domeniul arată spre server.
+# instaleaza_server.sh înlocuiește DOMENIU cu domeniul tău și copiază fișierul în /etc/caddy/.
+
+www.DOMENIU {
+	redir https://DOMENIU{uri} permanent
+}
+
+DOMENIU {
+	encode zstd gzip
+	# site-ul limitează singur încărcările (AURA_UPLOAD_MAX_GB, implicit 4 GB); aici e plasa de siguranță
+	request_body {
+		max_size 5GB
+	}
+	reverse_proxy 127.0.0.1:8800
+	log {
+		output file /var/log/caddy/aura.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+	}
+}

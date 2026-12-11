@@ -1,0 +1,77 @@
+{% extends "baza.html" %}
+{% block titlu %}Panou AuraClipping{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block continut %}
+<section class="pagina">
+  <div class="cadru">
+    <h1 class="ascuns">Panou</h1>
+    {% if platit %}<p class="mesaj mesaj-ok">Plata a fost primită. Minutele sunt în cont.</p>{% endif %}
+    <div class="bara-sold">
+      <div><span class="cifra">{{ sold.total }}</span> min rămase</div>
+      <div class="mic">{% if u.plan %}Abonament {{ catalog.PLANURI[u.plan].nume }}: {{ sold.abonament }} min luna aceasta. {% endif %}{% if a_platit %}Din pachete: {{ sold.pachet }} min.{% else %}Minute gratuite, o singură dată. Clipurile din ele au filigran.{% endif %}</div>
+      <div class="actiuni">
+        <a class="btn btn-mic{% if sold.total < 30 %} btn-principal{% endif %}" href="/preturi">Cumpără minute</a>
+        {% if u.stripe_client %}<button class="btn btn-mic" type="button" data-portal>Abonament și facturi</button>{% endif %}
+      </div>
+    </div>
+
+    <form class="formular-nou" data-lucrare-noua novalidate aria-labelledby="t-nou">
+      <h2 id="t-nou">Fă clipuri dintr-un video</h2>
+      <div class="comutator" role="group" aria-label="Sursa videoului">
+        <button type="button" data-sursa="link" aria-pressed="true">Link</button>
+        <button type="button" data-sursa="fisier" aria-pressed="false">Fișier de pe calculator</button>
+      </div>
+      <div class="camp" data-camp="link">
+        <label for="link">Linkul videoului</label>
+        <input id="link" name="link" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+      </div>
+      <div class="camp" data-camp="fisier" hidden>
+        <div class="zona-fisier" data-zona-fisier>
+          <label for="fisier">Alege fișierul video (mp4, mov, mkv, până la {{ setari.upload_max_gb|int }} GB)</label>
+          <input id="fisier" name="fisier" type="file" accept="video/*,.mkv,.ts,.mts">
+          <div class="progres" hidden><span></span></div>
+          <p class="mic" data-stare-fisier></p>
+        </div>
+      </div>
+      <div class="grila-optiuni">
+        <div class="camp">
+          <label for="clipuri">Câte clipuri</label>
+          <select id="clipuri" name="clipuri">
+            {% for n in [3, 5, 8, 10] %}<option value="{{ n }}" {% if n == 5 %}selected{% endif %}>{{ n }} clipuri</option>{% endfor %}
+          </select>
+        </div>
+        <div class="camp">
+          <label for="durata">Lungimea clipurilor</label>
+          <select id="durata" name="durata">
+            <option value="scurte">Scurte: 20–45 s</option>
+            <option value="medii" selected>Medii: 30–90 s</option>
+            <option value="lungi">Lungi: 60–180 s</option>
+          </select>
+        </div>
+      </div>
+      <div class="camp">
+        <label for="cerinta">Ce momente cauți? (opțional)</label>
+        <input id="cerinta" name="cerinta" type="text" maxlength="300" placeholder="de exemplu: momentele despre bani, glumele, povestea cu mașina">
+      </div>
+      <p class="mesaj" role="status" aria-live="polite"></p>
+      <button class="btn btn-principal" type="submit">Fă clipurile</button>
+      <p class="mic">Se scad minutele cât durează videoul sursă. Ai {{ sold.total }} min.</p>
+    </form>
+
+    <h2>Lucrările tale</h2>
+    {% if lucrari %}
+    <ul class="lista-lucrari">
+      {% for l in lucrari %}
+      <li>
+        <a class="titlu-l" href="/lucrare/{{ l.id }}">{{ l.nume or "Video" }}</a>
+        <span class="stare stare-{{ l.stare }}">{{ STARI[l.stare] }}</span>
+        <span class="mic">{% if l.stare == "gata" %}{{ l.n_clipuri }} clipuri{% elif l.stare in ("in_lucru", "in_coada") %}{{ l.progres }}%{% elif l.minute_rezervate %}{{ l.minute_rezervate }} min{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="gol">Nu ai încă nicio lucrare. Pune linkul unui episod mai sus și primești clipurile aici.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

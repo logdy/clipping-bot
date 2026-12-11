@@ -1,0 +1,17 @@
+{% extends "baza.html" %}
+{% block titlu %}{% if cod_eroare == 404 %}Pagină inexistentă{% else %}Eroare{% endif %}: AuraClipping{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block continut %}
+<section class="pagina">
+  <div class="cadru">
+    {% if cod_eroare == 404 %}
+      <h1>Pagina nu există</h1>
+      <p>Linkul e greșit sau pagina a fost mutată.</p>
+    {% else %}
+      <h1>Ceva nu a mers</h1>
+      <p>Cererea nu a putut fi procesată (cod {{ cod_eroare }}). Încearcă din nou peste un minut.</p>
+    {% endif %}
+    <a class="btn btn-principal" href="/">Pagina principală</a>
+  </div>
+</section>
+{% endblock %}

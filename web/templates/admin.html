@@ -1,0 +1,26 @@
+{% extends "baza.html" %}
+{% block titlu %}Pâlnie: AuraClipping{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block continut %}
+<section class="pagina">
+  <div class="cadru">
+    <h1>Pâlnia de conversie (30 de zile)</h1>
+    <table class="comparatie">
+      <thead><tr><th scope="col">Pas</th><th scope="col">Unici</th><th scope="col">Față de pasul anterior</th></tr></thead>
+      <tbody>
+      {% for pas, n in palnie %}
+        <tr><td>{{ pas }}</td><td>{{ n }}</td><td>{% if not loop.first and palnie[loop.index0 - 1][1] %}{{ (100 * n / palnie[loop.index0 - 1][1])|round(1) }}%{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h2>Lucrări</h2>
+    <p>{% for k, n in stari.items() %}{{ STARI.get(k, k) }}: {{ n }}. {% endfor %}Noduri active: {{ noduri }}.</p>
+    <h2>Încasări</h2>
+    <p>{{ euro(venit or 0) }} (plăți confirmate, înainte de taxe și comisioane).</p>
+    <h2>Disc</h2>
+    <p>{{ disc.liber_gb }} GB liberi din {{ disc.total_gb }} GB ({{ disc.ocupat_pct }}% ocupat; clipurile
+      stau 30 de zile).{% if disc.ocupat_pct >= 80 %} <strong>Mărește discul serverului: la 100% nu se mai pot
+      primi clipuri.</strong>{% endif %}</p>
+  </div>
+</section>
+{% endblock %}

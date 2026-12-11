@@ -1,0 +1,29 @@
+[Unit]
+Description=AuraClipping (site, conturi, plăți, coada de lucrări)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aura
+Group=aura
+WorkingDirectory=/opt/aura/clipping-bot
+EnvironmentFile=/etc/aura/aura.env
+ExecStart=/opt/aura/venv/bin/python -m web porneste --port 8800 --gazda 127.0.0.1
+Restart=always
+RestartSec=3
+# izolare: scrie doar în folderul de date
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/var/lib/aura
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
