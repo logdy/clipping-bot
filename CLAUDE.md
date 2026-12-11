@@ -50,7 +50,7 @@ fără variabilă Studio e neschimbat). Arhitectura: `web/README.md`. Ce are uti
   generic; nodul verifică și DNS-ul (fără adrese interne).
 - Previzualizare locală: `10_VEZI_SITE_PLATIT.bat` (`web/demo.py`, plăți simulate, cod pe pagină,
   nodul real; `Setari.previzualizare` nu se citește din mediu). Revenire: `REVINO_LA_VERSIUNEA_ANTERIOARA.bat`
-  (PC, commit `1283bb3` = eticheta `inainte-de-site-platit`) și `deploy/revino_server.sh` (server).
+  (PC, commit `1283bb3` = `main` de dinainte de site) și `deploy/revino_server.sh` (server).
 - Teste: `tests_web/` (87, ~5 s; `pip install -r tests_web/requirements.txt`), E2E în browser
   `tests_web/e2e/` (Stripe simulat, nod fals). Lint: `ruff check web tests_web` (config în
   `web/ruff.toml`). Verificat 11 dec 2026: Lighthouse 100 Perf/A11y/BP, axe 0 probleme, flux

@@ -60,7 +60,7 @@ deodată (aceeași placă video).
 ## Revenirea la versiunea anterioară
 
 - PC: `REVINO_LA_VERSIUNEA_ANTERIOARA.bat` trece codul pe commitul de dinainte de site
-  (`1283bb3`, eticheta `inainte-de-site-platit`) și lasă `INAPOI_LA_VERSIUNEA_NOUA.bat` pentru
+  (`1283bb3`, ultimul `main` de dinainte) și lasă `INAPOI_LA_VERSIUNEA_NOUA.bat` pentru
   drumul înapoi (același fișier, ramura aleasă după nume; rulează dintr-o copie din `%TEMP%` pentru
   că `git checkout` îl șterge). Datele nu sunt urmărite de git, deci nu se ating.
 - Server: `deploy/actualizeaza_server.sh` copiază baza în `copii/inainte-de-actualizare/`, ține
