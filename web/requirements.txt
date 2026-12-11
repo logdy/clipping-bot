@@ -1,10 +1,10 @@
-# Site-ul public (server Linux, Python 3.10+). Nodul de procesare NU are nevoie de ele:
-# el folosește doar requirements.txt din rădăcină (același mediu ca Studio).
-fastapi>=0.167,<1
-starlette>=1.10,<2
-uvicorn[standard]>=0.56,<1
+# Site-ul public (Python 3.10+: serverul Linux și previzualizarea de pe PC, cu Python-ul Studio).
+# Nodul de procesare NU are nevoie de ele: folosește doar requirements.txt din rădăcină (același mediu ca Studio).
+fastapi>=0.162.5,<1
+starlette>=1.7,<2
+uvicorn[standard]>=0.54,<1
 jinja2>=3.1.6,<4
 stripe>=17.1,<18
 anyio>=4.16,<5
 # doar recunoașterea linkurilor (fără rețea): serverul nu descarcă nimic
-yt-dlp>=2026.12.6
+yt-dlp>=2026.10.21

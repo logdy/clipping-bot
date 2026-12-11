@@ -51,6 +51,9 @@ fără variabilă Studio e neschimbat). Arhitectura: `web/README.md`. Ce are uti
 - Previzualizare locală: `10_VEZI_SITE_PLATIT.bat` (`web/demo.py`, plăți simulate, cod pe pagină,
   nodul real; `Setari.previzualizare` nu se citește din mediu). Revenire: `REVINO_LA_VERSIUNEA_ANTERIOARA.bat`
   (PC, commit `1283bb3` = `main` de dinainte de site) și `deploy/revino_server.sh` (server).
+- `web/requirements.txt` are minime compatibile cu Python 3.10 (PC-ul utilizatorului: `.venv-web` se face
+  din Python-ul Studio). Minimele 0.167/1.10/0.56 cereau 3.11 și previzualizarea nu pornea (11 dec 2026).
+  Verificat pe 3.10 cu exact minimele: 87 de teste, flux în browser, pip-audit curat.
 - Teste: `tests_web/` (87, ~5 s; `pip install -r tests_web/requirements.txt`), E2E în browser
   `tests_web/e2e/` (Stripe simulat, nod fals). Lint: `ruff check web tests_web` (config în
   `web/ruff.toml`). Verificat 11 dec 2026: Lighthouse 100 Perf/A11y/BP, axe 0 probleme, flux
