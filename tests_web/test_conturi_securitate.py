@@ -128,3 +128,25 @@ def test_palnia_de_admin_doar_pentru_emailurile_din_setari(setari, stripe_sim):
     logheaza(sef, setari, "sef@exemplu.ro")
     r = sef.get("/admin/palnie")
     assert r.status_code == 200 and "noindex" in r.text and "GB liberi din" in r.text
+
+
+def test_codul_nu_apare_niciodata_in_raspuns_pe_site_ul_normal(client, monkeypatch):
+    r = client.post("/api/cod", json={"email": "ana@exemplu.ro"})
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    # previzualizarea nu se poate porni din variabile de mediu (deci nici pe server, din greșeală)
+    from web import setari as modul_setari
+    for nume in ("AURA_PREVIZUALIZARE", "PREVIZUALIZARE", "AURA_MOD"):
+        monkeypatch.setenv(nume, "1")
+    assert modul_setari.din_mediu().previzualizare is False
+
+
+def test_in_previzualizare_codul_apare_pe_ecran_si_merge(setari, stripe_sim):
+    import dataclasses
+
+    from web.app import creeaza
+    app = creeaza(dataclasses.replace(setari, previzualizare=True), stripe_cl=stripe_sim)
+    c = client_nou(app)
+    cod = c.post("/api/cod", json={"email": "ana@exemplu.ro"}).json()["cod"]
+    assert cod == ultimul_cod(setari, "ana@exemplu.ro")
+    assert c.post("/api/intra", json={"email": "ana@exemplu.ro", "cod": cod}).status_code == 200
+    assert "plățile sunt simulate" in c.get("/panou").text

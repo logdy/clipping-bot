@@ -45,7 +45,9 @@
 <footer class="subsol">
   <div class="cadru">
     <div>
-      {% if setari.firma_nume %}
+      {% if setari.previzualizare %}
+        <p class="mic">Previzualizare pe calculatorul tău: plățile sunt simulate, nu se încasează nimic.</p>
+      {% elif setari.firma_nume %}
         <p class="mic">{{ setari.firma_nume }}, CUI {{ setari.firma_cui }}, {{ setari.firma_reg }}, {{ setari.firma_adresa }}.
         Contact: <a href="mailto:{{ setari.email_contact }}">{{ setari.email_contact }}</a></p>
       {% else %}

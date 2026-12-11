@@ -48,11 +48,30 @@ limite de încercări, linkuri acceptate doar dacă yt-dlp le recunoaște cu un 
 (`surse.py`) și nu duc spre adrese interne (verificat și pe nod, după DNS), webhook Stripe verificat
 cu semnătură și vechime.
 
+## Previzualizare pe calculatorul proprietarului
+
+`10_VEZI_SITE_PLATIT.bat` = `python -m web.demo`: site-ul pe `127.0.0.1:8800`, cu nodul adevărat
+(pornit cu Python-ul din `.venv` al Studio) și plăți simulate (`demo.StripeSimulat`, pagina
+`/_test/stripe/...`, webhook semnat local). Codul de intrare apare direct pe pagină: câmpul
+`Setari.previzualizare` nu se citește din variabile de mediu, deci serverul adevărat nu-l poate
+porni. Date separate: `data_previzualizare/`, `.venv-web/`. Studio și previzualizarea nu rulează
+deodată (aceeași placă video).
+
+## Revenirea la versiunea anterioară
+
+- PC: `REVINO_LA_VERSIUNEA_ANTERIOARA.bat` trece codul pe commitul de dinainte de site
+  (`1283bb3`, eticheta `inainte-de-site-platit`) și lasă `INAPOI_LA_VERSIUNEA_NOUA.bat` pentru
+  drumul înapoi (același fișier, ramura aleasă după nume; rulează dintr-o copie din `%TEMP%` pentru
+  că `git checkout` îl șterge). Datele nu sunt urmărite de git, deci nu se ating.
+- Server: `deploy/actualizeaza_server.sh` copiază baza în `copii/inainte-de-actualizare/`, ține
+  minte commitul vechi în `/var/lib/aura/versiunea_anterioara` și, dacă `web.app` nu se încarcă,
+  pune singur codul vechi la loc. `deploy/revino_server.sh [commit]` revine (doar codul).
+
 ## Rulare locală
 
 ```bash
 python -m venv .venv-web && .venv-web/bin/pip install -r tests_web/requirements.txt
-.venv-web/bin/python -m pytest -q tests_web                 # 84 de teste, ~5 s
+.venv-web/bin/python -m pytest -q tests_web                 # 87 de teste, ~5 s
 .venv-web/bin/ruff check web tests_web                      # configurare în web/ruff.toml
 ```
 

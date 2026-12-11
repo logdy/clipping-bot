@@ -62,7 +62,12 @@ $$("[data-intrare]").forEach((form) => {
     $("[data-email-afisat]", form).textContent = emailTrimis;
     pasEmail.hidden = true;
     pasCod.hidden = false;
-    mesaj(form, "Ți-am trimis codul. Verifică și dosarul Spam.", "ok");
+    if (r.date.cod) {
+      cod.value = r.date.cod;
+      mesaj(form, "Previzualizare: am completat codul (pe site-ul adevărat vine pe email).", "ok");
+    } else {
+      mesaj(form, "Ți-am trimis codul. Verifică și dosarul Spam.", "ok");
+    }
     cod.focus();
   }
 

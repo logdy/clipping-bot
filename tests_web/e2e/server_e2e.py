@@ -1,9 +1,7 @@
 """Site-ul pentru testele în browser: aplicația adevărată, cu Stripe simulat local.
 
 Pagina /_test/stripe/<sesiune> ține locul Checkout-ului Stripe (care cere js.stripe.com, blocat
-în mediul de test): la „Plătește” marchează sesiunea plătită, întoarce clientul la success_url
-și trimite DUPĂ aceea notificarea semnată la /stripe/webhook (ca în realitate, notificarea poate
-veni după pagina de succes; livrarea trebuie să fie o singură dată).
+în mediul de test); e aceeași ca în previzualizarea locală (web.demo.adauga_plata_simulata).
 
 Nodul de test (--nod fals) folosește web.nod.proceseaza cu un pipeline care face clipuri MP4
 reale cu FFmpeg; --nod real pornește `python -m web.nod` cu pipeline-ul clipbot adevărat.
@@ -11,70 +9,21 @@ reale cu FFmpeg; --nod real pornește `python -m web.nod` cu pipeline-ul clipbot
     python -m tests_web.e2e.server_e2e --date DIR --port 8800 --nod fals
 """
 import argparse
-import html
 import json
 import os
 import subprocess
 import sys
 import threading
 import time
-import urllib.request
 from pathlib import Path
 
 import uvicorn
-from fastapi.responses import HTMLResponse, RedirectResponse
 
-from tests_web.conftest import SECRET_WEBHOOK, StripeSimulat, _Obiect, eveniment_semnat
-from web import catalog, lucrari, nod
+from tests_web.conftest import SECRET_WEBHOOK
+from web import lucrari, nod
 from web.app import creeaza
+from web.demo import StripeSimulat, adauga_plata_simulata
 from web.setari import Setari
-
-
-class StripeLocal(StripeSimulat):
-    def __init__(self, url):
-        super().__init__()
-        self.url = url
-
-    def _creeaza(self, params=None):
-        o = super()._creeaza(params)
-        ses = self.sesiuni[o["id"]]
-        ses["url"] = f"{self.url}/_test/stripe/{o['id']}"
-        ses["_succes"] = params["success_url"]
-        return _Obiect(ses)
-
-
-PAGINA = """<!DOCTYPE html><html lang="ro"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plată de test</title><link rel="stylesheet" href="/static/stil.css"></head>
-<body><main class="pagina"><div class="cadru cadru-ingust">
-<h1>Plată simulată (mediu de test)</h1>
-<p>Aici ar fi pagina Stripe Checkout. {produs}: <strong>{suma}</strong>.</p>
-<form method="post"><button class="btn btn-principal" type="submit" id="plateste">Plătește {suma}</button></form>
-</div></main></body></html>"""
-
-
-def adauga_stripe_test(app, stripe_sim: StripeLocal, url: str):
-    @app.get("/_test/stripe/{sid}", response_class=HTMLResponse)
-    def pagina(sid: str):
-        ses = stripe_sim.sesiuni[sid]
-        plan = catalog.dupa_lookup(ses["line_items"]["data"][0]["price"]["lookup_key"])
-        return PAGINA.format(produs=html.escape(catalog.PLANURI[plan]["nume"]),
-                             suma=catalog.euro(ses["amount_total"]))
-
-    @app.post("/_test/stripe/{sid}")
-    def plateste(sid: str):
-        ses = stripe_sim.plateste(sid)
-
-        def notificare():
-            time.sleep(1.5)
-            corp, semn = eveniment_semnat("checkout.session.completed", dict(ses), f"evt_{sid}")
-            cer = urllib.request.Request(f"{url}/stripe/webhook", data=corp.encode(), method="POST",
-                                         headers={"Stripe-Signature": semn,
-                                                  "Content-Type": "application/json"})
-            urllib.request.urlopen(cer, timeout=10).read()
-
-        threading.Thread(target=notificare, daemon=True).start()
-        return RedirectResponse(ses["_succes"].replace("{CHECKOUT_SESSION_ID}", sid), 303)
 
 
 def pipeline_ffmpeg(folder: Path, durata_clip=6):
@@ -135,9 +84,9 @@ def main():
     date = Path(a.date)
     s = Setari(mod="dev", url=url, date=date / "site", stripe_cheie="sk_test_simulat",
                stripe_webhook=SECRET_WEBHOOK, minute_gratuite=60)
-    stripe_sim = StripeLocal(url)
+    stripe_sim = StripeSimulat(url_pagina=url)
     app = creeaza(s, stripe_cl=stripe_sim)
-    adauga_stripe_test(app, stripe_sim, url)
+    adauga_plata_simulata(app, stripe_sim, url, SECRET_WEBHOOK)
     token = lucrari.nod_nou(app.state.baza, "e2e")
     (date / "nod_token.txt").write_text(token, encoding="utf-8")
     # linkul de paywall din flux_browser are 75 min (peste cele 60 gratuite); restul 20 min

@@ -30,6 +30,9 @@ class Setari:
     firma_adresa: str = ""
     email_contact: str = ""
     admini: frozenset = frozenset()        # emailurile care văd /admin/palnie
+    # previzualizarea locală (web.demo): codul de intrare apare pe ecran. NU se citește din mediu,
+    # deci un server pornit cu `python -m web porneste` nu-l poate avea niciodată.
+    previzualizare: bool = False
 
     @property
     def productie(self) -> bool:

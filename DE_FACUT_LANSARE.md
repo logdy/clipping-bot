@@ -9,6 +9,19 @@ tranzacție sau gratuit la început.
 
 ---
 
+## 0. Vezi site-ul pe calculatorul tău (fără server, fără bani)
+
+După ce unești PR-ul pe `main`: dublu clic pe **`10_VEZI_SITE_PLATIT.bat`**. Prima dată instalează
+ce-i trebuie (câteva minute), apoi se deschide site-ul în browser la `http://127.0.0.1:8800`.
+
+- Codul de intrare apare direct pe pagină (pe site-ul adevărat vine pe email).
+- Plățile sunt simulate: butonul de plată duce la o pagină „Plată simulată”, nu la Stripe, și nu
+  se încasează nimic.
+- Clipurile le face PC-ul tău, ca pe site-ul adevărat (nodul pornește singur). Închide Studio
+  înainte: amândouă folosesc placa video.
+- Datele previzualizării stau în `data_previzualizare/`; proiectele din Studio nu sunt atinse.
+- Oprești cu Ctrl+C sau închizând fereastra neagră.
+
 ## 1. Fă repo-ul privat (5 minute, înainte de orice altceva)
 
 Codul site-ului cu plăți nu trebuie să fie public.
@@ -153,8 +166,9 @@ lucrările clienților stau „În coadă”.
 
 Gemini e **oprit** pe nod: cheia ta e pe nivelul gratuit, unde Google poate folosi datele trimise,
 iar acolo ar ajunge videourile clienților. Pornește-l (`AURA_NOD_GEMINI=1`) doar cu o cheie pe
-nivelul plătit, după ce citești termenii Gemini API. Până atunci, titlurile le face AI-ul local
-(Ollama), ca în Studio.
+nivelul plătit, după ce citești termenii Gemini API, și spune-mi înainte: prima pagină și politica
+de confidențialitate promit acum că videourile nu pleacă la servicii externe de AI, deci trebuie
+schimbate odată cu el. Până atunci, titlurile le face AI-ul local (Ollama), ca în Studio.
 
 ## 9. Clipuri demo reale pe prima pagină (cea mai mare pârghie pentru vânzări)
 
@@ -176,9 +190,28 @@ episodul + cele mai bune 3 clipuri: le pun pe prima pagină, „înainte → dup
 
 ---
 
+## Dacă ceva nu merge: revenirea la versiunea anterioară
+
+**Pe PC (Studio):** dublu clic pe **`REVINO_LA_VERSIUNEA_ANTERIOARA.bat`**. Codul se întoarce la
+versiunea de dinainte de site-ul plătit (11 dec 2026); proiectele, clipurile și setările rămân.
+Studio pornește ca de obicei, doar că nu se mai actualizează singur (scrie „Nu am putut actualiza
+acum”, e normal). Când vrei din nou versiunea nouă: **`INAPOI_LA_VERSIUNEA_NOUA.bat`** (apare
+lângă celelalte după revenire).
+
+**Pentru toată lumea (PC, laptop, server):** pe GitHub, la PR-ul unit, butonul **Revert** face un
+PR nou care anulează schimbările; îl unești și rulezi `ACTUALIZEAZA_DE_PE_GITHUB.bat`. Sau îmi
+scrii „revino” și îl fac eu.
+
+**Pe server:** `actualizeaza_server.sh` face o copie a bazei de date înainte de fiecare actualizare
+și, dacă versiunea nouă nu pornește, pune singur la loc versiunea veche. Dacă pornește, dar ceva
+nu merge: `bash /opt/aura/clipping-bot/deploy/revino_server.sh` (se întoarce la versiunea de
+dinainte de ultima actualizare; clienții, minutele și plățile rămân).
+
+---
+
 ## Ce a fost verificat deja (11 dec 2026)
 
-- 84 de teste automate pentru site și nod: plăți livrate o singură dată (12 livrări simultane ale
+- 87 de teste automate pentru site și nod: plăți livrate o singură dată (12 livrări simultane ale
   aceleiași plăți → minutele intră o dată), notificări Stripe cu semnătură greșită respinse,
   rambursări, anulări, nod căzut, lucrare anulată în timpul procesării, încărcări de fișiere.
 - Flux complet în browser, desktop și telefon: pagina principală → cont → lucrare → clipuri →
@@ -187,4 +220,10 @@ episodul + cele mai bune 3 clipuri: le pun pe prima pagină, „înainte → dup
   (WCAG 2.1 AA): 0 probleme pe 20 de pagini.
 - Procesare reală: un video de 3,5 min în română, încărcat pe site, a ieșit în 3 clipuri 9:16 cu
   subtitrări și filigran, prin nod.
+- Previzualizarea (`10_VEZI_SITE_PLATIT.bat`, pornită aici pe Linux cu nodul adevărat): cod completat
+  pe pagină, un video procesat real, plată simulată cu minutele adăugate, 0 erori.
+- Revenirea pe server, într-un server simulat: actualizare bună, revenire, actualizare stricată
+  (versiunea veche pusă la loc singură), versiune inexistentă (refuzată). Pe PC, pașii git ai
+  `REVINO_LA_VERSIUNEA_ANTERIOARA.bat` au fost încercați pe o copie a repo-ului (datele rămân);
+  fișierul `.bat` în sine n-a putut fi rulat aici (nu e Windows).
 - Plata a fost testată cu un Stripe simulat, nu cu Stripe-ul real: de aceea pasul 4b e obligatoriu.

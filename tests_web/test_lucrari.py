@@ -185,3 +185,10 @@ def test_curatenia_dupa_30_de_zile(client, setari, nod, baza):
     assert curatenie.curata(baza, setari)["lucrari"] == 1
     assert not (setari.date / "clipuri" / lid).exists()
     assert client.get(f"/api/lucrari/{lid}").json()["clipuri_gata"] == []
+
+
+def test_mesajul_spune_cand_ies_mai_putine_clipuri_decat_cerute():
+    assert lucrari.mesaj_gata(3, 3) == "3 clipuri gata de postat."
+    assert lucrari.mesaj_gata(1, 1) == "1 clip gata de postat."
+    m = lucrari.mesaj_gata(1, 5)
+    assert m.startswith("1 clip din 5 cerute") and "mai scurte" in m

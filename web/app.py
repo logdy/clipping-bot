@@ -279,7 +279,7 @@ def creeaza(s: Setari = None, stripe_cl=None) -> FastAPI:
         except email_trimis.EroareEmail:
             return eroare("Nu am putut trimite emailul acum. Încearcă din nou peste un minut.", 503)
         evenimente.inregistreaza(baza, "cod_cerut", viz(request))
-        return {"ok": True}
+        return {"ok": True, **({"cod": cod} if s.previzualizare else {})}
 
     @app.post("/api/intra")
     async def api_intra(request: Request):

@@ -12,3 +12,6 @@ modele/
 # produsul web: datele site-ului și ale nodului de procesare (conturi, plăți, clipuri)
 data_web/
 data_nod/
+.venv-web/
+data_previzualizare/
+INAPOI_LA_VERSIUNEA_NOUA.bat

@@ -128,6 +128,15 @@ def adauga_clip(baza: Baza, lid: str, nod: str, numar: int, fisier: str, marime:
         c.execute("UPDATE lucrari SET lease=? WHERE id=?", (acum() + LEASE, lid))
 
 
+def mesaj_gata(n: int, cerute: int) -> str:
+    clipuri = "1 clip" if n == 1 else f"{n} clipuri"
+    if n >= cerute:
+        return f"{clipuri} gata de postat."
+    # mai puține decât a cerut: clientul trebuie să știe de ce, nu să creadă că s-a pierdut ceva
+    return (f"{clipuri} din {cerute} cerute: atâtea momente bune am găsit în acest video. "
+            "Pentru mai multe, alege clipuri mai scurte.")
+
+
 def termina(baza: Baza, lid: str, nod: str, meta: list) -> dict:
     with baza.tranzactie() as c:
         r = _a_nodului(c, lid, nod)
@@ -140,7 +149,7 @@ def termina(baza: Baza, lid: str, nod: str, meta: list) -> dict:
         n = c.execute("SELECT COUNT(*) FROM clipuri WHERE lucrare_id=?", (lid,)).fetchone()[0]
         if not n:
             raise EroareLucrare("Nu a fost încărcat niciun clip.", 409)
-        mesaj = "1 clip gata de postat." if n == 1 else f"{n} clipuri gata de postat."
+        mesaj = mesaj_gata(n, r["clipuri"])
         c.execute("UPDATE lucrari SET stare='gata', progres=100, mesaj=?, nod=NULL, lease=NULL, "
                   "actualizat=? WHERE id=?", (mesaj, acum(), lid))
         return dict(r)
