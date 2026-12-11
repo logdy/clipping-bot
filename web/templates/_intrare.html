@@ -1,0 +1,19 @@
+{# Formularul de intrare: email -> cod de 6 cifre. Folosit pe pagina principală și pe /intra. #}
+<form class="formular-intrare" data-intrare data-urm="{{ urm or '/panou' }}" novalidate>
+  <div data-pas="email">
+    <label for="email-{{ id_form }}">{{ eticheta_email or "Emailul tău" }}</label>
+    <div class="rand-form">
+      <input id="email-{{ id_form }}" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="nume@exemplu.ro">
+      <button class="btn btn-principal" type="submit">{{ text_buton or "Primește codul" }}</button>
+    </div>
+  </div>
+  <div data-pas="cod" hidden>
+    <label for="cod-{{ id_form }}">Codul de 6 cifre primit pe <span data-email-afisat></span></label>
+    <div class="rand-form">
+      <input id="cod-{{ id_form }}" name="cod" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="7" required>
+      <button class="btn btn-principal" type="submit">Intră în cont</button>
+    </div>
+    <p class="mic"><button class="btn-text" type="button" data-alt-email>Alt email</button> sau <button class="btn-text" type="button" data-retrimite>trimite codul din nou</button></p>
+  </div>
+  <p class="mesaj" role="status" aria-live="polite"></p>
+</form>

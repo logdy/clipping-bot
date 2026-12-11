@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titlu %}AuraClipping: clipuri verticale din podcasturi și videouri lungi{% endblock %}</title>
+<meta name="description" content="{% block descriere %}Din episodul de o oră, clipuri 9:16 gata de postat: momentele cu cârlig, încadrare automată, subtitrări în română cu diacritice, titlu și descriere cu hashtaguri. Primele {{ minute_gratuite }} de minute gratuite.{% endblock %}">
+<link rel="canonical" href="{{ setari.url }}{{ request.url.path }}">
+<link rel="preload" href="/static/montserrat-black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/stil.css?v={{ v }}">
+<link rel="icon" href="/static/favicon.svg?v={{ v }}" type="image/svg+xml">
+<meta name="theme-color" content="#22272e">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ro_RO">
+<meta property="og:title" content="{{ self.titlu() }}">
+<meta property="og:description" content="{{ self.descriere() }}">
+<meta property="og:url" content="{{ setari.url }}{{ request.url.path }}">
+{% block robots %}{% endblock %}
+<script src="/static/app.js?v={{ v }}" defer></script>
+</head>
+<body>
+<a class="sari" href="#continut">Sari la conținut</a>
+<header class="antet">
+  <div class="cadru">
+    <a class="marca" href="/" aria-label="AuraClipping, pagina principală">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="9" width="20" height="6" rx="2" fill="#22272e"/><rect x="9" y="2" width="6" height="20" rx="2" fill="#ffce1f" stroke="#22272e" stroke-width="1.5"/></svg>
+      AuraClipping
+    </a>
+    <nav class="meniu" aria-label="Meniu principal">
+      {% if u %}
+        <a href="/panou">Panou</a>
+        <a href="/preturi">Prețuri</a>
+        <span class="sold-pastila" title="Minute rămase">{{ sold.total if sold else 0 }} min</span>
+        <button class="btn-text" type="button" data-iesire>Ieși</button>
+      {% else %}
+        <a href="/preturi">Prețuri</a>
+        <a href="/intra">Intră în cont</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+<main id="continut">
+{% block continut %}{% endblock %}
+</main>
+<footer class="subsol">
+  <div class="cadru">
+    <div>
+      {% if setari.previzualizare %}
+        <p class="mic">Previzualizare pe calculatorul tău: plățile sunt simulate, nu se încasează nimic.</p>
+      {% elif setari.firma_nume %}
+        <p class="mic">{{ setari.firma_nume }}, CUI {{ setari.firma_cui }}, {{ setari.firma_reg }}, {{ setari.firma_adresa }}.
+        Contact: <a href="mailto:{{ setari.email_contact }}">{{ setari.email_contact }}</a></p>
+      {% else %}
+        <p class="mic">Mod de dezvoltare: datele firmei se completează în setări înainte de lansare.</p>
+      {% endif %}
+      <p class="mic">Prețurile includ toate taxele. Plățile sunt procesate de Stripe.</p>
+    </div>
+    <nav aria-label="Informații legale">
+      <a href="/termeni">Termeni</a>
+      <a href="/confidentialitate">Confidențialitate</a>
+      <a href="/retur">Retur și rambursări</a>
+      <a href="https://anpc.ro/ce-este-sal/" rel="noopener">ANPC SAL</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

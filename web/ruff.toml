@@ -1,0 +1,12 @@
+# Lint pentru site și nod (codul vechi din clipbot/ nu e atins de aceste reguli).
+target-version = "py310"
+line-length = 110
+
+[lint]
+select = ["E", "F", "W", "B", "S", "SIM", "I", "UP", "RUF", "ASYNC", "PLW"]
+# S603/S607: FFmpeg și ffprobe pornite cu argumente fixe (fără shell).
+# RUF001-003: textele sunt în română („”, ș, ț sunt intenționate).
+ignore = ["S603", "S607", "RUF001", "RUF002", "RUF003"]
+
+[lint.isort]
+known-first-party = ["web", "clipbot", "tests_web"]

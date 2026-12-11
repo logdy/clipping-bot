@@ -1,0 +1,6 @@
+extend = "../web/ruff.toml"
+line-length = 140
+
+[lint]
+# în teste: assert, parole/chei false, cereri către serverul local
+extend-ignore = ["S101", "S105", "S106", "S310"]

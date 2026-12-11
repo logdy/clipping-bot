@@ -1,0 +1,228 @@
+/* AuraClipping — un singur fișier de stil. Ideea vizuală: „tăietura” (episodul lung, orizontal,
+   din care ies cadre verticale). Galbenul = culoarea cuvântului activ din subtitrările clipurilor. */
+@font-face {
+  font-family: "Montserrat Clip";
+  src: url("/static/montserrat-black.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+
+:root {
+  --hartie: #ffffff;
+  --cerneala: #1a1d21;
+  --gri: #545c66;
+  --linie: #d9dee4;
+  --fond-slab: #f1f3f5;
+  --pelicula: #22272e;
+  --pelicula-2: #2d343c;
+  --marcaj: #ffce1f;
+  --marcaj-inchis: #e0b100;
+  --verde: #0f7b3f;
+  --rosu: #b42318;
+  --raza: 10px;
+  --titlu: "Montserrat Clip", "Arial Black", system-ui, sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --latime: 1120px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--hartie);
+  color: var(--cerneala);
+  font: 17px/1.55 var(--text);
+  overflow-wrap: break-word;
+}
+img, video, svg { max-width: 100%; display: block; }
+figure { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid #1a5fd6; outline-offset: 2px; border-radius: 4px; }
+.ascuns { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sari { position: absolute; left: -999px; top: 8px; background: var(--marcaj); padding: 8px 12px; z-index: 10; }
+.sari:focus { left: 8px; }
+
+h1, h2, h3 { font-family: var(--titlu); font-weight: 900; line-height: 1.12; letter-spacing: -0.01em; margin: 0 0 .5em; }
+h1 { font-size: clamp(2rem, 5.2vw, 3.6rem); max-width: 17ch; }
+h2 { font-size: clamp(1.5rem, 3.2vw, 2.2rem); max-width: 24ch; }
+h3 { font-size: 1.15rem; }
+p { margin: 0 0 1em; max-width: 68ch; }
+.mic { font-size: .9rem; color: var(--gri); }
+.cadru { width: 100%; max-width: var(--latime); margin: 0 auto; padding: 0 20px; }
+
+/* ---------- antet ---------- */
+.antet { border-bottom: 1px solid var(--linie); }
+.antet .cadru { display: flex; align-items: center; gap: 12px; min-height: 64px; flex-wrap: wrap; }
+.marca { font-family: var(--titlu); font-weight: 900; font-size: clamp(1.02rem, 4vw, 1.2rem); text-decoration: none; display: flex; align-items: center; gap: 8px; margin-right: auto; }
+.marca svg { width: 22px; height: 22px; }
+.meniu { display: flex; gap: clamp(12px, 3vw, 18px); align-items: center; flex-wrap: wrap; }
+.meniu a { text-decoration: none; font-weight: 600; }
+.meniu a:hover { text-decoration: underline; }
+.sold-pastila { font-size: .9rem; border: 1px solid var(--linie); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+
+/* ---------- butoane și formulare ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 22px; border-radius: var(--raza);
+  border: 2px solid var(--cerneala); background: var(--hartie); color: var(--cerneala);
+  font: 700 1rem/1 var(--text); text-decoration: none; cursor: pointer;
+}
+.btn:hover { background: var(--fond-slab); text-decoration: none; }
+.btn-principal { background: var(--marcaj); border-color: var(--marcaj); }
+.btn-principal:hover { background: var(--marcaj-inchis); border-color: var(--marcaj-inchis); }
+.btn-mic { min-height: 38px; padding: 0 14px; font-size: .92rem; }
+.btn[disabled], .btn[aria-busy="true"] { opacity: .6; cursor: progress; }
+.btn-text { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+
+label { font-weight: 600; display: block; margin-bottom: 6px; }
+input[type=email], input[type=text], input[type=url], input[type=number], select, textarea {
+  width: 100%; min-height: 48px; padding: 10px 14px; border: 2px solid var(--linie);
+  border-radius: var(--raza); font: 1rem var(--text); background: var(--hartie); color: var(--cerneala);
+}
+input:focus, select:focus, textarea:focus { border-color: var(--cerneala); outline: none; }
+.camp { margin-bottom: 16px; }
+.rand-form { display: flex; gap: 10px; flex-wrap: wrap; }
+.rand-form > input { flex: 1 1 220px; }
+.mesaj { padding: 12px 14px; border-radius: var(--raza); margin: 12px 0; font-weight: 600; }
+.mesaj:empty { display: none; }
+.mesaj-eroare { background: #fde8e6; color: var(--rosu); }
+.mesaj-ok { background: #e3f4ea; color: var(--verde); }
+.bifa { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: .92rem; }
+.bifa input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+
+/* ---------- hero: tăietura ---------- */
+.erou { padding: 56px 0 40px; }
+.erou .cadru { display: grid; gap: 40px; grid-template-columns: minmax(0, 1fr); }
+.erou-text p { font-size: 1.15rem; }
+.erou-form { max-width: 520px; margin-top: 22px; }
+.erou-form .mic { margin-top: 10px; }
+
+.taietura { background: var(--pelicula); color: #fff; border-radius: 14px; padding: 18px 18px 22px; }
+.episod-meta { display: flex; justify-content: space-between; font-size: .85rem; color: #c9d1da; margin-bottom: 10px; gap: 12px; }
+.cronologie { position: relative; height: 54px; border-radius: 6px; background: var(--pelicula-2); overflow: hidden; }
+.cronologie svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.segment { position: absolute; top: 0; bottom: 0; background: var(--marcaj); opacity: .92; border-left: 2px solid #fff; border-right: 2px solid #fff; }
+.repere { display: flex; justify-content: space-between; font-size: .75rem; color: #9aa5b1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.cadre { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.telefon { position: relative; aspect-ratio: 9 / 16; border-radius: 10px; background: #0d1014; color: #fff; border: 2px solid #3a434d; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 26px 8px 10px; }
+.telefon .hook { font-family: var(--titlu); font-size: clamp(.62rem, 1.4vw, .82rem); line-height: 1.2; text-align: center; color: #fff; }
+.telefon .persoane { flex: 1; display: grid; gap: 4px; margin: 8px 0; }
+.telefon .persoane span { border-radius: 6px; background: linear-gradient(#3a4552, #2a323c); }
+.telefon .sub { font-family: var(--titlu); font-size: clamp(.6rem, 1.5vw, .9rem); text-align: center; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #000, 0 -1px 0 #000, 2px 0 0 #000, -2px 0 0 #000; }
+.telefon .sub b { color: var(--marcaj); font-weight: 900; }
+.telefon .eticheta { position: absolute; top: 6px; right: 6px; font-size: .65rem; background: rgba(0,0,0,.7); border-radius: 4px; padding: 1px 5px; font-variant-numeric: tabular-nums; }
+.cadre figcaption { font-size: .78rem; color: #c9d1da; margin-top: 6px; text-align: center; }
+.legenda-taietura { font-size: .8rem; color: #9aa5b1; margin: 14px 0 0; }
+
+/* ---------- secțiuni ---------- */
+.sectiune { padding: 64px 0; border-top: 1px solid var(--linie); }
+.sectiune-slaba { background: var(--fond-slab); }
+.doua { display: grid; gap: 32px; }
+.pasi { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 28px; counter-reset: pas; }
+.pasi li { counter-increment: pas; padding-left: 58px; position: relative; }
+.pasi li::before { content: counter(pas); position: absolute; left: 0; top: -4px; width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--cerneala); font: 900 1.1rem/38px var(--titlu); text-align: center; }
+.pasi h3 { margin-bottom: .3em; }
+
+.clip-adnotat { display: grid; gap: 24px; align-items: start; }
+.clip-adnotat .telefon { max-width: 240px; margin: 0 auto; width: 100%; }
+.adnotari { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.adnotari li { border-left: 4px solid var(--marcaj); padding-left: 14px; }
+.adnotari strong { display: block; }
+
+.surse { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 16px 0 0; }
+.surse li { border: 1px solid var(--linie); border-radius: 999px; padding: 4px 12px; background: var(--hartie); font-size: .95rem; }
+
+/* ---------- prețuri ---------- */
+.tabel-preturi { display: grid; gap: 16px; margin-top: 28px; }
+.plan { border: 2px solid var(--linie); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; background: var(--hartie); }
+.plan-recomandat { border-color: var(--cerneala); box-shadow: 6px 6px 0 var(--marcaj); }
+.plan .nume-plan { font-family: var(--titlu); font-size: 1.25rem; margin: 0; }
+.plan .recomandat { font-size: .85rem; font-weight: 700; color: var(--verde); margin: 2px 0 0; }
+.plan .pret { font-family: var(--titlu); font-size: 2.2rem; line-height: 1; margin: 14px 0 4px; }
+.plan .pret small { font: 600 .95rem var(--text); color: var(--gri); }
+.plan ul { padding-left: 18px; margin: 12px 0 18px; }
+.plan .btn { margin-top: auto; }
+.comparatie { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+.comparatie th, .comparatie td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--linie); vertical-align: top; }
+.comparatie th { font-weight: 700; }
+.tabel-scroll { overflow-x: auto; }
+
+/* ---------- întrebări ---------- */
+.intrebari details { border-bottom: 1px solid var(--linie); padding: 14px 0; }
+.intrebari summary { font-weight: 700; cursor: pointer; list-style-position: outside; }
+.intrebari details p { margin: 10px 0 0; }
+
+/* ---------- aplicație: panou, lucrare ---------- */
+.pagina { padding: 36px 0 64px; }
+.bara-sold { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; border: 2px solid var(--cerneala); border-radius: 14px; padding: 16px 20px; margin-bottom: 28px; }
+.bara-sold .cifra { font-family: var(--titlu); font-size: 1.8rem; line-height: 1; }
+.bara-sold .actiuni { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+.formular-nou { border: 1px solid var(--linie); border-radius: 14px; padding: 22px; margin-bottom: 36px; }
+.comutator { display: inline-flex; border: 2px solid var(--cerneala); border-radius: var(--raza); overflow: hidden; margin-bottom: 16px; }
+.comutator button { border: 0; background: var(--hartie); padding: 10px 16px; font: 700 .95rem var(--text); cursor: pointer; color: var(--cerneala); }
+.comutator button[aria-pressed="true"] { background: var(--cerneala); color: #fff; }
+.grila-optiuni { display: grid; gap: 16px; grid-template-columns: 1fr; }
+.zona-fisier { border: 2px dashed var(--linie); border-radius: var(--raza); padding: 18px; text-align: center; }
+.zona-fisier.peste { border-color: var(--cerneala); background: var(--fond-slab); }
+.progres { height: 10px; background: var(--fond-slab); border-radius: 999px; overflow: hidden; margin: 10px 0; }
+.progres span { display: block; height: 100%; background: var(--marcaj-inchis); width: 0; transition: width .4s ease; }
+.lista-lucrari { list-style: none; padding: 0; margin: 0; }
+.lista-lucrari li { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--linie); }
+.lista-lucrari .titlu-l { font-weight: 700; flex: 1 1 260px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stare { font-size: .85rem; font-weight: 700; border-radius: 999px; padding: 2px 10px; background: var(--fond-slab); white-space: nowrap; }
+.stare-gata { background: #e3f4ea; color: var(--verde); }
+.stare-esuat { background: #fde8e6; color: var(--rosu); }
+.stare-asteapta_credite { background: #fff3c4; color: #6b5200; }
+.gol { border: 2px dashed var(--linie); border-radius: 14px; padding: 28px; text-align: center; color: var(--gri); }
+
+.clipuri-grila { display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 20px; }
+.clip-card { display: flex; flex-direction: column; gap: 10px; }
+.clip-card video { width: min(100%, 40.5vh); align-self: center; aspect-ratio: 9 / 16; background: #000; border-radius: 10px; object-fit: contain; }
+.clip-card h3 { font-family: var(--text); font-weight: 700; font-size: 1rem; margin: 0; }
+.clip-card .motiv { font-size: .9rem; color: var(--gri); margin: -4px 0 8px; }
+.clip-card .descriere { font-size: .9rem; white-space: pre-wrap; background: var(--fond-slab); border-radius: 8px; padding: 10px; max-height: 9em; overflow: auto; margin: 0; }
+.clip-card .butoane { display: flex; gap: 8px; flex-wrap: wrap; }
+.scor { font-weight: 700; font-size: .9rem; }
+
+.paywall { border: 2px solid var(--cerneala); border-radius: 14px; padding: 22px; margin: 20px 0; box-shadow: 6px 6px 0 var(--marcaj); }
+.paywall .optiuni-plata { display: grid; gap: 10px; margin: 16px 0; border: 0; padding: 0; }
+.nota-plata { margin-top: 10px; }
+.optiune-plata { display: flex; gap: 12px; align-items: center; border: 2px solid var(--linie); border-radius: var(--raza); padding: 12px 14px; cursor: pointer; font-weight: 400; margin: 0; }
+.optiune-plata:has(input:checked) { border-color: var(--cerneala); background: var(--fond-slab); }
+.optiune-plata input { width: 20px; height: 20px; flex: none; }
+.optiune-plata .pret-op { margin-left: auto; font-weight: 700; white-space: nowrap; }
+
+.text-legal { max-width: 74ch; }
+.text-legal h2 { font-size: 1.3rem; margin-top: 1.6em; }
+
+/* ---------- subsol ---------- */
+.subsol { border-top: 1px solid var(--linie); padding: 32px 0 40px; font-size: .9rem; color: var(--gri); }
+.subsol .cadru { display: grid; gap: 18px; }
+.subsol nav { display: flex; gap: 18px; flex-wrap: wrap; }
+
+@media (min-width: 760px) {
+  .erou { padding: 72px 0 56px; }
+  .erou .cadru { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; }
+  .doua { grid-template-columns: 1fr 1fr; }
+  .clip-adnotat { grid-template-columns: 240px 1fr; gap: 40px; }
+  .tabel-preturi { grid-template-columns: repeat(2, 1fr); }
+  .grila-optiuni { grid-template-columns: 1fr 1fr; }
+  .subsol .cadru { grid-template-columns: 1fr auto; }
+}
+@media (min-width: 1040px) {
+  .tabel-preturi { grid-template-columns: repeat(4, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* pozițiile momentelor din episodul schematic (58:12): (început, durată) / 3492 s */
+.segment-1 { left: 13.17%; width: 1.4%; }
+.segment-2 { left: 24.2%; width: 2.1%; }
+.segment-3 { left: 45.53%; width: 1.1%; }
+.segment-4 { left: 67.35%; width: 2.5%; }
+.segment-5 { left: 87.69%; width: 1.4%; }
+.telefon .persoane { grid-auto-rows: 1fr; }
+.tabel-scroll + h2 { margin-top: 56px; }
+.titlu-clipuri { font-size: 1.25rem; margin-top: 8px; max-width: none; }

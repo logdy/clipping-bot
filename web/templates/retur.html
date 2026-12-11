@@ -1,0 +1,18 @@
+{% extends "baza.html" %}
+{% block titlu %}Retur și rambursări: AuraClipping{% endblock %}
+{% block continut %}
+<section class="pagina"><div class="cadru text-legal">
+<h1>Retur și rambursări</h1>
+<p class="mic">Ultima actualizare: 11 decembrie 2026</p>
+<h2>Dreptul de retragere</h2>
+<p>Ca și consumator, ai în general 14 zile să te retragi dintr-un contract la distanță (OUG 34/2014). AuraClipping furnizează conținut digital imediat: înainte de plată îți cerem acordul pentru începerea imediată, iar pentru minutele deja folosite dreptul de retragere se pierde (art. 16 lit. m).</p>
+<h2>Ce rambursăm</h2>
+<ul>
+  <li><strong>Pachete</strong>: dacă ceri în 14 zile de la plată și nu ai folosit niciun minut din pachet, primești toți banii înapoi.</li>
+  <li><strong>Abonament</strong>: dacă ceri în 14 zile de la prima plată și nu ai folosit minute din abonament, primești banii înapoi și abonamentul se oprește. După aceea, anularea oprește plățile viitoare, fără rambursarea lunii în curs.</li>
+  <li><strong>Procesări eșuate</strong>: minutele se întorc automat în cont, fără să ceri.</li>
+</ul>
+<h2>Cum ceri</h2>
+<p>Scrie de pe emailul contului la {% if setari.email_contact %}<a href="mailto:{{ setari.email_contact }}">{{ setari.email_contact }}</a>{% else %}adresa de contact din subsol{% endif %}. Rambursarea se face pe același card, de obicei în 5–10 zile lucrătoare.</p>
+</div></section>
+{% endblock %}

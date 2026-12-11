@@ -1,5 +1,6 @@
 """Utilitare comune: FFmpeg, configurare."""
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,13 +13,31 @@ class EroareClip(Exception):
     pass
 
 
+def _imbina(baza: dict, peste: dict) -> dict:
+    """Pune setarile din `peste` peste `baza`, pe sectiuni (nu inlocuieste o sectiune intreaga)."""
+    for k, v in peste.items():
+        if isinstance(v, dict) and isinstance(baza.get(k), dict):
+            _imbina(baza[k], v)
+        else:
+            baza[k] = v
+    return baza
+
+
 def config() -> dict:
+    """config/editor.toml. Variabila CLIPBOT_CONFIG_EXTRA (calea unui alt .toml) schimba doar
+    cateva setari peste el; o foloseste nodul de procesare al site-ului (web/nod.toml), ca
+    Studio sa ramana neatins."""
     try:
         import tomllib
     except ModuleNotFoundError:
         import tomli as tomllib
     with open(RADACINA / "config" / "editor.toml", "rb") as f:
-        return tomllib.load(f)
+        cfg = tomllib.load(f)
+    extra = os.environ.get("CLIPBOT_CONFIG_EXTRA", "").strip()
+    if extra:
+        with open(extra, "rb") as f:
+            _imbina(cfg, tomllib.load(f))
+    return cfg
 
 
 def ffmpeg(*args, cwd=None) -> str:

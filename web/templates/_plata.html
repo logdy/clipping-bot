@@ -1,0 +1,20 @@
+{# Paywall: planurile ca opțiuni, acordul pentru începerea imediată, plata în Stripe.
+   `necesare` = minutele cerute de lucrarea care așteaptă (preselectează planul care ajunge). #}
+<form class="paywall" data-plata data-eveniment="paywall_vazut" aria-labelledby="titlu-plata">
+  <h2 id="titlu-plata">{{ titlu_plata or "Alege cum continui" }}</h2>
+  {% if necesare %}<p>Videoul are <strong>{{ necesare }} min</strong>, iar în cont ai <strong>{{ [sold.total, 0]|max if sold else 0 }} min</strong>. După plată, procesarea pornește singură.</p>{% endif %}
+  <fieldset class="optiuni-plata">
+    <legend class="ascuns">Plan</legend>
+    {% for p in planuri %}
+    <label class="optiune-plata">
+      <input type="radio" name="plan" value="{{ p.cheie }}" {% if p.cheie == plan_pentru(necesare) %}checked{% endif %}>
+      <span><strong>{{ p.nume }}</strong>: {{ "{:,}".format(p.minute).replace(",", ".") }} min{% if p.tip == "lunar" %} pe lună{% else %}, plată unică{% endif %}<br><span class="mic">{{ p.pentru }}</span></span>
+      <span class="pret-op">{{ p.pret }}{% if p.tip == "lunar" %}/lună{% endif %}</span>
+    </label>
+    {% endfor %}
+  </fieldset>
+  <label class="bifa"><input type="checkbox" name="acord" required> <span>Vreau să încep imediat și înțeleg că pentru minutele folosite pierd dreptul de retragere de 14 zile (<a href="/retur">detalii</a>).</span></label>
+  <p class="mesaj" role="status" aria-live="polite"></p>
+  <button class="btn btn-principal" type="submit">Plătește cu cardul</button>
+  <p class="mic nota-plata">Plata se face pe pagina securizată Stripe (card, Apple Pay, Google Pay). Abonamentul se anulează oricând din panou.</p>
+</form>

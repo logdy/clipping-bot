@@ -1,0 +1,5 @@
+-r ../web/requirements.txt
+pytest>=9
+httpx>=0.29
+# testele în browser (tests_web/e2e)
+playwright>=1.50

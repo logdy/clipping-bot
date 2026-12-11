@@ -1,0 +1,24 @@
+{% extends "baza.html" %}
+{% block titlu %}Plată: AuraClipping{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block continut %}
+<section class="pagina">
+  <div class="cadru">
+    {% if rez and rez.stare == "platita" %}
+      {% set p = catalog.PLANURI[rez.plan] %}
+      <h1>Plata a fost primită</h1>
+      <p>{% if p.tip == "lunar" %}Abonamentul {{ p.nume }} e activ: {{ "{:,}".format(p.minute).replace(",", ".") }} min pe lună, reînnoite la fiecare plată lunară.{% else %}{{ p.nume }}: +{{ "{:,}".format(p.minute).replace(",", ".") }} min, fără dată de expirare.{% endif %}</p>
+      <p>Ai acum <strong>{{ rez.sold }} min</strong> în cont.{% if rez.reluate %} Lucrările care așteptau minute au pornit din nou.{% endif %} Clipurile noi ies fără filigran.</p>
+      <a class="btn btn-principal" href="/panou">Mergi la panou</a>
+    {% elif rez %}
+      <h1>Plata se confirmă</h1>
+      <p>Banca nu a confirmat încă plata. Minutele intră în cont imediat ce vine confirmarea; reîncarcă pagina peste un minut.</p>
+      <a class="btn" href="/panou">Mergi la panou</a>
+    {% else %}
+      <h1>Verificăm plata</h1>
+      <p>{{ eroare }}</p>
+      <a class="btn" href="/panou">Mergi la panou</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

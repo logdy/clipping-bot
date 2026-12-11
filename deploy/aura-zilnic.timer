@@ -1,0 +1,10 @@
+[Unit]
+Description=AuraClipping: rulează curățenia și copia bazei în fiecare noapte
+
+[Timer]
+OnCalendar=*-*-* 04:17:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

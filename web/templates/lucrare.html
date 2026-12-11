@@ -1,0 +1,49 @@
+{% extends "baza.html" %}
+{% block titlu %}{{ lu.nume or "Lucrare" }}: AuraClipping{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block continut %}
+<section class="pagina">
+  <div class="cadru">
+    <p class="mic"><a href="/panou">Înapoi la panou</a></p>
+    <h1>{{ lu.nume or "Video" }}</h1>
+    <script type="application/json" id="date-lucrare">{{ lu_json|safe }}</script>
+    <div data-lucrare="{{ lu.id }}">
+      <p><span class="stare stare-{{ lu.stare }}" data-stare-text>{{ STARI[lu.stare] }}</span> <span data-mesaj>{{ lu.mesaj }}</span></p>
+      {% if lu.stare in ("in_coada", "in_lucru") %}
+        <div class="progres" role="progressbar" aria-label="Progres" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ lu.progres }}"><span data-bara></span></div>
+        <p class="mic" data-coada></p>
+        <button class="btn btn-mic" type="button" data-anuleaza="{{ lu.id }}">Anulează</button>
+        <p class="mic">Poți închide pagina. Îți trimitem email când clipurile sunt gata.</p>
+      {% elif lu.stare == "asteapta_credite" %}
+        {% with necesare=lu.minute_necesare, titlu_plata="Mai ai nevoie de minute" %}{% include "_plata.html" %}{% endwith %}
+        <button class="btn btn-mic" type="button" data-anuleaza="{{ lu.id }}">Renunță la acest video</button>
+      {% elif lu.stare == "esuat" %}
+        <p>{{ lu.eroare or "" }}</p>
+        <a class="btn btn-principal" href="/panou">Încearcă alt link sau alt fișier</a>
+      {% elif lu.stare == "anulat" %}
+        <a class="btn" href="/panou">Înapoi la panou</a>
+      {% endif %}
+
+      {% if lu.clipuri_gata %}
+        {% if lu.filigran %}<p class="mic">Clipurile gratuite au filigran. După orice plată, clipurile noi ies fără. <a href="/preturi">Vezi prețurile</a></p>{% endif %}
+        <h2 class="titlu-clipuri">{{ lu.clipuri_gata|length }} clipuri, de la scorul cel mai mare</h2>
+        <div class="clipuri-grila">
+          {% for c in lu.clipuri_gata %}
+          <article class="clip-card" aria-labelledby="clip-{{ c.numar }}">
+            <video src="/clip/{{ lu.id }}/{{ c.numar }}.mp4" controls preload="metadata" playsinline></video>
+            <h3 id="clip-{{ c.numar }}">{{ c.titlu or ("Clipul " ~ c.numar) }}</h3>
+            <p class="scor">{% if c.scor is not none %}Scor {{ c.scor }}/100{% endif %}{% if c.durata %}{% if c.scor is not none %}, {% endif %}{{ durata_text(c.durata) }}{% endif %}</p>
+            {% if c.motiv %}<p class="motiv">{{ c.motiv }}</p>{% endif %}
+            {% if c.descriere %}<p class="descriere" id="desc-{{ c.numar }}">{{ c.descriere }}</p>{% endif %}
+            <div class="butoane">
+              <a class="btn btn-mic btn-principal" href="/clip/{{ lu.id }}/{{ c.numar }}.mp4?descarca=1" download>Descarcă</a>
+              {% if c.descriere %}<button class="btn btn-mic" type="button" data-copiaza="desc-{{ c.numar }}">Copiază descrierea</button>{% endif %}
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
